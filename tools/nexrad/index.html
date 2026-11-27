@@ -70,6 +70,9 @@ input[type=text] { font-family: var(--f-mono); text-transform: uppercase; letter
 .seg { display: grid; gap: 4px; }
 .seg.p6 { grid-template-columns: repeat(6, 1fr); }
 .seg.p3 { grid-template-columns: repeat(3, 1fr); }
+.seg.p2 { grid-template-columns: repeat(2, 1fr); }
+.seg.p2 button { font-family: var(--f-ui); font-size: 13.5px; }
+.unit-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .seg button {
   background: var(--panel-solid); border: 1px solid var(--line); border-radius: 5px; padding: 6px 0; cursor: pointer; color: var(--muted);
   font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.02em;
@@ -259,7 +262,15 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     </section>
 
     <section>
+      <h2>Units</h2>
+      <div class="unit-row"><span>Distance</span><div class="seg p2" id="u-dist" role="group" aria-label="Distance units"><button data-u="km">Kilometers</button><button data-u="nmi">Nautical mi</button></div></div>
+      <div class="unit-row"><span>Height</span><div class="seg p2" id="u-height" role="group" aria-label="Height units"><button data-u="km">Kilometers</button><button data-u="kft">Thousand ft</button></div></div>
+    </section>
+
+    <section>
       <h2>About</h2>
+      <p class="note">Your settings, view and last scan are saved in this browser and restored next visit.</p>
+      <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
       <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
     </section>
   </div>
@@ -1015,9 +1026,77 @@ const S = {
   filt: JSON.parse(JSON.stringify(DEFAULTS)), refMask: 10,
   dens: 0.35, gamma: 1.4, gridW: 120, gridCenter: null,
   clip: { on: false, angle: 90, d: 0 }, spin: false,
+  units: { dist: 'km', height: 'km' },
+  source: null, // what to reopen next visit: { type: 'sample' } | { type: 'key', key }
   meta: null, label: null, key: null, scans: [], loading: false,
   pointsCache: {}, gridCache: {},
 };
+
+// ------------------------------------------------------------ display units (scene stays in km internally)
+const KM_PER_NMI = 1.852, KM_PER_KFT = 0.3048;
+const distUnit = () => S.units.dist === 'nmi' ? 'nmi' : 'km';
+const heightUnit = () => S.units.height === 'kft' ? 'k ft' : 'km';
+const toDist = (km) => S.units.dist === 'nmi' ? km / KM_PER_NMI : km;
+const toHeight = (km) => S.units.height === 'kft' ? km / KM_PER_KFT : km;
+const fmtDist = (km, dp = 0) => toDist(km).toFixed(dp) + ' ' + distUnit();
+const fmtHeight = (km, dp = 0) => toHeight(km).toFixed(dp) + (S.units.height === 'kft' ? 'k ft' : ' km');
+
+// ------------------------------------------------------------ saved settings (localStorage)
+const PREFS_KEY = 'nexrad-viewer:prefs:v1';
+function readPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return p && typeof p === 'object' ? p : null; }
+  catch (e) { return null; }
+}
+const PREFS = readPrefs();
+const isNum = (v) => typeof v === 'number' && isFinite(v);
+const clampNum = (v, lo, hi, d) => isNum(v) ? Math.min(hi, Math.max(lo, v)) : d;
+function applyPrefsToState(p) {
+  if (!p) return;
+  if (p.units) {
+    if (p.units.dist === 'km' || p.units.dist === 'nmi') S.units.dist = p.units.dist;
+    if (p.units.height === 'km' || p.units.height === 'kft') S.units.height = p.units.height;
+  }
+  if (typeof p.product === 'string' && META[p.product]) S.product = p.product;
+  if (['points', 'volume', 'iso'].includes(p.mode)) S.mode = p.mode;
+  if (['full', 'balanced', 'light'].includes(p.density)) S.density = p.density;
+  if ([60, 120, 240, 480].includes(p.gridW)) S.gridW = p.gridW;
+  S.exag = clampNum(p.exag, 1, 10, S.exag);
+  S.psize = clampNum(p.psize, 0.3, 3, S.psize);
+  S.refMask = clampNum(p.refMask, -15, 50, S.refMask);
+  S.dens = clampNum(p.dens, 0.02, 2, S.dens);
+  S.gamma = clampNum(p.gamma, 0.3, 3, S.gamma);
+  if (p.clip) S.clip = { on: !!p.clip.on, angle: clampNum(p.clip.angle, 0, 359, 90), d: clampNum(p.clip.d, -200, 200, 0) };
+  S.spin = !!p.spin;
+  if (p.filt) for (const k of Object.keys(DEFAULTS)) {
+    const src = p.filt[k], dst = S.filt[k], m = META[k]; if (!src || !m) continue;
+    const lo0 = m.signed && src.abs ? 0 : m.min;
+    if (isNum(src.lo) && isNum(src.hi) && src.lo <= src.hi) { dst.lo = clampNum(src.lo, lo0, m.max, dst.lo); dst.hi = clampNum(src.hi, lo0, m.max, dst.hi); }
+    if ('abs' in dst) dst.abs = !!src.abs;
+    if (Array.isArray(src.iso) && src.iso.length === dst.iso.length)
+      src.iso.forEach((r, i) => { if (Array.isArray(r) && isNum(r[1]) && isNum(r[2])) dst.iso[i] = [!!r[0], clampNum(r[1], m.min, m.max, dst.iso[i][1]), r[2]]; });
+  }
+  if (p.source && (p.source.type === 'sample' || (p.source.type === 'key' && typeof p.source.key === 'string'))) S.source = p.source;
+}
+applyPrefsToState(PREFS);
+let savedView = PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) ? PREFS.view : null;
+let prefsOff = false, saveTimer = 0;
+function savePrefsNow() {
+  if (prefsOff) return;
+  clearTimeout(saveTimer);
+  const p = {
+    units: S.units, product: S.product, mode: S.mode, density: S.density, gridW: S.gridW,
+    exag: S.exag, psize: S.psize, refMask: S.refMask, dens: S.dens, gamma: S.gamma,
+    clip: S.clip, spin: S.spin, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
+    map: Object.fromEntries(['states', 'counties', 'roads', 'cities'].map(n => [n, $('map-' + n).checked])),
+  };
+  if (S.meta && S.gridCenter) {
+    p.view = { site: S.meta.icao, cam: camera.position.toArray(), target: controls.target.toArray(), gridCenter: S.gridCenter };
+  } else if (savedView) p.view = savedView; // nothing loaded yet: keep what we had
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage blocked or full: settings just won't persist */ }
+}
+function savePrefs() { if (prefsOff) return; clearTimeout(saveTimer); saveTimer = setTimeout(savePrefsNow, 600); }
+window.addEventListener('pagehide', savePrefsNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePrefsNow(); });
 
 // ------------------------------------------------------------ three.js scene
 const canvas = $('scene');
@@ -1044,19 +1123,30 @@ function makeLabel(text, color, px) {
   s.scale.set(px * w / c.height, px, 1); s.userData.base = px; s.userData.aspect = w / c.height;
   return s;
 }
+function clearGroup(g) {
+  for (const c of [...g.children]) {
+    g.remove(c); if (c.geometry) c.geometry.dispose();
+    if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); }
+  }
+}
 function buildGround() {
+  clearGroup(ground);
   const ringMat = new THREE.LineBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.9 });
   const ringMatMajor = new THREE.LineBasicMaterial({ color: 0x35506b });
-  for (let r = 25; r <= 450; r += 25) {
+  // rings every 25 display units (km or nmi), majors every 100, labels every 50, out to ~465 km
+  const k = S.units.dist === 'nmi' ? KM_PER_NMI : 1, unit = distUnit();
+  let rMax = 0;
+  for (let u = 25; u * k <= 465; u += 25) {
+    const r = u * k; rMax = r;
     const pts = []; for (let i = 0; i <= 256; i++) { const a = (i / 256) * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(a) * r, 0, -Math.cos(a) * r)); }
-    ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), r % 100 === 0 ? ringMatMajor : ringMat));
-    if (r % 50 === 0) { const l = makeLabel(r + ' km', '#4c6680', 3.2); l.position.set(r * 0.7071 + 2, 0.5, r * 0.7071 + 2); ground.add(l); }
+    ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), u % 100 === 0 ? ringMatMajor : ringMat));
+    if (u % 50 === 0) { const l = makeLabel(u + ' ' + unit, '#4c6680', 3.2); l.position.set(r * 0.7071 + 2, 0.5, r * 0.7071 + 2); ground.add(l); }
   }
-  const sp = [];
-  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; sp.push(new THREE.Vector3(Math.sin(t) * 5, 0, -Math.cos(t) * 5), new THREE.Vector3(Math.sin(t) * 460, 0, -Math.cos(t) * 460)); }
+  const sp = [], sr = Math.max(460, rMax + 10);
+  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; sp.push(new THREE.Vector3(Math.sin(t) * 5, 0, -Math.cos(t) * 5), new THREE.Vector3(Math.sin(t) * sr, 0, -Math.cos(t) * sr)); }
   ground.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(sp), new THREE.LineBasicMaterial({ color: 0x1a2838 })));
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) {
-    const l = makeLabel(t, '#7f93a8', 12); const r = 480, ra = a * Math.PI / 180;
+    const l = makeLabel(t, '#7f93a8', 12); const r = sr + 20, ra = a * Math.PI / 180;
     l.position.set(Math.sin(ra) * r, 4, -Math.cos(ra) * r); ground.add(l);
   }
 }
@@ -1215,16 +1305,20 @@ function buildRoadsAndCities(project, MAXD) {
   overlay.cities.visible = $('map-cities').checked;
   sizeScreenSprites();
 }
-// radar mast with height ticks
+// radar mast with height ticks (km: every 5 km to 20; k ft: every 10k ft to 60k)
 const mast = new THREE.Group(); scene.add(mast);
-{
-  const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 20, 0)];
-  for (let h = 5; h <= 20; h += 5) pts.push(new THREE.Vector3(-1, h, 0), new THREE.Vector3(1, h, 0));
+function buildMast() {
+  clearGroup(mast);
+  const kft = S.units.height === 'kft';
+  const ticks = kft ? [10, 20, 30, 40, 50, 60] : [5, 10, 15, 20];
+  const kmOf = (t) => kft ? t * KM_PER_KFT : t, top = kmOf(ticks[ticks.length - 1]);
+  const pts = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, top, 0)];
+  for (const t of ticks) pts.push(new THREE.Vector3(-1, kmOf(t), 0), new THREE.Vector3(1, kmOf(t), 0));
   mast.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x66b6e0 })));
-  for (let h = 5; h <= 20; h += 5) { const l = makeLabel(h + ' km', '#66b6e0', 2.4); l.position.set(3.5, h, 0); l.userData.h = h; mast.add(l); }
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), new THREE.MeshBasicMaterial({ color: 0x66b6e0 }));
-  mast.add(dot);
+  for (const t of ticks) { const l = makeLabel(kft ? t + 'k ft' : t + ' km', '#66b6e0', 2.4); l.position.set(3.5, kmOf(t), 0); l.userData.h = kmOf(t); mast.add(l); }
+  mast.add(new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 12), new THREE.MeshBasicMaterial({ color: 0x66b6e0 })));
 }
+buildMast();
 function applyExag() {
   mast.children.forEach(c => { if (c.isLineSegments) c.scale.y = S.exag; if (c.userData.h) c.position.y = c.userData.h * S.exag; });
   pointsMat.uniforms.exag.value = S.exag;
@@ -1388,7 +1482,7 @@ let dirty = true, interacting = false, idleTimer = 0;
 function requestRender() { dirty = true; }
 controls.addEventListener('start', () => { interacting = true; clearTimeout(idleTimer); });
 controls.addEventListener('end', () => { idleTimer = setTimeout(() => { interacting = false; requestRender(); }, 150); });
-controls.addEventListener('change', requestRender);
+controls.addEventListener('change', () => { requestRender(); savePrefs(); });
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -1528,12 +1622,12 @@ async function doList(pickLatest) {
     $('net-note').hidden = true;
     $('date').value = date;
     S.scans = scans;
-    if (!scans.length) { S.key = null; fillScanSelect(); flash(`No scans for ${site} on ${date}.`, true); return; }
+    if (!scans.length) { S.key = null; fillScanSelect(); flash(`No scans for ${site} on ${date}.`, true); return false; }
     status(null);
     const pick = pickLatest ? scans[scans.length - 1] : scans[Math.floor(scans.length / 2)];
     S.key = pick.key; fillScanSelect();
-    await loadKey(pick.key);
-  } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); }
+    return await loadKey(pick.key);
+  } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); return false; }
 }
 async function loadKey(key) {
   S.key = key; $('scan-select').value = key; updateNav();
@@ -1541,8 +1635,20 @@ async function loadKey(key) {
   try {
     const buf = await fetchBytes(`${BUCKET}/${key}`, (f) => status('Downloading ' + key.split('/').pop() + '…', f * 0.5));
     $('net-note').hidden = true;
-    await loadBuffer(buf, null);
-  } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); }
+    const ok = await loadBuffer(buf, null);
+    if (ok) { S.source = { type: 'key', key }; savePrefs(); }
+    return ok;
+  } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); return false; }
+}
+// Reopen an archive scan from a previous visit, with that day's scan list for ‹ › stepping.
+async function restoreKey(key) {
+  const m = key.match(/^\d{4}\/\d{2}\/\d{2}\/([A-Z0-9]{4})\//), t = parseScanTime(key);
+  if (!m || !t) return false;
+  const site = m[1]; $('site').value = site; showSiteName();
+  const day = localDate(t, tzFor(site).tz); $('date').value = day;
+  try { S.scans = await listScansLocal(site, day); } catch (e) { S.scans = []; }
+  S.key = key; fillScanSelect();
+  return loadKey(key);
 }
 async function loadSample() {
   status('Loading the Moore, OK sample…', 0);
@@ -1555,10 +1661,12 @@ async function loadSample() {
   }
   catch (e) {
     try { buf = await fetchBytes(`${BUCKET}/${SAMPLE.key}`, (f) => status('Loading the Moore, OK sample…', f * 0.5)); }
-    catch (e2) { status(null); netError(e2); return; }
+    catch (e2) { status(null); netError(e2); return false; }
   }
   S.key = null;
-  await loadBuffer(buf, SAMPLE.label);
+  const ok = await loadBuffer(buf, SAMPLE.label);
+  if (ok) { S.source = { type: 'sample' }; savePrefs(); }
+  return ok;
 }
 
 let loadSeq = 0;
@@ -1567,19 +1675,25 @@ async function loadBuffer(buf, label) {
   status('Decoding volume scan…', 0.5);
   try {
     const meta = await engine.call({ cmd: 'load', buffer: buf }, [buf], (p) => status('Decoding volume scan…', 0.5 + p * 0.45));
-    if (my !== loadSeq) return;
+    if (my !== loadSeq) return false;
     const firstLoad = !S.meta;
     S.meta = meta; S.label = label; S.pointsCache = {}; S.gridCache = {};
     if (!meta.products[S.product]) S.product = meta.products.REF ? 'REF' : Object.keys(meta.products)[0];
     $('site').value = meta.icao; showSiteName();
     $('date').value = localDate(new Date(meta.time), tzFor(meta.icao).tz);
     const sameSite = S.lastSite === meta.icao; S.lastSite = meta.icao;
-    if (!sameSite || !S.gridCenter || label) S.gridCenter = { x: meta.focus.x, z: meta.focus.z };
+    // first load of a visit, same radar as last time: put the box and camera back where they were
+    const rv = firstLoad && savedView && savedView.site === meta.icao ? savedView : null; savedView = null;
+    const gc = rv && rv.gridCenter;
+    if (gc && isNum(gc.x) && isNum(gc.z)) S.gridCenter = { x: gc.x, z: gc.z };
+    else if (!sameSite || !S.gridCenter || label) S.gridCenter = { x: meta.focus.x, z: meta.focus.z };
     buildMap(); updateReadout(); buildProductButtons();
     await refresh();
-    if (firstLoad || !sameSite || label) viewStorm();
+    if (rv && rv.cam.every(isNum) && rv.target.every(isNum)) { camera.position.fromArray(rv.cam); controls.target.fromArray(rv.target); controls.update(); requestRender(); }
+    else if (firstLoad || !sameSite || label) viewStorm();
     status(null);
-  } catch (e) { status(e.message, null, true); setTimeout(() => status(null), 7000); }
+    return my === loadSeq;
+  } catch (e) { status(e.message, null, true); setTimeout(() => status(null), 7000); return false; }
   finally { if (my === loadSeq) S.loading = false; }
 }
 
@@ -1672,6 +1786,7 @@ function applyUniforms() {
   for (const u of [pu, vu]) { u.clipOn.value = S.clip.on ? 1 : 0; u.clipN.value.copy(n); u.clipD.value = S.clip.d; }
   drawLegend();
   requestRender();
+  savePrefs();
 }
 
 // ------------------------------------------------------------ camera
@@ -1740,9 +1855,10 @@ function syncPanel() {
   $('psize-out').textContent = S.psize.toFixed(2) + '×';
   $('dens-out').textContent = S.dens.toFixed(2); $('gamma-out').textContent = S.gamma.toFixed(2);
   $('exag-out').textContent = S.exag + '×';
-  $('clipa-out').textContent = S.clip.angle + '°'; $('clipd-out').textContent = S.clip.d.toFixed(1) + ' km';
+  $('clipa-out').textContent = S.clip.angle + '°'; $('clipd-out').textContent = fmtDist(S.clip.d, 1);
   $('clip-a-wrap').hidden = $('clip-d-wrap').hidden = !S.clip.on;
-  $('grid-note').textContent = S.gridCenter ? `Box centered ${Math.round(Math.hypot(S.gridCenter.x, S.gridCenter.z))} km from the radar, 0–${H_TOP} km tall. Smaller boxes show finer detail.` : '';
+  $('grid-note').textContent = S.gridCenter ? `Box centered ${fmtDist(Math.hypot(S.gridCenter.x, S.gridCenter.z))} from the radar, 0–${fmtHeight(H_TOP)} tall. Smaller boxes show finer detail.` : '';
+  syncUnitsUI();
   buildIsoRows();
 }
 function buildIsoRows() {
@@ -1805,10 +1921,11 @@ $('btn-sample').onclick = loadSample;
 $('btn-open').onclick = () => $('file').click();
 $('file').onchange = async (e) => { const f = e.target.files[0]; if (f) { S.key = null; await loadBuffer(await f.arrayBuffer(), null); } e.target.value = ''; };
 let autoTimer = 0;
-$('auto').onchange = (e) => {
+$('auto').onchange = (e) => { savePrefs(); startAuto(e.target.checked); };
+function startAuto(on) {
   clearInterval(autoTimer);
-  if (!e.target.checked) return;
-  doList(true);
+  if (!on) return Promise.resolve(false);
+  const first = doList(true);
   autoTimer = setInterval(async () => {
     if (S.loading) return;
     try {
@@ -1817,7 +1934,8 @@ $('auto').onchange = (e) => {
       if (last && last.key !== S.key) { S.scans = scans; S.key = last.key; fillScanSelect(); loadKey(last.key); }
     } catch (err) { netError(err); }
   }, 120000);
-};
+  return first;
+}
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; refresh(); });
 function bindRange(id, fn) { $(id).addEventListener('input', (e) => { fn(+e.target.value); syncPanelLight(); applyUniforms(); }); }
 function syncPanelLight() {
@@ -1825,7 +1943,7 @@ function syncPanelLight() {
   $('lo-out').textContent = fmtVal(p, f.lo) + ' ' + m.unit; $('hi-out').textContent = fmtVal(p, f.hi) + ' ' + m.unit;
   $('refmask-out').textContent = S.refMask + ' dBZ'; $('psize-out').textContent = S.psize.toFixed(2) + '×';
   $('dens-out').textContent = S.dens.toFixed(2); $('gamma-out').textContent = S.gamma.toFixed(2);
-  $('exag-out').textContent = S.exag + '×'; $('clipa-out').textContent = S.clip.angle + '°'; $('clipd-out').textContent = S.clip.d.toFixed(1) + ' km';
+  $('exag-out').textContent = S.exag + '×'; $('clipa-out').textContent = S.clip.angle + '°'; $('clipd-out').textContent = fmtDist(S.clip.d, 1);
 }
 bindRange('lo', (v) => { const f = S.filt[S.product]; f.lo = Math.min(v, f.hi); });
 bindRange('hi', (v) => { const f = S.filt[S.product]; f.hi = Math.max(v, f.lo); });
@@ -1856,13 +1974,33 @@ $('clip').onchange = (e) => {
 bindRange('clipa', (v) => { S.clip.angle = v; });
 bindRange('clipd', (v) => { S.clip.d = v; });
 $('v-reset').onclick = viewStorm; $('v-top').onclick = viewTop; $('v-side').onclick = viewSide;
-$('spin').onchange = (e) => { S.spin = e.target.checked; requestRender(); };
-$('map-roads').onchange = (e) => { if (overlay.roads) overlay.roads.visible = e.target.checked; overlay.roadSigns.visible = e.target.checked; requestRender(); };
-$('map-cities').onchange = (e) => { overlay.cities.visible = e.target.checked; requestRender(); };
-for (const name of ['states', 'counties']) $('map-' + name).onchange = (e) => { if (mapLayers[name]) mapLayers[name].visible = e.target.checked; requestRender(); };
+$('spin').onchange = (e) => { S.spin = e.target.checked; requestRender(); savePrefs(); };
+$('map-roads').onchange = (e) => { if (overlay.roads) overlay.roads.visible = e.target.checked; overlay.roadSigns.visible = e.target.checked; requestRender(); savePrefs(); };
+$('map-cities').onchange = (e) => { overlay.cities.visible = e.target.checked; requestRender(); savePrefs(); };
+for (const name of ['states', 'counties']) $('map-' + name).onchange = (e) => { if (mapLayers[name]) mapLayers[name].visible = e.target.checked; requestRender(); savePrefs(); };
 $('toggle-panel').onclick = () => {
   const c = $('panel').classList.toggle('collapsed');
   $('toggle-panel').textContent = c ? 'Show' : 'Hide'; $('toggle-panel').setAttribute('aria-expanded', String(!c)); resize();
+};
+// units
+const GRID_TAGS = { 60: ' (sharpest)', 480: ' (whole range)' };
+function syncUnitsUI() {
+  document.querySelectorAll('#u-dist button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.dist)));
+  document.querySelectorAll('#u-height button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.height)));
+  for (const o of $('gridw').options) o.textContent = fmtDist(+o.value) + (GRID_TAGS[o.value] || '');
+}
+function setUnits(kind, u) {
+  if (S.units[kind] === u) return;
+  S.units[kind] = u;
+  if (kind === 'dist') buildGround(); else { buildMast(); applyExag(); }
+  syncPanel(); savePrefs(); requestRender();
+}
+document.querySelectorAll('#u-dist button').forEach(b => b.onclick = () => setUnits('dist', b.dataset.u));
+document.querySelectorAll('#u-height button').forEach(b => b.onclick = () => setUnits('height', b.dataset.u));
+$('btn-reset-prefs').onclick = () => {
+  prefsOff = true; clearTimeout(saveTimer);
+  try { localStorage.removeItem(PREFS_KEY); } catch (e) {}
+  location.reload();
 };
 // drag and drop
 let dragDepth = 0;
@@ -1874,11 +2012,27 @@ window.addEventListener('drop', async (e) => {
   const f = e.dataTransfer.files[0]; if (f) { S.key = null; await loadBuffer(await f.arrayBuffer(), null); }
 });
 
-// first paint
+// first paint: put saved settings into the controls
+function applyPrefsToControls(p) {
+  $('density').value = S.density; $('gridw').value = String(S.gridW);
+  $('exag').value = S.exag; $('psize').value = S.psize; $('refmask').value = S.refMask;
+  $('dens').value = S.dens; $('gamma').value = S.gamma;
+  $('clip').checked = S.clip.on; $('clipa').value = S.clip.angle; $('clipd').value = S.clip.d;
+  $('spin').checked = S.spin;
+  if (p && typeof p.site === 'string' && /^[A-Z]{4}$/.test(p.site)) { $('site').value = p.site; $('date').value = localDate(new Date(), tzFor(p.site).tz); }
+  if (p && p.map) for (const n of ['states', 'counties', 'roads', 'cities']) if (n in p.map) $('map-' + n).checked = !!p.map[n];
+}
+applyPrefsToControls(PREFS);
 buildProductButtons(); syncPanel(); drawLegend(); applyExag(); showSiteName();
 camera.position.set(-90, 70, 110); controls.target.set(0, 5, 0); controls.update();
 if (window.innerWidth <= 760) { $('panel').classList.add('collapsed'); $('toggle-panel').textContent = 'Show'; }
-loadSample();
+// reopen what was on screen last visit; the Moore sample is only the first-visit default (or the fallback if the archive can't be reached)
+(async () => {
+  let ok = false;
+  if (PREFS && PREFS.auto) { $('auto').checked = true; ok = await startAuto(true); }
+  else if (S.source && S.source.type === 'key') ok = await restoreKey(S.source.key);
+  if (!ok && !S.meta) await loadSample();
+})();
 </script>
 </body>
 </html>
