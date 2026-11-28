@@ -263,8 +263,9 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 
     <section>
       <h2>Units</h2>
-      <div class="unit-row"><span>Distance</span><div class="seg p2" id="u-dist" role="group" aria-label="Distance units"><button data-u="km">Kilometers</button><button data-u="nmi">Nautical mi</button></div></div>
-      <div class="unit-row"><span>Height</span><div class="seg p2" id="u-height" role="group" aria-label="Height units"><button data-u="km">Kilometers</button><button data-u="kft">Thousand ft</button></div></div>
+      <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="km" title="Kilometers">km</button><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="mi" title="Statute miles">mi</button></div></div>
+      <div class="unit-row"><span>Height</span><div class="seg p2" id="u-height" role="group" aria-label="Height units"><button data-u="km" title="Kilometers">km</button><button data-u="kft" title="Thousands of feet">k ft</button></div></div>
+      <div class="unit-row"><span>Velocity</span><div class="seg p3" id="u-vel" role="group" aria-label="Velocity units"><button data-u="ms" title="Meters per second">m/s</button><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button></div></div>
     </section>
 
     <section>
@@ -1026,17 +1027,25 @@ const S = {
   filt: JSON.parse(JSON.stringify(DEFAULTS)), refMask: 10,
   dens: 0.35, gamma: 1.4, gridW: 120, gridCenter: null,
   clip: { on: false, angle: 90, d: 0 }, spin: false,
-  units: { dist: 'km', height: 'km' },
+  units: { dist: 'km', height: 'km', vel: 'ms' },
   source: null, // what to reopen next visit: { type: 'sample' } | { type: 'key', key }
   meta: null, label: null, key: null, scans: [], loading: false,
   pointsCache: {}, gridCache: {},
 };
 
 // ------------------------------------------------------------ display units (scene stays in km internally)
-const KM_PER_NMI = 1.852, KM_PER_KFT = 0.3048;
-const distUnit = () => S.units.dist === 'nmi' ? 'nmi' : 'km';
+const KM_PER_NMI = 1.852, KM_PER_MI = 1.609344, KM_PER_KFT = 0.3048;
+const DIST_KM = { km: 1, nmi: KM_PER_NMI, mi: KM_PER_MI };
+const distUnit = () => DIST_KM[S.units.dist] ? S.units.dist : 'km';
+const kmPerDist = () => DIST_KM[distUnit()];
 const heightUnit = () => S.units.height === 'kft' ? 'k ft' : 'km';
-const toDist = (km) => S.units.dist === 'nmi' ? km / KM_PER_NMI : km;
+const toDist = (km) => km / kmPerDist();
+// velocity products (VEL, SW) are stored in m/s; only the display converts
+const VEL_UNITS = { ms: { label: 'm/s', per: 1 }, kt: { label: 'kt', per: 1.943844 }, mph: { label: 'mph', per: 2.236936 } };
+const isSpeed = (p) => p === 'VEL' || p === 'SW';
+const velU = () => VEL_UNITS[S.units.vel] || VEL_UNITS.ms;
+const dispVal = (p, v) => isSpeed(p) ? v * velU().per : v;   // stored -> shown
+const unitOf = (p) => isSpeed(p) ? velU().label : META[p].unit;
 const toHeight = (km) => S.units.height === 'kft' ? km / KM_PER_KFT : km;
 const fmtDist = (km, dp = 0) => toDist(km).toFixed(dp) + ' ' + distUnit();
 const fmtHeight = (km, dp = 0) => toHeight(km).toFixed(dp) + (S.units.height === 'kft' ? 'k ft' : ' km');
@@ -1053,7 +1062,8 @@ const clampNum = (v, lo, hi, d) => isNum(v) ? Math.min(hi, Math.max(lo, v)) : d;
 function applyPrefsToState(p) {
   if (!p) return;
   if (p.units) {
-    if (p.units.dist === 'km' || p.units.dist === 'nmi') S.units.dist = p.units.dist;
+    if (['km', 'nmi', 'mi'].includes(p.units.dist)) S.units.dist = p.units.dist;
+    if (VEL_UNITS[p.units.vel]) S.units.vel = p.units.vel;
     if (p.units.height === 'km' || p.units.height === 'kft') S.units.height = p.units.height;
   }
   if (typeof p.product === 'string' && META[p.product]) S.product = p.product;
@@ -1134,7 +1144,7 @@ function buildGround() {
   const ringMat = new THREE.LineBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.9 });
   const ringMatMajor = new THREE.LineBasicMaterial({ color: 0x35506b });
   // rings every 25 display units (km or nmi), majors every 100, labels every 50, out to ~465 km
-  const k = S.units.dist === 'nmi' ? KM_PER_NMI : 1, unit = distUnit();
+  const k = kmPerDist(), unit = distUnit();
   let rMax = 0;
   for (let u = 25; u * k <= 465; u += 25) {
     const r = u * k; rMax = r;
@@ -1834,18 +1844,18 @@ function buildProductButtons() {
     box.append(b);
   }
 }
-function fmtVal(p, v) { return p === 'RHO' ? v.toFixed(2) : (Math.abs(v) < 10 && p !== 'PHI' ? v.toFixed(1) : v.toFixed(0)); }
+function fmtVal(p, v) { v = dispVal(p, v); return p === 'RHO' ? v.toFixed(2) : (Math.abs(v) < 10 && p !== 'PHI' ? v.toFixed(1) : v.toFixed(0)); }
 function syncPanel() {
   const p = S.product, m = META[p], f = S.filt[p];
   document.querySelectorAll('#products button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === p)));
   document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
-  $('prod-name').textContent = m.label + (m.unit ? ` (${m.unit})` : '');
+  $('prod-name').textContent = m.label + (unitOf(p) ? ` (${unitOf(p)})` : '');
   const absMode = !!(m.signed && f.abs);
   for (const id of ['lo', 'hi']) {
     const el = $(id); el.min = absMode ? 0 : m.min; el.max = m.max; el.step = p === 'RHO' ? 0.005 : (m.max - m.min) / 180; el.value = f[id];
   }
   $('lo-label').textContent = absMode ? 'Show speeds from' : 'Show from';
-  $('lo-out').textContent = fmtVal(p, f.lo) + ' ' + m.unit; $('hi-out').textContent = fmtVal(p, f.hi) + ' ' + m.unit;
+  $('lo-out').textContent = fmtVal(p, f.lo) + ' ' + unitOf(p); $('hi-out').textContent = fmtVal(p, f.hi) + ' ' + unitOf(p);
   $('abs-wrap').hidden = !m.signed; $('abs').checked = !!f.abs;
   $('refmask-wrap').hidden = p === 'REF'; $('refmask').value = S.refMask; $('refmask-out').textContent = S.refMask + ' dBZ';
   $('sec-points').hidden = S.mode !== 'points';
@@ -1884,7 +1894,7 @@ function buildIsoRows() {
 }
 function drawLegend() {
   const p = S.product, m = META[p], f = S.filt[p];
-  $('lg-name').textContent = m.label; $('lg-unit').textContent = m.unit || 'ratio';
+  $('lg-name').textContent = m.label; $('lg-unit').textContent = unitOf(p) || 'ratio';
   const cv = $('lg-canvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
   const barH = 20;
@@ -1897,9 +1907,12 @@ function drawLegend() {
     g.fillRect(x, 0, 1, barH);
   }
   g.fillStyle = '#7f93a8'; g.font = '500 22px "JetBrains Mono", monospace'; g.textBaseline = 'top';
-  const ticks = { REF: [0, 20, 40, 60, 80], VEL: [-40, -20, 0, 20, 40], SW: [0, 5, 10, 15, 20], ZDR: [-2, 0, 2, 4, 6], RHO: [0.2, 0.4, 0.6, 0.8, 1.0], PHI: [0, 90, 180, 270, 360] }[p];
+  // ticks are in display units; convert back to stored units to place them
+  const SPEED_TICKS = { ms: { VEL: [-40, -20, 0, 20, 40], SW: [0, 5, 10, 15, 20] }, kt: { VEL: [-75, -50, -25, 0, 25, 50, 75], SW: [0, 10, 20, 30] }, mph: { VEL: [-80, -40, 0, 40, 80], SW: [0, 10, 20, 30, 40] } };
+  const ticks = isSpeed(p) ? SPEED_TICKS[S.units.vel in SPEED_TICKS ? S.units.vel : 'ms'][p]
+    : { REF: [0, 20, 40, 60, 80], ZDR: [-2, 0, 2, 4, 6], RHO: [0.2, 0.4, 0.6, 0.8, 1.0], PHI: [0, 90, 180, 270, 360] }[p];
   for (const t of ticks) {
-    const x = (t - m.min) / (m.max - m.min) * (W - 1);
+    const x = (t / (isSpeed(p) ? velU().per : 1) - m.min) / (m.max - m.min) * (W - 1);
     g.fillRect(x, barH, 2, 6);
     const s = String(t); const w = g.measureText(s).width;
     g.fillText(s, Math.min(Math.max(x - w / 2, 0), W - w), barH + 9);
@@ -1940,7 +1953,7 @@ document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { S.mo
 function bindRange(id, fn) { $(id).addEventListener('input', (e) => { fn(+e.target.value); syncPanelLight(); applyUniforms(); }); }
 function syncPanelLight() {
   const p = S.product, m = META[p], f = S.filt[p];
-  $('lo-out').textContent = fmtVal(p, f.lo) + ' ' + m.unit; $('hi-out').textContent = fmtVal(p, f.hi) + ' ' + m.unit;
+  $('lo-out').textContent = fmtVal(p, f.lo) + ' ' + unitOf(p); $('hi-out').textContent = fmtVal(p, f.hi) + ' ' + unitOf(p);
   $('refmask-out').textContent = S.refMask + ' dBZ'; $('psize-out').textContent = S.psize.toFixed(2) + '×';
   $('dens-out').textContent = S.dens.toFixed(2); $('gamma-out').textContent = S.gamma.toFixed(2);
   $('exag-out').textContent = S.exag + '×'; $('clipa-out').textContent = S.clip.angle + '°'; $('clipd-out').textContent = fmtDist(S.clip.d, 1);
@@ -1987,16 +2000,18 @@ const GRID_TAGS = { 60: ' (sharpest)', 480: ' (whole range)' };
 function syncUnitsUI() {
   document.querySelectorAll('#u-dist button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.dist)));
   document.querySelectorAll('#u-height button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.height)));
+  document.querySelectorAll('#u-vel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.vel)));
   for (const o of $('gridw').options) o.textContent = fmtDist(+o.value) + (GRID_TAGS[o.value] || '');
 }
 function setUnits(kind, u) {
   if (S.units[kind] === u) return;
   S.units[kind] = u;
-  if (kind === 'dist') buildGround(); else { buildMast(); applyExag(); }
-  syncPanel(); savePrefs(); requestRender();
+  if (kind === 'dist') buildGround(); else if (kind === 'height') { buildMast(); applyExag(); }
+  syncPanel(); drawLegend(); savePrefs(); requestRender();
 }
 document.querySelectorAll('#u-dist button').forEach(b => b.onclick = () => setUnits('dist', b.dataset.u));
 document.querySelectorAll('#u-height button').forEach(b => b.onclick = () => setUnits('height', b.dataset.u));
+document.querySelectorAll('#u-vel button').forEach(b => b.onclick = () => setUnits('vel', b.dataset.u));
 $('btn-reset-prefs').onclick = () => {
   prefsOff = true; clearTimeout(saveTimer);
   try { localStorage.removeItem(PREFS_KEY); } catch (e) {}
