@@ -9,6 +9,19 @@ Free tools that run entirely in the browser, hosted on GitHub Pages at
 | --- | --- | --- |
 | Plotline Grapher | [`/tools/grapher/`](https://bradploeger.github.io/tools/grapher/) | Graphing calculator: functions, implicit equations (e.g. elliptic curves `y^2 = x^3 + ax + b`), modular equations (`... (mod p)`), parameter sliders, roots, intersections, table of values |
 | NEXRAD Volume Viewer | [`/tools/nexrad/`](https://bradploeger.github.io/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
+| Airspace 3D | [`/tools/airspace/`](https://bradploeger.github.io/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
+
+### Airspace 3D data
+
+- **Airspace** comes straight from the FAA AIS ArcGIS services, which allow browser requests.
+- **TFRs**: tfr.faa.gov doesn't, so `.github/workflows/tfr.yml` runs
+  `tools/airspace/scripts/build-tfr.js` twice an hour and commits `tools/airspace/data/tfr.json`
+  when the set of TFRs changes. Run it by hand with `node tools/airspace/scripts/build-tfr.js`,
+  or from the Actions tab ("Refresh TFRs" → Run workflow).
+- **Live traffic**: the free ADS-B feeds don't allow browser requests either, so live traffic goes
+  through a small Cloudflare Worker you deploy yourself: see
+  [`tools/airspace/proxy/README.md`](tools/airspace/proxy/README.md). Without one, the viewer
+  shows a bundled snapshot of New York traffic (`tools/airspace/data/sample-traffic-nyc.json`).
 
 ## Layout
 
@@ -18,12 +31,15 @@ index.html            Home page listing every tool
 assets/site.css       Shared styles for the home and 404 pages
 assets/favicon.svg    Site icon
 tools/<name>/index.html   One folder per tool, each a self-contained page
+.github/workflows/    Scheduled jobs (TFR refresh for Airspace 3D)
 .nojekyll             Serve files as-is (skip Jekyll processing)
 ```
 
 Every tool is a single static HTML file. There is no build step and no server code.
 External libraries load from public CDNs (the grapher uses math.js 11.8.0 from cdnjs).
 The NEXRAD viewer has its scripts (Three.js, the Level II decoder) inlined in its page.
+Airspace 3D loads Three.js 0.170.0 from jsDelivr and reuses the NEXRAD viewer's map data; its
+only moving parts outside the page are the TFR job and the optional relay described above.
 
 ## Adding a tool
 

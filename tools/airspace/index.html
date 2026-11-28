@@ -1038,11 +1038,19 @@ async function loadTfrs() {
   if (S.layers.TFR) rebuildVolumes();
   renderTfrList();
 }
+// A TFR is "in the area" when any of its shape is within the area radius.
+function tfrNear(t) {
+  if (!t.c) return Infinity;
+  if (P.fwd(t.c.lat, t.c.lon).d > radiusKm() + 600) return Infinity;
+  let best = Infinity;
+  for (const a of t.areas) for (const r of a.rings) for (let i = 0; i < r.length; i += Math.max(1, r.length >> 5)) best = Math.min(best, P.fwd(r[i][1], r[i][0]).d);
+  return best;
+}
 function tfrVolumes() {
   if (!S.layers.TFR || !TFR.doc) return [];
-  const out = [], R = radiusKm() * 1.6;
+  const out = [], R = radiusKm();
   for (const t of TFR.doc.tfrs) {
-    if (!t.c || P.fwd(t.c.lat, t.c.lon).d > R + 200) continue;
+    if (tfrNear(t) > R) continue;
     t.areas.forEach((a, i) => {
       const st = tfrStatus(a.start || t.start, a.end || t.end); if (st === 'ended') return;
       const polys = a.rings.map((r) => [r.slice(0, r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? -1 : undefined)]).filter((p) => p[0].length >= 3);
@@ -1054,8 +1062,8 @@ function tfrVolumes() {
   }
   return out;
 }
-const fmtWhen = (d) => d ? d.toISOString().slice(5, 16).replace('T', ' ') + 'Z' : '—';
-function fmtLocal(d) { return d ? d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : ''; }
+const fmtWhen = (d) => d ? d.toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '—';
+function fmtLocal(d) { return d ? d.toLocaleString(undefined, { year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) + ' your time' : ''; }
 function renderTfrList() {
   const ul = $('tfr-list'), note = $('tfr-note'); ul.innerHTML = '';
   if (!TFR.doc) { note.textContent = 'Couldn’t load the TFR list. It will be tried again in a few minutes.'; $('tfr-count').textContent = ''; return; }
@@ -1063,9 +1071,9 @@ function renderTfrList() {
   const items = TFR.doc.tfrs.map((t) => {
     const st = tfrStatus(t.start, t.end, now);
     const d = t.c ? P.fwd(t.c.lat, t.c.lon).d : Infinity;
-    return { t, st, d };
-  }).filter((x) => x.st !== 'ended').sort((a, b) => a.d - b.d);
-  const near = items.filter((x) => x.d <= radiusKm()).length;
+    return { t, st, d, near: tfrNear(t) <= radiusKm() };
+  }).filter((x) => x.st !== 'ended').sort((a, b) => (b.near - a.near) || a.d - b.d);
+  const near = items.filter((x) => x.near).length;
   const gen = new Date(TFR.doc.generated), ageMin = Math.round((now - gen) / 60000);
   note.innerHTML = '';
   note.append(`${items.length} nationwide, ${near} in this area. Copied from the FAA ${ageMin < 90 ? ageMin + ' min' : Math.round(ageMin / 60) + ' h'} ago. `);
@@ -1094,7 +1102,7 @@ function focusTfr(t) {
   const pick = () => { const v = VOL.list.find((x) => x.tfr === t); if (v) { selectVolume(v); flyTo(v); } };
   if (d <= radiusKm() * 0.8) { if (!S.layers.TFR) setLayer('TFR', true); pick(); return; }
   if (!S.layers.TFR) S.layers.TFR = true;
-  setCenter({ id: 'TFR ' + t.id, name: (t.title || '').split(',').slice(0, 2).join(','), city: titleCase(t.type || ''), lat: t.c.lat, lon: t.c.lon, elev: S.center.elev }, { radius: 30, after: pick });
+  setCenter({ id: 'TFR ' + t.id, name: (t.title || '').split(',').slice(0, 2).join(','), city: titleCase(t.type || ''), lat: t.c.lat, lon: t.c.lon, elev: null }, { radius: 30, after: pick });
 }
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - TFR.loadedAt > 10 * 60000) loadTfrs(); }, 60000);
 
@@ -1593,7 +1601,7 @@ async function goWhere(text) {
   if (m) {
     const lat = +m[1], lon = +m[2];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { flash('That isn’t a valid latitude, longitude.', true); return; }
-    setCenter({ id: fmtLL(lat, lon), name: '', city: '', lat, lon, elev: S.center.elev });
+    setCenter({ id: fmtLL(lat, lon), name: '', city: '', lat, lon, elev: null });
     return true;
   }
   status('Looking up ' + t.toUpperCase() + '…');
@@ -1605,11 +1613,24 @@ async function goWhere(text) {
 }
 const fmtLL = (lat, lon) => Math.abs(lat).toFixed(2) + (lat >= 0 ? 'N ' : 'S ') + Math.abs(lon).toFixed(2) + (lon >= 0 ? 'E' : 'W');
 
-function setCenter(c, opts = {}) {
+// Ground level for a center that isn't an airport: the elevation of the nearest public airport.
+async function nearestElev(lat, lon) {
+  try {
+    const bbox = bboxFor(lat, lon, 40);
+    const q = new URLSearchParams({ where: 'PRIVATEUSE = 0', outFields: 'ELEVATION,LATITUDE,LONGITUDE', returnGeometry: 'false', f: 'json', resultRecordCount: '200',
+      geometry: JSON.stringify({ ...bbox, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' });
+    const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q, { timeout: 8000 });
+    const pr = makeProjection(lat, lon); let best = null, bd = Infinity;
+    for (const f of j.features || []) { const a = f.attributes; if (!isNum(a.ELEVATION)) continue; const d = pr.fwd(a.LATITUDE, a.LONGITUDE).d; if (d < bd) { bd = d; best = a.ELEVATION; } }
+    return best;
+  } catch (e) { return null; }
+}
+async function setCenter(c, opts = {}) {
+  if (c.elev == null) { status('Finding ground level…'); const e = await nearestElev(c.lat, c.lon); status(null); c.elev = isNum(e) ? e : 0; }
   S.center = c; if (opts.radius) S.radius = opts.radius;
   if (/^[A-Z0-9]{3,5}$/.test(c.id)) $('where').value = c.id;
   try { history.replaceState(null, '', '#' + (/^[A-Z0-9]{3,5}$/.test(c.id) ? c.id : c.lat.toFixed(3) + ',' + c.lon.toFixed(3)) + (S.radius !== 60 ? '/' + S.radius : '')); } catch (e) { /* file:// */ }
-  newArea({ keepView: false, after: opts.after });
+  newArea({ keepView: !!opts.keepView, after: opts.after });
   savePrefs(); syncPanel();
 }
 async function newArea({ keepView, after } = {}) {
@@ -1630,14 +1651,14 @@ async function newArea({ keepView, after } = {}) {
   loadAirports(seq);
   if (after) after();
 }
-function recenterOnView() {
+async function recenterOnView() {
   const t = controls.target, ll = P.inv(t.x, t.z);
   const d = Math.hypot(t.x, t.z);
   if (d < 2) { flash('The view is already centered on ' + (S.center.id || 'this area') + '.'); return; }
-  const dx = t.x, dz = t.z;
-  setCenter({ id: fmtLL(ll.lat, ll.lon), name: 'Near ' + (S.center.id || ''), city: '', lat: ll.lat, lon: ll.lon, elev: S.center.elev });
+  const off = camera.position.clone().sub(t);
+  await setCenter({ id: fmtLL(ll.lat, ll.lon), name: 'Near ' + (S.center.id || ''), city: '', lat: ll.lat, lon: ll.lon, elev: null }, { keepView: true });
   // keep looking at the same spot from the same angle
-  camera.position.x -= dx; camera.position.z -= dz; controls.target.set(0, controls.target.y, 0); controls.update();
+  controls.target.set(0, t.y, 0); camera.position.copy(controls.target).add(off); controls.update();
 }
 
 // ------------------------------------------------------------ camera
@@ -1660,7 +1681,7 @@ function flyTo(v) {
   const [x, z] = v.labelXZ, y = ftToY((v.lo.ft + Math.min(v.hi.ft, 30000)) / 2) * S.exag;
   const off = camera.position.clone().sub(controls.target);
   const size = Math.max(8, Math.min(radiusKm(), Math.sqrt(Math.max(...v.polys.map((p) => Math.abs(signedArea(ringXZ(p[0])))))) * 2.2));
-  off.setLength(Math.max(size, 12));
+  off.setLength(Math.max(size * 1.6, 30));
   controls.target.set(x, y, z); camera.position.copy(controls.target).add(off); controls.update(); requestRender();
 }
 
