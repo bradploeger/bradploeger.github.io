@@ -164,6 +164,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #status .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
 #status.err { border-color: var(--bad); }
 #status.err .bar { display: none; }
+#attrib { position: fixed; z-index: 3; right: calc(330px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); font-size: 11.5px; color: var(--muted); background: rgba(7,12,19,0.7); padding: 2px 7px; border-radius: 4px; }
+#attrib a { color: var(--muted); }
 #help { position: fixed; z-index: 3; left: calc(340px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); color: var(--faint); font-size: 12.5px; pointer-events: none; }
 
 @media (max-width: 760px) {
@@ -176,7 +178,9 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
   #legend canvas { height: 26px; }
   #info { top: calc(150px + env(safe-area-inset-top, 0px)); bottom: auto; max-height: 34vh; width: 260px; }
   #help { display: none; }
+  #attrib { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
 }
+@media (max-width: 1250px) { #help { display: none; } }
 @media (prefers-reduced-motion: reduce) { #status .bar i { transition: none; } }
 </style>
 </head>
@@ -246,8 +250,16 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 
     <section>
       <h2>Scene</h2>
-      <div class="unit-row"><span>Ground</span><div class="seg p3" id="chart" role="group" aria-label="Ground map"><button data-c="sec" title="FAA VFR sectional chart">Sectional</button><button data-c="tac" title="FAA terminal area chart, where one exists">Terminal</button><button data-c="none" title="Dark ground with map lines only">Plain</button></div></div>
-      <div class="slider" id="chartb-wrap"><span>Chart brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
+      <label class="field">Ground map
+        <select id="chart">
+          <option value="sec">FAA sectional chart</option>
+          <option value="tac">FAA terminal area chart</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="sat">Satellite (USGS imagery)</option>
+          <option value="none">Plain (map lines only)</option>
+        </select>
+      </label>
+      <div class="slider" id="chartb-wrap"><span>Ground brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
       <p class="hint" id="chart-note"></p>
       <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="12" step="0.5" value="4"></div>
       <div class="row">
@@ -271,7 +283,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
       <p class="note">Click an aircraft or an airspace volume for details. Your settings and view are saved in this browser.</p>
       <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Charts: FAA VFR sectional and terminal area chart tiles (56-day cycle). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
     </section>
   </div>
 </aside>
@@ -288,6 +300,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 <div id="info" hidden></div>
 <div id="legend"><div class="lt"><b>Aircraft altitude</b><span id="lg-unit">ft MSL</span></div><canvas id="lg-canvas" width="600" height="60"></canvas></div>
 <div id="status" role="status" hidden><span id="st-text"></span><div class="bar"><i id="st-bar"></i></div></div>
+<div id="attrib" hidden></div>
 <div id="help">Drag to orbit · Right-drag or <kbd>Shift</kbd>+drag to pan · Scroll to zoom · Click for details</div>
 <datalist id="where-list">
   <option value="KJFK">New York (JFK)</option><option value="KDCA">Washington, DC (Reagan)</option><option value="KORD">Chicago (O'Hare)</option>
@@ -358,7 +371,7 @@ const S = {
   traffic: true, src: 'demo', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  chart: 'sec', chartB: 0.6,
+  chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -411,8 +424,9 @@ function applyPrefs(p) {
     if (['kt', 'mph', 'kmh'].includes(p.units.spd)) S.units.spd = p.units.spd;
   }
   if (p.map) for (const k of Object.keys(S.map)) if (typeof p.map[k] === 'boolean') S.map[k] = p.map[k];
-  if (['sec', 'tac', 'none'].includes(p.chart)) S.chart = p.chart;
-  S.chartB = clampNum(p.chartB, 0.15, 1, S.chartB);
+  if (['sec', 'tac', 'osm', 'sat', 'none'].includes(p.chart)) S.chart = p.chart;
+  if (isNum(p.chartB)) S.groundB.sec = S.groundB.tac = clampNum(p.chartB, 0.15, 1, 0.6);   // older saved setting
+  if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
 }
 applyPrefs(PREFS);
 let savedView = PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) && PREFS.view.key ? PREFS.view : null;
@@ -421,8 +435,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, chartB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, chartB,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -644,14 +658,25 @@ function applyMapVisibility() {
   requestRender();
 }
 
-// ---- FAA VFR chart on the ground
-// Web Mercator tiles from the FAA's chart tile services are stitched into one canvas, then draped over a disc
-// whose vertices each get the texture coordinate of their own latitude and longitude, so the chart lines up
-// with the projected airspace.
-const CHART_SVC = { sec: 'VFR_Sectional', tac: 'VFR_Terminal' };
-const CHART_TILES = 'https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
-const CHART_Z = { sec: [8, 12], tac: [10, 12] };
-const chartShade = () => Math.pow(S.chartB, 2.2);   // slider is perceptual; the material color is linear
+// ---- ground map: FAA charts, OpenStreetMap or satellite imagery
+// Web Mercator tiles are stitched into one canvas, then draped over a disc whose vertices each get the texture
+// coordinate of their own latitude and longitude, so the map lines up with the projected airspace.
+const FAA_TILES = 'https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
+const BASEMAPS = {
+  sec: { name: 'FAA sectional chart', z: [8, 12], tex: 4096, tiles: [(z, y, x) => `${FAA_TILES}VFR_Sectional/MapServer/tile/${z}/${y}/${x}`],
+         credit: ['FAA Aeronautical Information Services', 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/'] },
+  // terminal charts come back as blank tiles outside their coverage, so the sectional goes underneath
+  tac: { name: 'FAA terminal area chart', z: [10, 12], tex: 4096, tiles: [(z, y, x) => `${FAA_TILES}VFR_Sectional/MapServer/tile/${z}/${y}/${x}`, (z, y, x) => `${FAA_TILES}VFR_Terminal/MapServer/tile/${z}/${y}/${x}`],
+         credit: ['FAA Aeronautical Information Services', 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/'],
+         note: ' Terminal charts exist only around Class B airports; the sectional fills in elsewhere.' },
+  // OpenStreetMap's volunteer tile servers: keep the request count modest (at most 81 tiles per area)
+  osm: { name: 'OpenStreetMap', z: [3, 15], tex: 2048, tiles: [(z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`],
+         credit: ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'] },
+  sat: { name: 'USGS satellite imagery', z: [3, 16], tex: 4096, tiles: [(z, y, x) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`],
+         credit: ['USGS The National Map, USDA NAIP', 'https://www.usgs.gov/programs/national-geospatial-program/national-map'],
+         note: ' Imagery covers the US; open water shows dark.' },
+};
+const groundShade = () => Math.pow(S.groundB[S.chart] ?? 0.6, 2.2);   // slider is perceptual; the material color is linear
 const chartGroup = new THREE.Group(); scene.add(chartGroup);
 const CH = { seq: 0, mesh: null, tex: null };
 const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
@@ -662,14 +687,22 @@ function disposeChart() {
   CH.mesh = CH.tex = null;
 }
 function chartNote(t) { $('chart-note').textContent = t; }
+function showCredit() {
+  const el = $('attrib'), b = BASEMAPS[S.chart];
+  el.hidden = !b; el.textContent = '';
+  if (!b) return;
+  const a = document.createElement('a'); a.href = b.credit[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = b.credit[0];
+  el.append('Ground: ', a);
+}
 function buildChart() {
   const seq = ++CH.seq;
-  disposeChart();
-  if (S.chart === 'none') { chartNote(''); requestRender(); return; }
-  const kind = S.chart, [zmin, zmax] = CHART_Z[kind];
+  disposeChart(); showCredit();
+  const B = BASEMAPS[S.chart];
+  if (!B) { chartNote(''); requestRender(); return; }
+  const [zmin, zmax] = B.z;
   const R = radiusKm() * 1.12, bb = bboxFor(P.lat0, P.lon0, R);
   const small = window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
-  const maxTex = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize);
+  const maxTex = Math.min(small ? 2048 : B.tex, renderer.capabilities.maxTextureSize);
   let z = zmax;
   for (; z > zmin; z--) {
     const w = lonPx(bb.xmax, z) - lonPx(bb.xmin, z), h = latPx(bb.ymin, z) - latPx(bb.ymax, z);
@@ -694,7 +727,7 @@ function buildChart() {
     uv.setXY(i, (lonPx(ll.lon, z) - tx0 * 256) / W, 1 - (latPx(ll.lat, z) - ty0 * 256) / H);
   }
   uv.needsUpdate = true;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(chartShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(groundShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
   const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -1;
   chartGroup.add(mesh); CH.mesh = mesh; CH.tex = tex;
   layoutChart();
@@ -703,34 +736,31 @@ function buildChart() {
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
   tiles.sort((a, b) => a[2] - b[2]);
   let done = 0, missing = 0, next = 0, flushT = 0;
-  const total = tiles.length, name = kind === 'sec' ? 'FAA sectional' : 'FAA terminal area chart';
+  const total = tiles.length, name = B.name;
   const flush = () => { flushT = 0; if (seq === CH.seq) { tex.needsUpdate = true; requestRender(); } };
   const finish = () => {
     if (seq !== CH.seq) return;
     if (!flushT) flushT = setTimeout(flush, 200);
-    chartNote(done < total ? `Loading ${name}… ${done} / ${total}` : `${name[0].toUpperCase() + name.slice(1)}, zoom ${z}.` +
-      (missing === total ? ' No chart covers this area.' : missing ? ' Dark patches are outside chart coverage.' : '') +
-      (kind === 'tac' && missing < total ? ' Terminal charts exist only around Class B airports; the sectional fills in elsewhere.' : ''));
+    chartNote(done < total ? `Loading ${name}… ${done} / ${total}` : `${name}, zoom ${z}.` +
+      (missing === total ? ' Nothing covers this area.' : missing ? ' Dark patches are outside its coverage.' : '') + (B.note || ''));
   };
   const load = (src) => new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   const worker = async () => {
     while (next < tiles.length && seq === CH.seq) {
       const [x, y] = tiles[next++];
-      // terminal charts come back as blank tiles outside their coverage, so the sectional goes underneath
-      const base = await load(`${CHART_TILES}${CHART_SVC.sec}/MapServer/tile/${z}/${y}/${x}`);
-      const top = kind === 'tac' ? await load(`${CHART_TILES}${CHART_SVC.tac}/MapServer/tile/${z}/${y}/${x}`) : null;
+      const layers = [];
+      for (const url of B.tiles) layers.push(await load(url(z, y, x)));
       if (seq !== CH.seq) return;
-      if (base) g.drawImage(base, (x - tx0) * 256, (y - ty0) * 256);
-      if (top) g.drawImage(top, (x - tx0) * 256, (y - ty0) * 256);
-      if (!base && !top) missing++;
+      for (const im of layers) if (im) g.drawImage(im, (x - tx0) * 256, (y - ty0) * 256);
+      if (!layers.some(Boolean)) missing++;
       done++; finish();
     }
   };
   chartNote(`Loading ${name}…`);
-  for (let i = 0; i < 8; i++) worker();
+  for (let i = 0; i < (S.chart === 'osm' ? 2 : 8); i++) worker();   // OSM asks for at most 2 connections
 }
 function layoutChart() { chartGroup.position.y = groundKm() * S.exag; }
-function applyChartBrightness() { if (CH.mesh) CH.mesh.material.color.setScalar(chartShade()); requestRender(); }
+function applyChartBrightness() { if (CH.mesh) CH.mesh.material.color.setScalar(groundShade()); requestRender(); }
 
 // ---- altitude mast at the area center
 const mast = new THREE.Group(); scene.add(mast);
@@ -1811,7 +1841,7 @@ function frame(now) {
 function syncSeg(id, attr, val) { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))); }
 function syncPanel() {
   syncSeg('radius', 'r', S.radius); syncSeg('style', 's', S.style); syncSeg('src', 'src', S.src); syncSeg('labels', 'l', S.labels);
-  syncSeg('chart', 'c', S.chart); $('chartb').value = S.chartB; $('chartb-wrap').hidden = S.chart === 'none';
+  $('chart').value = S.chart; $('chartb').value = S.groundB[S.chart] ?? 0.6; $('chartb-wrap').hidden = !BASEMAPS[S.chart];
   syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd);
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
@@ -1826,7 +1856,7 @@ function syncOutputs() {
   $('blo-out').textContent = S.band[0] <= 0 ? 'Ground' : fmtAlt(S.band[0]);
   $('bhi-out').textContent = S.band[1] >= 60000 ? 'All' : fmtAlt(S.band[1]);
   $('exag-out').textContent = S.exag.toFixed(1) + '×';
-  $('chartb-out').textContent = Math.round(S.chartB * 100) + '%';
+  $('chartb-out').textContent = Math.round((S.groundB[S.chart] ?? 0.6) * 100) + '%';
   $('acsize-out').textContent = S.acsize.toFixed(2) + '×';
 }
 function buildLayerRows() {
@@ -1875,8 +1905,8 @@ function bindUI() {
   $('relay').addEventListener('keydown', (e) => { if (e.key === 'Enter') relayChanged(); });
   $('every').addEventListener('change', (e) => { S.every = +e.target.value; savePrefs(); if (S.src === 'live') pollTraffic(); updateTrafficNote(); });
   bindRange('exag', (v) => { S.exag = v; applyExag(); });
-  segClick('chart', (b) => { if (S.chart === b.dataset.c) return; S.chart = b.dataset.c; syncPanel(); savePrefs(); buildChart(); });
-  bindRange('chartb', (v) => { S.chartB = v; applyChartBrightness(); });
+  $('chart').addEventListener('change', (e) => { S.chart = e.target.value; syncPanel(); savePrefs(); buildChart(); });
+  bindRange('chartb', (v) => { if (BASEMAPS[S.chart]) S.groundB[S.chart] = v; applyChartBrightness(); });
   $('v-reset').addEventListener('click', viewOverview);
   $('v-top').addEventListener('click', viewTop);
   $('v-side').addEventListener('click', viewSide);
