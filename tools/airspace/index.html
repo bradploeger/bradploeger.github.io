@@ -246,6 +246,9 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 
     <section>
       <h2>Scene</h2>
+      <div class="unit-row"><span>Ground</span><div class="seg p3" id="chart" role="group" aria-label="Ground map"><button data-c="sec" title="FAA VFR sectional chart">Sectional</button><button data-c="tac" title="FAA terminal area chart, where one exists">Terminal</button><button data-c="none" title="Dark ground with map lines only">Plain</button></div></div>
+      <div class="slider" id="chartb-wrap"><span>Chart brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
+      <p class="hint" id="chart-note"></p>
       <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="12" step="0.5" value="4"></div>
       <div class="row">
         <button class="btn grow" id="v-reset">Overview</button>
@@ -268,7 +271,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
       <p class="note">Click an aircraft or an airspace volume for details. Your settings and view are saved in this browser.</p>
       <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <p class="note">The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Charts: FAA VFR sectional and terminal area chart tiles (56-day cycle). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
     </section>
   </div>
 </aside>
@@ -354,7 +357,8 @@ const S = {
   tags: true, style: 'glass', opacity: 0.45, band: [0, 60000], exag: 4,
   traffic: true, src: 'demo', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
-  map: { airports: true, states: true, counties: true, roads: true, cities: true }, classA: false, spin: false,
+  map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
+  chart: 'sec', chartB: 0.6,
 };
 
 // ------------------------------------------------------------ units
@@ -407,6 +411,8 @@ function applyPrefs(p) {
     if (['kt', 'mph', 'kmh'].includes(p.units.spd)) S.units.spd = p.units.spd;
   }
   if (p.map) for (const k of Object.keys(S.map)) if (typeof p.map[k] === 'boolean') S.map[k] = p.map[k];
+  if (['sec', 'tac', 'none'].includes(p.chart)) S.chart = p.chart;
+  S.chartB = clampNum(p.chartB, 0.15, 1, S.chartB);
 }
 applyPrefs(PREFS);
 let savedView = PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) && PREFS.view.key ? PREFS.view : null;
@@ -415,8 +421,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, chartB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, chartB,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -637,6 +643,94 @@ function applyMapVisibility() {
   overlay.airports.visible = S.map.airports;
   requestRender();
 }
+
+// ---- FAA VFR chart on the ground
+// Web Mercator tiles from the FAA's chart tile services are stitched into one canvas, then draped over a disc
+// whose vertices each get the texture coordinate of their own latitude and longitude, so the chart lines up
+// with the projected airspace.
+const CHART_SVC = { sec: 'VFR_Sectional', tac: 'VFR_Terminal' };
+const CHART_TILES = 'https://tiles.arcgis.com/tiles/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
+const CHART_Z = { sec: [8, 12], tac: [10, 12] };
+const chartShade = () => Math.pow(S.chartB, 2.2);   // slider is perceptual; the material color is linear
+const chartGroup = new THREE.Group(); scene.add(chartGroup);
+const CH = { seq: 0, mesh: null, tex: null };
+const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
+const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * D2R); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+function disposeChart() {
+  if (CH.mesh) { chartGroup.remove(CH.mesh); CH.mesh.geometry.dispose(); CH.mesh.material.dispose(); }
+  if (CH.tex) CH.tex.dispose();
+  CH.mesh = CH.tex = null;
+}
+function chartNote(t) { $('chart-note').textContent = t; }
+function buildChart() {
+  const seq = ++CH.seq;
+  disposeChart();
+  if (S.chart === 'none') { chartNote(''); requestRender(); return; }
+  const kind = S.chart, [zmin, zmax] = CHART_Z[kind];
+  const R = radiusKm() * 1.12, bb = bboxFor(P.lat0, P.lon0, R);
+  const small = window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const maxTex = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize);
+  let z = zmax;
+  for (; z > zmin; z--) {
+    const w = lonPx(bb.xmax, z) - lonPx(bb.xmin, z), h = latPx(bb.ymin, z) - latPx(bb.ymax, z);
+    if (Math.max(w, h) + 512 <= maxTex) break;
+  }
+  let tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256);
+  let ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
+  const cap = maxTex / 256;   // at the coarsest zoom a very large area can still overflow: keep the middle
+  if (tx1 - tx0 + 1 > cap) { const c = Math.floor((tx0 + tx1) / 2); tx0 = c - cap / 2; tx1 = tx0 + cap - 1; }
+  if (ty1 - ty0 + 1 > cap) { const c = Math.floor((ty0 + ty1) / 2); ty0 = c - cap / 2; ty1 = ty0 + cap - 1; }
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#0c1520'; g.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  // disc in the ground plane; texture coordinates from each vertex's own lat/lon
+  const geo = new THREE.RingGeometry(0.01, R, 180, 64); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const ll = P.inv(pos.getX(i), pos.getZ(i));
+    uv.setXY(i, (lonPx(ll.lon, z) - tx0 * 256) / W, 1 - (latPx(ll.lat, z) - ty0 * 256) / H);
+  }
+  uv.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(chartShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -1;
+  chartGroup.add(mesh); CH.mesh = mesh; CH.tex = tex;
+  layoutChart();
+  // load tiles nearest the center first, a few at a time
+  const cx = lonPx(P.lon0, z) / 256, cy = latPx(P.lat0, z) / 256, tiles = [];
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
+  tiles.sort((a, b) => a[2] - b[2]);
+  let done = 0, missing = 0, next = 0, flushT = 0;
+  const total = tiles.length, name = kind === 'sec' ? 'FAA sectional' : 'FAA terminal area chart';
+  const flush = () => { flushT = 0; if (seq === CH.seq) { tex.needsUpdate = true; requestRender(); } };
+  const finish = () => {
+    if (seq !== CH.seq) return;
+    if (!flushT) flushT = setTimeout(flush, 200);
+    chartNote(done < total ? `Loading ${name}… ${done} / ${total}` : `${name[0].toUpperCase() + name.slice(1)}, zoom ${z}.` +
+      (missing === total ? ' No chart covers this area.' : missing ? ' Dark patches are outside chart coverage.' : '') +
+      (kind === 'tac' && missing < total ? ' Terminal charts exist only around Class B airports; the sectional fills in elsewhere.' : ''));
+  };
+  const load = (src) => new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const worker = async () => {
+    while (next < tiles.length && seq === CH.seq) {
+      const [x, y] = tiles[next++];
+      // terminal charts come back as blank tiles outside their coverage, so the sectional goes underneath
+      const base = await load(`${CHART_TILES}${CHART_SVC.sec}/MapServer/tile/${z}/${y}/${x}`);
+      const top = kind === 'tac' ? await load(`${CHART_TILES}${CHART_SVC.tac}/MapServer/tile/${z}/${y}/${x}`) : null;
+      if (seq !== CH.seq) return;
+      if (base) g.drawImage(base, (x - tx0) * 256, (y - ty0) * 256);
+      if (top) g.drawImage(top, (x - tx0) * 256, (y - ty0) * 256);
+      if (!base && !top) missing++;
+      done++; finish();
+    }
+  };
+  chartNote(`Loading ${name}…`);
+  for (let i = 0; i < 8; i++) worker();
+}
+function layoutChart() { chartGroup.position.y = groundKm() * S.exag; }
+function applyChartBrightness() { if (CH.mesh) CH.mesh.material.color.setScalar(chartShade()); requestRender(); }
 
 // ---- altitude mast at the area center
 const mast = new THREE.Group(); scene.add(mast);
@@ -1107,6 +1201,15 @@ function focusTfr(t) {
 setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - TFR.loadedAt > 10 * 60000) loadTfrs(); }, 60000);
 
 // ------------------------------------------------------------ airports in the area
+// The FAA airport layer stores coordinates as text like "39-51-42.0000N".
+function deg(v) {
+  if (isNum(v)) return v;
+  const m = String(v || '').trim().match(/^(\d+)-(\d+)-([\d.]+)\s*([NSEW])$/i);
+  if (!m) { const f = parseFloat(v); return isFinite(f) ? f : NaN; }
+  const d = +m[1] + +m[2] / 60 + +m[3] / 3600;
+  return /[SW]/i.test(m[4]) ? -d : d;
+}
+const withLL = (a) => ({ ...a, LATITUDE: deg(a.LATITUDE), LONGITUDE: deg(a.LONGITUDE) });
 const APTS = { list: [] };
 function airportMarker(id, big) {
   const fs = big ? 12.5 : 11, font = `${big ? 700 : 600} ${fs}px ${FONT}`; measure.font = font;
@@ -1132,7 +1235,7 @@ async function loadAirports(seq) {
     const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q);
     if (seq !== areaSeq || !j.features) return;
     const towered = new Set(VOL.list.filter((v) => ['B', 'C', 'D'].includes(v.layer) && v.props && v.props.IDENT).map((v) => v.props.IDENT));
-    const rows = j.features.map((f) => f.attributes).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
+    const rows = j.features.map((f) => withLL(f.attributes)).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
     rows.sort((a, b) => (b.IAPEXISTS || 0) - (a.IAPEXISTS || 0));
     const placed = [], sep = radiusKm() / 40;
     for (const a of rows) {
@@ -1558,6 +1661,7 @@ function tickClock() {
     s = `${AC.shown != null ? AC.shown : AC.list.length} aircraft` + (AC.live ? ` · updated ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'} ago` : '');
   } else if (S.traffic && S.src === 'live' && !S.relay.trim()) s = 'No live traffic source set';
   $('r-stats').textContent = s;
+  $('ac-count').textContent = S.traffic && AC.list.length ? (AC.shown != null ? AC.shown : AC.list.length) + ' shown' : '';
 }
 setInterval(tickClock, 1000);
 function drawLegend() {
@@ -1587,10 +1691,10 @@ async function lookupAirport(q) {
   const list = ids.map((s) => `'${s}'`).join(',');
   const base = { outFields: 'IDENT,ICAO_ID,NAME,ELEVATION,SERVCITY,STATE,LATITUDE,LONGITUDE,IAPEXISTS', returnGeometry: 'false', f: 'json', resultRecordCount: '10' };
   let j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + new URLSearchParams({ ...base, where: `ICAO_ID IN (${list}) OR IDENT IN (${list})` }));
-  let rows = (j.features || []).map((f) => f.attributes);
+  let rows = (j.features || []).map((f) => withLL(f.attributes)).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
   if (!rows.length && id.length >= 3) {
     j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + new URLSearchParams({ ...base, where: `UPPER(NAME) LIKE '%${id}%' OR UPPER(SERVCITY) LIKE '%${id}%'`, orderByFields: 'IAPEXISTS DESC' }));
-    rows = (j.features || []).map((f) => f.attributes);
+    rows = (j.features || []).map((f) => withLL(f.attributes)).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
   }
   rows.sort((a, b) => (b.ICAO_ID === id) - (a.ICAO_ID === id) || (b.IDENT === id) - (a.IDENT === id) || (b.IAPEXISTS || 0) - (a.IAPEXISTS || 0));
   return rows[0] || null;
@@ -1621,7 +1725,7 @@ async function nearestElev(lat, lon) {
       geometry: JSON.stringify({ ...bbox, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' });
     const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q, { timeout: 8000 });
     const pr = makeProjection(lat, lon); let best = null, bd = Infinity;
-    for (const f of j.features || []) { const a = f.attributes; if (!isNum(a.ELEVATION)) continue; const d = pr.fwd(a.LATITUDE, a.LONGITUDE).d; if (d < bd) { bd = d; best = a.ELEVATION; } }
+    for (const f of j.features || []) { const a = withLL(f.attributes); if (!isNum(a.ELEVATION) || !isNum(a.LATITUDE)) continue; const d = pr.fwd(a.LATITUDE, a.LONGITUDE).d; if (d < bd) { bd = d; best = a.ELEVATION; } }
     return best;
   } catch (e) { return null; }
 }
@@ -1642,7 +1746,7 @@ async function newArea({ keepView, after } = {}) {
   AC.map.clear(); AC.list = []; AC.snapshot = 0;
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
-  buildGround(); buildMap(); buildMast(); buildClassA(); applyExag();
+  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag();
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
   pollTraffic();
@@ -1665,6 +1769,7 @@ async function recenterOnView() {
 function applyExag() {
   layoutMast(); layoutClassA(); applyVisibility();
   mapGroup.position.y = ground.position.y = groundKm() * S.exag;
+  layoutChart();
   for (const o of AC.list) if (o.label) o.label.visible = false;
   requestRender();
 }
@@ -1706,6 +1811,7 @@ function frame(now) {
 function syncSeg(id, attr, val) { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))); }
 function syncPanel() {
   syncSeg('radius', 'r', S.radius); syncSeg('style', 's', S.style); syncSeg('src', 'src', S.src); syncSeg('labels', 'l', S.labels);
+  syncSeg('chart', 'c', S.chart); $('chartb').value = S.chartB; $('chartb-wrap').hidden = S.chart === 'none';
   syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd);
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
@@ -1720,6 +1826,7 @@ function syncOutputs() {
   $('blo-out').textContent = S.band[0] <= 0 ? 'Ground' : fmtAlt(S.band[0]);
   $('bhi-out').textContent = S.band[1] >= 60000 ? 'All' : fmtAlt(S.band[1]);
   $('exag-out').textContent = S.exag.toFixed(1) + '×';
+  $('chartb-out').textContent = Math.round(S.chartB * 100) + '%';
   $('acsize-out').textContent = S.acsize.toFixed(2) + '×';
 }
 function buildLayerRows() {
@@ -1768,6 +1875,8 @@ function bindUI() {
   $('relay').addEventListener('keydown', (e) => { if (e.key === 'Enter') relayChanged(); });
   $('every').addEventListener('change', (e) => { S.every = +e.target.value; savePrefs(); if (S.src === 'live') pollTraffic(); updateTrafficNote(); });
   bindRange('exag', (v) => { S.exag = v; applyExag(); });
+  segClick('chart', (b) => { if (S.chart === b.dataset.c) return; S.chart = b.dataset.c; syncPanel(); savePrefs(); buildChart(); });
+  bindRange('chartb', (v) => { S.chartB = v; applyChartBrightness(); });
   $('v-reset').addEventListener('click', viewOverview);
   $('v-top').addEventListener('click', viewTop);
   $('v-side').addEventListener('click', viewSide);
