@@ -4,6 +4,13 @@
 // can't read them directly. This worker forwards one kind of request, "aircraft within R nautical
 // miles of a point", adds CORS headers for the viewer's site, and caches each answer for a few
 // seconds so several open tabs share one upstream call. Setup steps are in README.md next to this file.
+//
+// Privacy (also serves the AeroSpotter mobile app):
+//  - Locations are rounded to 0.1 degree (about 11 km) before they are used for anything, including the
+//    cache key and the upstream request, so nothing more precise is ever stored or passed on.
+//  - The worker never logs requests, IP addresses or locations. Keep Workers Logs / Observability, Traces
+//    and Logpush switched OFF for this worker in the Cloudflare dashboard (see README.md).
+//  - Upstream feeds see Cloudflare's address, not the user's: no client headers are forwarded.
 
 // Sites allowed to use this relay. Add your own if you host a copy of the viewer elsewhere.
 const ALLOWED_ORIGINS = [
@@ -56,10 +63,13 @@ export default {
 
     const m = new URL(request.url).pathname.match(/^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\/?$/);
     if (!m) return new Response('Use /v2/point/{lat}/{lon}/{radius_nm}', { status: 404, headers: cors });
-    // Round so nearby requests share a cache entry; ADS-B coverage doesn't care about the third decimal.
-    const lat = Math.max(-90, Math.min(90, +m[1])).toFixed(2);
-    const lon = Math.max(-180, Math.min(180, +m[2])).toFixed(2);
-    const r = Math.max(1, Math.min(250, Math.round(+m[3])));
+    // Privacy: snap to a 0.1-degree grid (about 11 km). The AeroSpotter app already sends grid values; a
+    // request that wasn't on the grid gets its radius widened by the most the snap can move the centre
+    // (half a cell each way, about 4.3 nm), so it still covers the whole area that was asked for.
+    const onGrid = GRID_VALUE.test(m[1]) && GRID_VALUE.test(m[2]);
+    const lat = snap(Math.max(-90, Math.min(90, +m[1])));
+    const lon = snap(Math.max(-180, Math.min(180, +m[2])));
+    const r = Math.max(1, Math.min(250, Math.ceil(+m[3] + (onGrid ? 0 : 4.3))));
 
     const cache = caches.default;
     const key = new Request(`https://relay.cache/v2/point/${lat}/${lon}/${r}`);
@@ -88,6 +98,14 @@ export default {
     return new Response(JSON.stringify({ error: lastErr }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
   },
 };
+
+const GRID_VALUE = /^-?\d+(?:\.\d)?$/;
+
+// Round to one decimal place and return it as text, e.g. 40.6449 -> "40.6", -0.04 -> "0.0".
+function snap(v) {
+  const r = Math.round(v * 10) / 10;
+  return (r === 0 ? 0 : r).toFixed(1);
+}
 
 function withHeaders(res, extra, cacheState) {
   const h = new Headers(res.headers);

@@ -44,6 +44,22 @@ schedule on a best-effort basis and can skip hours, so the worker can start the 
 Each run of the timer makes one request to GitHub. The workflow then fetches the TFRs and
 commits only when they changed. Failed starts show in the worker's logs.
 
+## Privacy settings (required for the AeroSpotter app)
+
+The relay also serves the AeroSpotter mobile app, which promises users that no location more
+precise than 0.1 degree, and no personal or device data, is ever saved or logged. The worker code
+keeps that promise (it rounds every location to 0.1 degree and logs nothing about requests), but
+Cloudflare can also record requests on its side if logging is switched on. In the dashboard, open the
+worker and check:
+
+- **Settings → Observability**: Workers Logs **off**, Traces **off**. (In `wrangler.toml`, the
+  equivalent is `[observability] enabled = false`.)
+- **Analytics & Logs → Logpush** (account and zone): no jobs that include this worker or `ads-b.arkturis.com`.
+- Don't attach Tail Workers or use `wrangler tail` against production; both stream full requests.
+
+Cloudflare necessarily sees each visitor's IP address in order to answer the request. It does not
+appear in anything the worker stores, and the upstream feeds only see Cloudflare's address.
+
 ## Notes
 
 - **Who can use it.** `ALLOWED_ORIGINS` at the top of `worker.js` lists the sites allowed to
