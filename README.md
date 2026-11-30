@@ -19,9 +19,10 @@ Free tools that run entirely in the browser, hosted on GitHub Pages at
   when the set of TFRs changes. Run it by hand with `node tools/airspace/scripts/build-tfr.js`,
   or from the Actions tab ("Refresh TFRs" → Run workflow).
 - **Live traffic**: the free ADS-B feeds don't allow browser requests either, so live traffic goes
-  through a small Cloudflare Worker you deploy yourself: see
-  [`tools/airspace/proxy/README.md`](tools/airspace/proxy/README.md). Without one, the viewer
-  shows a bundled snapshot of New York traffic (`tools/airspace/data/sample-traffic-nyc.json`).
+  through a small Cloudflare Worker, deployed at `https://ads-b.arkturis.com` (code and setup in
+  [`tools/airspace/proxy/`](tools/airspace/proxy/README.md)). The same worker can start the TFR
+  workflow on a timer, since GitHub's schedule is unreliable. A bundled snapshot of New York traffic
+  (`tools/airspace/data/sample-traffic-nyc.json`) is the "Demo snapshot" option.
 
 ## Layout
 

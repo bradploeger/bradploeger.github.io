@@ -232,8 +232,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <details class="adv" id="adv">
         <summary>Live data source</summary>
         <div>
-          <p class="note">The free ADS-B feeds don't allow direct browser requests, so live traffic goes through a small relay. <a href="https://github.com/bradploeger/bradploeger.github.io/blob/main/tools/airspace/proxy/README.md" target="_blank" rel="noopener">Set one up on Cloudflare</a> (free, about 5 minutes) and paste its address here.</p>
-          <label class="field">Relay address<input type="url" id="relay" placeholder="https://airspace-relay.you.workers.dev" spellcheck="false" autocomplete="off"></label>
+          <p class="note">The free ADS-B feeds don't allow direct browser requests, so live traffic comes through this site's relay. To use your own instead (<a href="https://github.com/bradploeger/bradploeger.github.io/blob/main/tools/airspace/proxy/README.md" target="_blank" rel="noopener">setup</a>), enter its address. Leave it empty for the default.</p>
+          <label class="field">Relay address<input type="url" id="relay" placeholder="https://ads-b.arkturis.com (default)" spellcheck="false" autocomplete="off"></label>
           <label class="field">Update every
             <select id="every"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="60">1 minute</option></select>
           </label>
@@ -337,6 +337,8 @@ const TFR_URLS = [
   'data/tfr.json',
 ];
 const DEMO_URL = 'data/sample-traffic-nyc.json';
+// Live traffic relay for this site (Cloudflare Worker, see proxy/). A relay address typed in the panel overrides it.
+const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
 const KM_PER_FT = 0.0003048, KM_PER_NMI = 1.852, KM_PER_MI = 1.609344;
 const CLASS_A_FT = 18000, TOP_FT = 60000;
 
@@ -368,7 +370,7 @@ const S = {
   radius: 60,
   layers: { B: true, C: true, D: true, E: true, E5: false, VEIL: false, PR: true, MOA: true, WA: false, TFR: true },
   tags: true, style: 'glass', opacity: 0.45, band: [0, 60000], exag: 4,
-  traffic: true, src: 'demo', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
+  traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
   chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
@@ -414,6 +416,7 @@ function applyPrefs(p) {
   S.exag = clampNum(p.exag, 1, 12, S.exag);
   for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
+  if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
   if ([5, 10, 20, 60].includes(p.every)) S.every = p.every;
   if (['off', 'cs', 'full'].includes(p.labels)) S.labels = p.labels;
@@ -436,7 +439,7 @@ function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
   const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB,
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB, relayDefault: true,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -1364,7 +1367,7 @@ const labelGroup = new THREE.Group(); scene.add(labelGroup);
 const AC = { map: new Map(), list: [], snapshot: 0, fetchedAt: 0, live: false, err: null, timer: 0, seq: 0, inflight: false };
 const ftOf = (a) => a.alt_baro === 'ground' ? null : isNum(a.alt_baro) ? a.alt_baro : isNum(a.alt_geom) ? a.alt_geom : null;
 function relayUrl(lat, lon, r) {
-  const u = (S.relay || '').trim(); if (!u) return null;
+  const u = (S.relay || '').trim() || DEFAULT_RELAY;
   if (/\{lat\}/.test(u)) return u.replace(/\{lat\}/g, lat.toFixed(4)).replace(/\{lon\}/g, lon.toFixed(4)).replace(/\{r\}/g, String(r));
   if (/\.json(\?|$)/.test(u)) return u;
   return u.replace(/\/+$/, '') + '/v2/point/' + lat.toFixed(4) + '/' + lon.toFixed(4) + '/' + r;
@@ -1415,7 +1418,7 @@ async function pollTraffic() {
   if (document.visibilityState === 'visible' && !AC.inflight) {
     AC.inflight = true;
     try { const j = await getJSON(url, { cache: 'no-store', timeout: 12000 }); if (seq === AC.seq) { AC.err = null; ingest(j, true); } }
-    catch (e) { if (seq === AC.seq) { AC.err = 'No answer from the relay (' + (e.name === 'AbortError' ? 'timed out' : e.message) + ').'; updateTrafficNote(); } }
+    catch (e) { if (seq === AC.seq) { AC.err = 'No answer from the ' + (S.relay.trim() ? 'relay' : 'live traffic relay') + ' (' + (e.name === 'AbortError' ? 'timed out' : e.message) + ').'; updateTrafficNote(); } }
     finally { AC.inflight = false; }
   }
   if (seq === AC.seq) AC.timer = setTimeout(pollTraffic, S.every * 1000);
@@ -1437,13 +1440,12 @@ function updateTrafficNote() {
     if (AC.err) { n.classList.add('warn'); n.textContent = AC.err; }
     return;
   }
-  if (!S.relay.trim()) {
-    n.classList.add('warn'); n.append('Live traffic needs a relay address. ');
-    const b = document.createElement('a'); b.href = '#'; b.textContent = 'Add one';
-    b.addEventListener('click', (e) => { e.preventDefault(); $('adv').open = true; $('relay').focus(); }); n.append(b);
+  if (AC.err) {
+    n.classList.add('warn'); n.append(AC.err + ' Retrying every ' + S.every + ' s. ');
+    const b = document.createElement('a'); b.href = '#'; b.textContent = 'Show the demo snapshot';
+    b.addEventListener('click', (e) => { e.preventDefault(); document.querySelector('#src button[data-src="demo"]').click(); }); n.append(b);
     return;
   }
-  if (AC.err) { n.classList.add('warn'); n.textContent = AC.err + ' Retrying every ' + S.every + ' s.'; return; }
   n.textContent = AC.fetchedAt ? 'Live, updating every ' + S.every + ' seconds.' : 'Connecting…';
 }
 
@@ -1689,7 +1691,7 @@ function tickClock() {
   if (S.traffic && AC.list.length) {
     const age = Math.max(0, Math.round((Date.now() - AC.fetchedAt) / 1000));
     s = `${AC.shown != null ? AC.shown : AC.list.length} aircraft` + (AC.live ? ` · updated ${age < 60 ? age + ' s' : Math.round(age / 60) + ' min'} ago` : '');
-  } else if (S.traffic && S.src === 'live' && !S.relay.trim()) s = 'No live traffic source set';
+  }
   $('r-stats').textContent = s;
   $('ac-count').textContent = S.traffic && AC.list.length ? (AC.shown != null ? AC.shown : AC.list.length) + ' shown' : '';
 }
@@ -1894,7 +1896,7 @@ function bindUI() {
   bindRange('blo', (v) => { S.band[0] = Math.min(v, S.band[1] - 1000); $('blo').value = S.band[0]; applyVisibility(); });
   bindRange('bhi', (v) => { S.band[1] = Math.max(v, S.band[0] + 1000); $('bhi').value = S.band[1]; applyVisibility(); });
   $('traffic').addEventListener('change', (e) => { S.traffic = e.target.checked; savePrefs(); if (S.traffic) pollTraffic(); else { clearTimeout(AC.timer); if (SEL.type === 'ac') clearSelection(); } rebuildTrails(); rebuildLabels(true); updateTrafficNote(); updateReadout(); requestRender(); });
-  segClick('src', (b) => { S.src = b.dataset.src; if (S.src === 'live' && !S.relay.trim()) $('adv').open = true; syncPanel(); savePrefs(); AC.map.clear(); AC.list = []; AC.fetchedAt = 0; rebuildLabels(true); pollTraffic(); updateTrafficNote(); updateReadout(); });
+  segClick('src', (b) => { S.src = b.dataset.src; syncPanel(); savePrefs(); AC.map.clear(); AC.list = []; AC.fetchedAt = 0; rebuildLabels(true); pollTraffic(); updateTrafficNote(); updateReadout(); });
   segClick('labels', (b) => { S.labels = b.dataset.l; syncPanel(); savePrefs(); rebuildLabels(true); requestRender(); });
   $('trails').addEventListener('change', (e) => { S.trails = e.target.checked; rebuildTrails(); savePrefs(); requestRender(); });
   $('drops').addEventListener('change', (e) => { S.drops = e.target.checked; savePrefs(); requestRender(); });

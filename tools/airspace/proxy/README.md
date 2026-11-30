@@ -1,5 +1,9 @@
 # Live-traffic relay for Airspace 3D
 
+Brad's Toolbox runs its own copy at `https://ads-b.arkturis.com`, and the viewer uses it by
+default. You only need these steps to run a relay of your own, for example for a copy of the
+viewer hosted elsewhere.
+
 The free community ADS-B feeds the viewer uses ([adsb.lol](https://adsb.lol) and
 [airplanes.live](https://airplanes.live)) don't allow requests from web pages on other sites
 (they send no CORS headers). This tiny Cloudflare Worker sits in between: the viewer asks the
@@ -23,6 +27,22 @@ same area share calls.
 To check it by hand, open
 `https://airspace-relay.yourname.workers.dev/v2/point/40.64/-73.78/30` in a browser. You
 should see JSON with an `ac` list of aircraft near JFK.
+
+## Optional: keep the TFR list fresh
+
+The TFR copy in this repo is refreshed by the "Refresh TFRs" GitHub workflow. GitHub runs its
+schedule on a best-effort basis and can skip hours, so the worker can start the workflow on a timer instead:
+
+1. On GitHub, create a **fine-grained personal access token** (Settings → Developer settings →
+   Personal access tokens → Fine-grained tokens) with access to only this repository and the
+   permission **Actions: Read and write**. Note its expiry date: the refresh stops when it expires.
+2. In the Cloudflare dashboard, open the worker → **Settings → Variables and Secrets → Add**,
+   type **Secret**, name `GITHUB_TOKEN`, value the token.
+3. **Settings → Trigger Events → Add → Cron Triggers**, schedule `*/30 * * * *`.
+4. Redeploy the worker with the current `worker.js` if you haven't since this section was added.
+
+Each run of the timer makes one request to GitHub. The workflow then fetches the TFRs and
+commits only when they changed. Failed starts show in the worker's logs.
 
 ## Notes
 
