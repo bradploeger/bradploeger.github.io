@@ -13,6 +13,10 @@ Cloudflare's free plan allows 100,000 requests a day. One open viewer polling ev
 uses about 8,600 a day, and the worker caches each answer for 5 seconds so tabs looking at the
 same area share calls.
 
+> **Running the relay on your own server instead:** see [`php/`](php/README.md). The free feeds
+> rate-limit by IP address, and Cloudflare Workers share their outgoing addresses, so the Worker version
+> can be refused (`429`) for traffic it didn't cause. The PHP version has the same API and privacy rules.
+
 ## Set it up (about 5 minutes)
 
 1. Sign in or create a free account at <https://dash.cloudflare.com>.
