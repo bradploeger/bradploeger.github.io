@@ -5,7 +5,7 @@
 // miles of a point", adds CORS headers for the viewer's site, and caches each answer for a few
 // seconds so several open tabs share one upstream call. Setup steps are in README.md next to this file.
 //
-// Privacy (also serves the AeroSpotter mobile app):
+// Privacy (also serves the SkyTag mobile app):
 //  - Locations are rounded to 0.1 degree (about 11 km) before they are used for anything, including the
 //    cache key and the upstream request, so nothing more precise is ever stored or passed on.
 //  - The worker never logs requests, IP addresses or locations. Keep Workers Logs / Observability, Traces
@@ -26,6 +26,9 @@ const UPSTREAMS = [
 ];
 
 const CACHE_SECONDS = 5;
+// If every upstream fails, answer with the last good response for this cell if it's at most this old.
+// The response carries an Age header so clients can account for it.
+const STALE_SECONDS = 20;
 
 // Optional: start the "Refresh TFRs" GitHub workflow on a timer. GitHub's own schedule for it is best-effort and
 // often skips hours. Does nothing unless the worker has a GITHUB_TOKEN secret and a Cron Trigger (see README.md).
@@ -63,7 +66,7 @@ export default {
 
     const m = new URL(request.url).pathname.match(/^\/v2\/point\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\/?$/);
     if (!m) return new Response('Use /v2/point/{lat}/{lon}/{radius_nm}', { status: 404, headers: cors });
-    // Privacy: snap to a 0.1-degree grid (about 11 km). The AeroSpotter app already sends grid values; a
+    // Privacy: snap to a 0.1-degree grid (about 11 km). The SkyTag app already sends grid values; a
     // request that wasn't on the grid gets its radius widened by the most the snap can move the centre
     // (half a cell each way, about 4.3 nm), so it still covers the whole area that was asked for.
     const onGrid = GRID_VALUE.test(m[1]) && GRID_VALUE.test(m[2]);
@@ -73,29 +76,57 @@ export default {
 
     const cache = caches.default;
     const key = new Request(`https://relay.cache/v2/point/${lat}/${lon}/${r}`);
+    const staleKey = new Request(`https://relay.cache/stale/v2/point/${lat}/${lon}/${r}`);
     let hit = await cache.match(key);
     if (hit) return withHeaders(hit, cors, 'HIT');
 
-    let lastErr = 'no upstream';
+    // Every upstream's failure is reported (status and the start of its reply), so a 502 says why.
+    // These come from the feeds and contain nothing about the user.
+    const errors = [];
     for (const make of UPSTREAMS) {
       const url = make(lat, lon, r);
+      const host = new URL(url).host;
       try {
         const res = await fetch(url, {
           headers: { 'Accept': 'application/json', 'User-Agent': 'Airspace3D-relay (+https://bradploeger.github.io/tools/airspace/)' },
           signal: AbortSignal.timeout(8000),
         });
-        if (!res.ok) { lastErr = `${new URL(url).host} HTTP ${res.status}`; continue; }
+        if (!res.ok) {
+          const text = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+          errors.push({ upstream: host, status: res.status, body: text });
+          continue;
+        }
         const body = await res.text();
+        const fetchedAt = String(Date.now());
         const out = new Response(body, {
-          headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}`, 'X-Upstream': new URL(url).host },
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}`, 'X-Upstream': host },
         });
-        ctx.waitUntil(cache.put(key, out.clone()));
+        const stale = new Response(body, {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${STALE_SECONDS}`, 'X-Upstream': host, 'X-Fetched-At': fetchedAt },
+        });
+        ctx.waitUntil(Promise.all([cache.put(key, out.clone()), cache.put(staleKey, stale)]));
         return withHeaders(out, cors, 'MISS');
       } catch (e) {
-        lastErr = `${new URL(url).host}: ${e.message}`;
+        errors.push({ upstream: host, error: e.message });
       }
     }
-    return new Response(JSON.stringify({ error: lastErr }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+    // All upstreams failed: fall back to the last good answer for this cell, if it's recent enough.
+    const old = await cache.match(staleKey);
+    if (old) {
+      const age = Math.max(0, Math.round((Date.now() - Number(old.headers.get('X-Fetched-At') || 0)) / 1000));
+      if (age <= STALE_SECONDS) {
+        const res = withHeaders(old, cors, 'STALE');
+        const h = new Headers(res.headers);
+        h.set('Age', String(age));
+        h.set('Cache-Control', 'no-store');
+        h.set('Access-Control-Expose-Headers', 'Age, X-Relay-Cache, X-Upstream');
+        return new Response(res.body, { status: 200, headers: h });
+      }
+    }
+    return new Response(JSON.stringify({ error: 'all upstreams failed', upstreams: errors }), {
+      status: 502, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
   },
 };
 
