@@ -1828,11 +1828,21 @@ async function loadBuffer(buf, label) {
     // first load of a visit, same radar as last time: put the box and camera back where they were
     const rv = firstLoad && savedView && savedView.site === meta.icao ? savedView : null; savedView = null;
     const gc = rv && rv.gridCenter;
-    if (gc && isNum(gc.x) && isNum(gc.z)) S.gridCenter = { x: gc.x, z: gc.z };
+    // just picked by "Nearest to me": center on where the user is instead of the storm
+    let uc = null;
+    if (userCenter && userCenter.site === meta.icao && meta.site && meta.site.lat != null) {
+      uc = projectFrom(meta.site, userCenter.lat, userCenter.lon);
+      const d = Math.hypot(uc.x, uc.z), lim = 400; if (d > lim) { uc.x *= lim / d; uc.z *= lim / d; }
+      placeYouMarker(meta.icao, uc.x, uc.z);
+    } else if (youMarker.userData.site !== meta.icao) youMarker.visible = false;
+    userCenter = null;
+    if (uc) S.gridCenter = { x: uc.x, z: uc.z };
+    else if (gc && isNum(gc.x) && isNum(gc.z)) S.gridCenter = { x: gc.x, z: gc.z };
     else if (!sameSite || !S.gridCenter || label) S.gridCenter = { x: meta.focus.x, z: meta.focus.z };
     buildMap(); updateReadout(); buildProductButtons();
     await refresh();
-    if (rv && rv.cam.every(isNum) && rv.target.every(isNum)) { camera.position.fromArray(rv.cam); controls.target.fromArray(rv.target); controls.update(); requestRender(); }
+    if (uc) viewStorm();
+    else if (rv && rv.cam.every(isNum) && rv.target.every(isNum)) { camera.position.fromArray(rv.cam); controls.target.fromArray(rv.target); controls.update(); requestRender(); }
     else if (firstLoad || !sameSite || label) viewStorm();
     status(null);
     return my === loadSeq;
@@ -1933,6 +1943,29 @@ function applyUniforms() {
 }
 
 // ------------------------------------------------------------ camera
+// ---- "Nearest to me": center the box and camera on the user's position, with a small marker there.
+// The position is used only for this view; it isn't stored (the saved view keeps the box/camera like any other view).
+let userCenter = null;   // { site, lat, lon } waiting for the nearest radar's scan to load
+const youMarker = new THREE.Group(); youMarker.visible = false; youMarker.userData.site = null; scene.add(youMarker);
+function projectFrom(site, lat, lon) {
+  const R = 6371, d2r = Math.PI / 180, p1 = site.lat * d2r, p2 = lat * d2r, dl = (lon - site.lon) * d2r;
+  const c = Math.acos(Math.min(1, Math.max(-1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
+  const az = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+  return { x: R * c * Math.sin(az), z: -R * c * Math.cos(az) };
+}
+function placeYouMarker(icao, x, z) {
+  clearGroup(youMarker);
+  const col = 0xffffff, ring = [];
+  for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; ring.push(new THREE.Vector3(Math.cos(a) * 2.5, 0.12, Math.sin(a) * 2.5)); }
+  youMarker.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: col })));
+  youMarker.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 6, 0)]), new THREE.LineBasicMaterial({ color: col })));
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 12), new THREE.MeshBasicMaterial({ color: col })); dot.position.y = 6; youMarker.add(dot);
+  const l = makeLabel('You', '#ffffff', 3); l.position.set(0, 8.5, 0); youMarker.add(l);
+  // drawn over the radar points so it stays visible inside heavy echoes
+  youMarker.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; o.renderOrder = 10; } });
+  youMarker.position.set(x, 0, z); youMarker.userData.site = icao; youMarker.visible = true;
+}
+
 function viewStorm() {
   const c = S.gridCenter || { x: 0, z: 0 };
   const t = new THREE.Vector3(c.x, 4 * S.exag * 0.5, c.z);
@@ -2170,7 +2203,10 @@ $('btn-near').onclick = () => {
     $('site').value = n.site.id; showSiteName();
     $('date').value = localDate(new Date(), tzFor(n.site.id).tz);
     flash(`Nearest radar: ${n.site.id} ${n.site.name}, ${fmtDist(n.km)} away`);
-    await doList(true);
+    userCenter = { site: n.site.id, lat: pos.coords.latitude, lon: pos.coords.longitude };
+    const ok = await doList(true);
+    userCenter = null;
+    if (ok) flash(`Centered on your location · ${n.site.id} ${n.site.name} is ${fmtDist(n.km)} away`);
   }, (err) => {
     btn.disabled = false;
     flash(err.code === 1 ? 'Location permission was denied. You can allow it in your browser’s site settings, or type a site code.'
