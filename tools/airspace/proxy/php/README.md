@@ -7,9 +7,10 @@ from adsb.lol. From your server, requests come from its own address.
 
 It keeps the address `ads-b.arkturis.com`, so SkyTag and Airspace 3D need no changes.
 
-**What it does:** rounds every location to 0.1° before using it, answers each 0.1° area from a 5-second
+**What it does:** rounds every location to 0.1° before using it, answers each 0.1° area from a 10-second
 cache (one upstream request per area at a time, however many people ask), and if adsb.lol fails,
-serves the last good answer for up to 20 seconds with an `Age` header. It never logs anything, and with
+serves the last good answer for up to 30 seconds with an `Age` header. It sends your adsb.lol API key
+if you add one (step 2b) and respects adsb.lol's daily quota. It never logs anything, and with
 the nginx config below neither does nginx.
 
 **Files:** `index.php` (the relay) and `nginx-ads-b.conf` (the nginx site).
@@ -39,8 +40,40 @@ sudo chown www-data:www-data /var/cache/adsb-relay
 sudo chmod 700 /var/cache/adsb-relay
 ```
 
-`/var/cache/adsb-relay` holds the 5-second answers. Files are named by 0.1° area (for example
+`/var/cache/adsb-relay` holds the 10-second answers. Files are named by 0.1° area (for example
 `40.6_-73.8_60.json`) and are cleaned up after two minutes.
+
+## 2b. Add your adsb.lol API key
+
+adsb.lol has a daily request quota (counted per IP address without a key; resets at 00:00 UTC):
+
+| Access | Requests a day |
+|---|---|
+| No key | 500 |
+| Adhoc key (free, [request form](https://www.adsb.lol/request)) | 1,000 |
+| Feeder key (free, for a receiver feeding adsb.lol) | 7,200 (2 GB) |
+| Sponsor plans ([adsb.lol/sponsor](https://www.adsb.lol/sponsor)) | 6,000 to 360,000 |
+
+Put the key in a file outside the web root, readable only by root and PHP:
+
+```bash
+sudo mkdir -p /etc/adsb-relay
+echo 'YOUR-KEY' | sudo tee /etc/adsb-relay/api-key >/dev/null
+sudo chown root:www-data /etc/adsb-relay/api-key
+sudo chmod 640 /etc/adsb-relay/api-key
+```
+
+No restart is needed; the relay reads it on each upstream request. To see this server's quota as
+adsb.lol counts it:
+
+```bash
+curl -s -D - -o /dev/null -H "x-api-key: $(sudo cat /etc/adsb-relay/api-key)" \
+  https://api.adsb.lol/v2/point/40.6/-73.8/10 | grep -i -E 'ratelimit|retry-after|^HTTP'
+```
+
+When the quota runs out, adsb.lol answers 429 with `Retry-After`. The relay then stops asking until
+that time (so it doesn't waste requests), serves areas it fetched in the last 30 seconds, and answers
+everything else with 503 and the same `Retry-After`, which SkyTag uses to pause its polling.
 
 ## 3. Add the nginx site
 
