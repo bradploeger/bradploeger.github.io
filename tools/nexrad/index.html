@@ -128,6 +128,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 #status.err { border-color: var(--bad); }
 #status.err .bar { display: none; }
 
+#attrib { position: fixed; z-index: 3; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(104px + env(safe-area-inset-bottom, 0px)); font-size: 11.5px; color: var(--muted); background: rgba(7,12,19,0.7); padding: 2px 7px; border-radius: 4px; }
+#attrib a { color: var(--muted); }
 #drop { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(7,12,19,0.75); border: 2px dashed var(--accent); font-size: 22px; letter-spacing: 0.04em; }
 #help { position: fixed; z-index: 3; left: calc(340px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); color: var(--faint); font-size: 12.5px; pointer-events: none; }
 
@@ -140,6 +142,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
   #legend { bottom: auto; right: auto; left: max(12px, env(safe-area-inset-left, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); width: 150px; padding: 6px 8px 4px; }
   #legend canvas { height: 26px; }
   #help { display: none; }
+  #attrib { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); bottom: auto; top: calc(66px + env(safe-area-inset-top, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { #status .bar i { transition: none; } }
 </style>
@@ -257,6 +260,15 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
         <button class="btn grow" id="v-top">Top</button>
         <button class="btn grow" id="v-side">Side</button>
       </div>
+      <label class="field">Ground map
+        <select id="ground">
+          <option value="none">Plain (map lines only)</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="sat">Satellite (USGS imagery)</option>
+        </select>
+      </label>
+      <div class="slider" id="groundb-wrap" hidden><span>Ground brightness</span><output id="groundb-out"></output><input type="range" id="groundb" min="0.15" max="1" step="0.01" value="0.5"></div>
+      <p class="hint" id="ground-note"></p>
       <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label></div>
       <label class="check"><input type="checkbox" id="spin">Slow spin</label>
     </section>
@@ -288,6 +300,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 
 <div id="legend"><div class="lt"><b id="lg-name">Reflectivity</b><span id="lg-unit">dBZ</span></div><canvas id="lg-canvas" width="600" height="60"></canvas></div>
 <div id="status" role="status" hidden><span id="st-text"></span><div class="bar"><i id="st-bar"></i></div></div>
+<div id="attrib" hidden></div>
 <div id="drop" hidden>Drop a Level II file to load it</div>
 <div id="help">Drag to orbit · Right-drag or <kbd>Shift</kbd>+drag to pan · Scroll to zoom</div>
 <datalist id="site-list"></datalist>
@@ -1028,6 +1041,7 @@ const S = {
   dens: 0.35, gamma: 1.4, gridW: 120, gridCenter: null,
   clip: { on: false, angle: 90, d: 0 }, spin: false,
   units: { dist: 'km', height: 'km', vel: 'ms' },
+  ground: 'none', groundB: { osm: 0.5, sat: 0.7 },
   source: null, // what to reopen next visit: { type: 'sample' } | { type: 'key', key }
   meta: null, label: null, key: null, scans: [], loading: false,
   pointsCache: {}, gridCache: {},
@@ -1077,6 +1091,8 @@ function applyPrefsToState(p) {
   S.gamma = clampNum(p.gamma, 0.3, 3, S.gamma);
   if (p.clip) S.clip = { on: !!p.clip.on, angle: clampNum(p.clip.angle, 0, 359, 90), d: clampNum(p.clip.d, -200, 200, 0) };
   S.spin = !!p.spin;
+  if (['none', 'osm', 'sat'].includes(p.ground)) S.ground = p.ground;
+  if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
   if (p.filt) for (const k of Object.keys(DEFAULTS)) {
     const src = p.filt[k], dst = S.filt[k], m = META[k]; if (!src || !m) continue;
     const lo0 = m.signed && src.abs ? 0 : m.min;
@@ -1096,7 +1112,7 @@ function savePrefsNow() {
   const p = {
     units: S.units, product: S.product, mode: S.mode, density: S.density, gridW: S.gridW,
     exag: S.exag, psize: S.psize, refMask: S.refMask, dens: S.dens, gamma: S.gamma,
-    clip: S.clip, spin: S.spin, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
+    clip: S.clip, spin: S.spin, ground: S.ground, groundB: S.groundB, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
     map: Object.fromEntries(['states', 'counties', 'roads', 'cities'].map(n => [n, $('map-' + n).checked])),
   };
   if (S.meta && S.gridCenter) {
@@ -1209,6 +1225,7 @@ function buildMap() {
     mapLayers[name] = ls; mapGroup.add(ls);
   }
   buildRoadsAndCities(project, MAXD);
+  buildGroundMap();
   requestRender();
   function project(lat, lon) {
     const p2 = lat * d2r, dl = lon * d2r - l1, sp2 = Math.sin(p2), cp2 = Math.cos(p2), cdl = Math.cos(dl);
@@ -1217,6 +1234,110 @@ function buildMap() {
     return { x: dist * Math.sin(az), z: -dist * Math.cos(az), d: dist };
   }
 }
+
+// ---- ground map: OpenStreetMap or satellite imagery (same approach as Airspace 3D)
+// Web Mercator tiles are stitched into one canvas, then draped over a disc around the radar whose vertices each get
+// the texture coordinate of their own latitude and longitude, so the imagery lines up with the projected map lines.
+const BASEMAPS = {
+  // OpenStreetMap's volunteer tile servers: keep the request count modest
+  osm: { name: 'OpenStreetMap', z: [3, 15], tex: 2048, conns: 2, tile: (z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+         credit: ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'] },
+  sat: { name: 'USGS satellite imagery', z: [3, 16], tex: 4096, conns: 8, tile: (z, y, x) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,
+         credit: ['USGS The National Map, USDA NAIP', 'https://www.usgs.gov/programs/national-geospatial-program/national-map'],
+         note: ' Imagery covers the US; open water shows dark.' },
+};
+const GROUND_R = 480;   // km, a little past the farthest range ring
+const groundGroup = new THREE.Group(); scene.add(groundGroup);
+const GM = { seq: 0, mesh: null, tex: null };
+const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
+const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+const groundShade = () => Math.pow(S.groundB[S.ground] ?? 0.6, 2.2);   // slider is perceptual; the material color is linear
+// inverse of the radar-centered azimuthal equidistant projection used for the map lines
+function sceneToLatLon(site, x, z) {
+  const R = 6371, d2r = Math.PI / 180, c = Math.hypot(x, z) / R, az = Math.atan2(x, -z);
+  const p1 = site.lat * d2r, l1 = site.lon * d2r;
+  const p2 = Math.asin(Math.sin(p1) * Math.cos(c) + Math.cos(p1) * Math.sin(c) * Math.cos(az));
+  const l2 = l1 + Math.atan2(Math.sin(az) * Math.sin(c) * Math.cos(p1), Math.cos(c) - Math.sin(p1) * Math.sin(p2));
+  return { lat: p2 / d2r, lon: l2 / d2r };
+}
+function disposeGroundMap() {
+  if (GM.mesh) { groundGroup.remove(GM.mesh); GM.mesh.geometry.dispose(); GM.mesh.material.dispose(); }
+  if (GM.tex) GM.tex.dispose();
+  GM.mesh = GM.tex = null;
+}
+function groundNote(t) { $('ground-note').textContent = t; }
+function showGroundCredit() {
+  const el = $('attrib'), b = BASEMAPS[S.ground];
+  el.hidden = !b; el.textContent = '';
+  if (!b) return;
+  const a = document.createElement('a'); a.href = b.credit[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = b.credit[0];
+  el.append('Ground: ', a);
+}
+function buildGroundMap() {
+  const seq = ++GM.seq;
+  disposeGroundMap(); showGroundCredit();
+  const B = BASEMAPS[S.ground], site = S.meta && S.meta.site;
+  if (!B) { groundNote(''); requestRender(); return; }
+  if (!site || site.lat == null) { groundNote('The ground map appears once a scan is loaded.'); return; }
+  // bounding box of the disc
+  const dLat = GROUND_R / 111.2, dLon = GROUND_R / (111.2 * Math.max(0.2, Math.cos(site.lat * Math.PI / 180)));
+  const bb = { xmin: site.lon - dLon, xmax: site.lon + dLon, ymin: site.lat - dLat, ymax: site.lat + dLat };
+  const [zmin, zmax] = B.z;
+  const small = window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const maxTex = Math.min(small ? 2048 : B.tex, renderer.capabilities.maxTextureSize);
+  let z = zmax;
+  for (; z > zmin; z--) {
+    const w = lonPx(bb.xmax, z) - lonPx(bb.xmin, z), h = latPx(bb.ymin, z) - latPx(bb.ymax, z);
+    if (Math.max(w, h) + 512 <= maxTex) break;
+  }
+  let tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256);
+  let ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
+  const cap = maxTex / 256;
+  if (tx1 - tx0 + 1 > cap) { const c = Math.floor((tx0 + tx1) / 2); tx0 = c - cap / 2; tx1 = tx0 + cap - 1; }
+  if (ty1 - ty0 + 1 > cap) { const c = Math.floor((ty0 + ty1) / 2); ty0 = c - cap / 2; ty1 = ty0 + cap - 1; }
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#0c1520'; g.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  const geo = new THREE.RingGeometry(0.01, GROUND_R, 180, 72); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const ll = sceneToLatLon(site, pos.getX(i), pos.getZ(i));
+    uv.setXY(i, (lonPx(ll.lon, z) - tx0 * 256) / W, 1 - (latPx(ll.lat, z) - ty0 * 256) / H);
+  }
+  uv.needsUpdate = true;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(groundShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -1; mesh.position.y = -0.02;
+  groundGroup.add(mesh); GM.mesh = mesh; GM.tex = tex;
+  // load tiles nearest the radar first, a few at a time
+  const cx = lonPx(site.lon, z) / 256, cy = latPx(site.lat, z) / 256, tiles = [];
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
+  tiles.sort((a, b) => a[2] - b[2]);
+  let done = 0, missing = 0, next = 0, flushT = 0;
+  const total = tiles.length;
+  const flush = () => { flushT = 0; if (seq === GM.seq) { tex.needsUpdate = true; requestRender(); } };
+  const finish = () => {
+    if (seq !== GM.seq) return;
+    if (!flushT) flushT = setTimeout(flush, 200);
+    groundNote(done < total ? `Loading ${B.name}… ${done} / ${total}` : `${B.name}, zoom ${z}.` +
+      (missing === total ? ' The map tiles couldn’t be loaded.' : missing ? ' Dark patches are outside its coverage.' : '') + (B.note || ''));
+  };
+  const load = (src) => new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+  const worker = async () => {
+    while (next < tiles.length && seq === GM.seq) {
+      const [x, y] = tiles[next++];
+      const im = await load(B.tile(z, y, x));
+      if (seq !== GM.seq) return;
+      if (im) g.drawImage(im, (x - tx0) * 256, (y - ty0) * 256); else missing++;
+      done++; finish();
+    }
+  };
+  groundNote(`Loading ${B.name}…`);
+  for (let i = 0; i < B.conns; i++) worker();
+}
+function applyGroundBrightness() { if (GM.mesh) GM.mesh.material.color.setScalar(groundShade()); requestRender(); }
 
 // ---- interstates and city labels
 const ROADS = (() => {
@@ -1998,6 +2119,8 @@ $('toggle-panel').onclick = () => {
 // units
 const GRID_TAGS = { 60: ' (sharpest)', 480: ' (whole range)' };
 function syncUnitsUI() {
+  $('ground').value = S.ground; $('groundb-wrap').hidden = !BASEMAPS[S.ground];
+  if (BASEMAPS[S.ground]) { $('groundb').value = S.groundB[S.ground]; $('groundb-out').textContent = Math.round(S.groundB[S.ground] * 100) + '%'; }
   document.querySelectorAll('#u-dist button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.dist)));
   document.querySelectorAll('#u-height button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.height)));
   document.querySelectorAll('#u-vel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.vel)));
@@ -2012,6 +2135,8 @@ function setUnits(kind, u) {
 document.querySelectorAll('#u-dist button').forEach(b => b.onclick = () => setUnits('dist', b.dataset.u));
 document.querySelectorAll('#u-height button').forEach(b => b.onclick = () => setUnits('height', b.dataset.u));
 document.querySelectorAll('#u-vel button').forEach(b => b.onclick = () => setUnits('vel', b.dataset.u));
+$('ground').onchange = (e) => { S.ground = e.target.value; syncUnitsUI(); savePrefs(); buildGroundMap(); };
+$('groundb').addEventListener('input', (e) => { if (BASEMAPS[S.ground]) { S.groundB[S.ground] = +e.target.value; $('groundb-out').textContent = Math.round(S.groundB[S.ground] * 100) + '%'; } applyGroundBrightness(); savePrefs(); });
 $('btn-reset-prefs').onclick = () => {
   prefsOff = true; clearTimeout(saveTimer);
   try { localStorage.removeItem(PREFS_KEY); } catch (e) {}
