@@ -30,11 +30,23 @@ const UPSTREAMS = [
     'https://api.adsb.lol/v2/point/%s/%s/%d',
 ];
 
-const CACHE_SECONDS = 5;      // serve a cell's answer to everyone asking within this window
-const STALE_SECONDS = 20;     // if every upstream fails, serve the last good answer up to this old
+// adsb.lol counts requests against a daily quota (500/day per IP without a key; 1,000 adhoc, 7,200
+// feeder, more on sponsor plans; resets 00:00 UTC). A longer cache window means fewer upstream requests.
+const CACHE_SECONDS = 10;     // serve a cell's answer to everyone asking within this window
+const STALE_SECONDS = 30;     // if the upstream fails, serve the last good answer up to this old
 const UPSTREAM_TIMEOUT = 8;   // seconds
 const CACHE_DIR = '/var/cache/adsb-relay';
 const USER_AGENT = 'SkyTag-relay (+https://arkturis.com)';
+
+// adsb.lol API key, sent as x-api-key. Kept outside the web root and out of git:
+//   echo 'YOUR-KEY' | sudo tee /etc/adsb-relay/api-key && sudo chown root:www-data /etc/adsb-relay/api-key
+//   sudo chmod 640 /etc/adsb-relay/api-key
+// Without the file the relay works keyless (500 requests a day for this server's IP).
+const KEY_FILE = '/etc/adsb-relay/api-key';
+
+// When adsb.lol says the quota is spent (429 + Retry-After), no upstream requests are made until then.
+const BLOCK_FILE = CACHE_DIR . '/upstream-blocked-until';
+const MAX_BLOCK_SECONDS = 86400;
 
 // --- request ------------------------------------------------------------------------------------
 
@@ -82,10 +94,22 @@ if ($age !== null && $age <= CACHE_SECONDS) { serve_file($file, 'HIT', $age); }
 // --- upstream -----------------------------------------------------------------------------------
 
 $errors = [];
-foreach (UPSTREAMS as $tpl) {
+$blockedUntil = (int)@file_get_contents(BLOCK_FILE);
+$upstreams = $blockedUntil > time() ? [] : UPSTREAMS;
+if (!$upstreams) {
+    $errors[] = ['upstream' => 'api.adsb.lol', 'status' => 429, 'paused_seconds' => $blockedUntil - time(),
+        'body' => 'quota exhausted; not asking again until it resets'];
+}
+foreach ($upstreams as $tpl) {
     $url = sprintf($tpl, $lat, $lon, $r);
     $host = (string)parse_url($url, PHP_URL_HOST);
-    [$status, $body, $err] = http_get($url);
+    [$status, $body, $err, $hdr] = http_get($url);
+    if ($status === 429) {
+        // Quota spent: stop asking until adsb.lol says we may (Retry-After), so we don't waste the reset.
+        $wait = (int)($hdr['retry-after'] ?? 60);
+        $blockedUntil = time() + max(10, min(MAX_BLOCK_SECONDS, $wait));
+        @file_put_contents(BLOCK_FILE, (string)$blockedUntil, LOCK_EX);
+    }
     if ($status === 200 && $body !== '' && json_decode($body) !== null) {
         $tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
         if (@file_put_contents($tmp, $body) !== false) { @rename($tmp, $file); }
@@ -93,9 +117,14 @@ foreach (UPSTREAMS as $tpl) {
         header('X-Upstream: ' . $host);
         send(200, $body, 'MISS', 0);
     }
-    $errors[] = $err !== null
+    $e = $err !== null
         ? ['upstream' => $host, 'error' => $err]
         : ['upstream' => $host, 'status' => $status, 'body' => substr(preg_replace('/\s+/', ' ', $body) ?? '', 0, 160)];
+    // Quota headers from adsb.lol help diagnose limits; they contain nothing about the user.
+    foreach (['retry-after', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'] as $h) {
+        if (isset($hdr[$h])) { $e[$h] = $hdr[$h]; }
+    }
+    $errors[] = $e;
 }
 
 // Every upstream failed: fall back to the last good answer for this cell if it's recent enough.
@@ -103,7 +132,13 @@ if ($age !== null && $age <= STALE_SECONDS) { serve_file($file, 'STALE', $age); 
 
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
-http_response_code(502);
+if ($blockedUntil > time()) {
+    // Tell clients when to come back, so they stop polling a relay that can't answer yet.
+    header('Retry-After: ' . ($blockedUntil - time()));
+    http_response_code(503);
+} else {
+    http_response_code(502);
+}
 echo json_encode(['error' => 'all upstreams failed', 'upstreams' => $errors], JSON_UNESCAPED_SLASHES);
 exit;
 
@@ -150,8 +185,12 @@ function text(int $code, string $msg, string $type = 'text/plain'): never {
     exit;
 }
 
-/** @return array{0:int,1:string,2:?string} status, body, transport error */
+/** @return array{0:int,1:string,2:?string,3:array<string,string>} status, body, transport error, headers */
 function http_get(string $url): array {
+    $headers = ['Accept: application/json'];
+    $key = @file_get_contents(KEY_FILE);
+    if ($key !== false && trim($key) !== '') { $headers[] = 'x-api-key: ' . trim($key); }
+    $resp = [];
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -160,18 +199,24 @@ function http_get(string $url): array {
         CURLOPT_TIMEOUT => UPSTREAM_TIMEOUT,
         CURLOPT_ENCODING => '', // accept gzip
         CURLOPT_USERAGENT => USER_AGENT,
-        CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_HEADERFUNCTION => function ($ch, string $line) use (&$resp): int {
+            $p = strpos($line, ':');
+            if ($p !== false) { $resp[strtolower(trim(substr($line, 0, $p)))] = trim(substr($line, $p + 1)); }
+            return strlen($line);
+        },
     ]);
     $body = curl_exec($ch);
     $err = $body === false ? curl_error($ch) : null;
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
-    return [$status, $body === false ? '' : (string)$body, $err];
+    return [$status, $body === false ? '' : (string)$body, $err, $resp];
 }
 
 /** Deletes cache files no longer useful even as stale answers. */
 function prune(): void {
     foreach (glob(CACHE_DIR . '/*') ?: [] as $f) {
+        if ($f === BLOCK_FILE) { continue; }
         $t = @filemtime($f);
         if ($t !== false && time() - $t > 120) { @unlink($f); }
     }
