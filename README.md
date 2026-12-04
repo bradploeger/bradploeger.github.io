@@ -8,6 +8,7 @@ Free tools that run entirely in the browser, hosted on GitHub Pages at
 | Tool | Path | What it does |
 | --- | --- | --- |
 | Plotline Grapher | [`/tools/grapher/`](https://bradploeger.github.io/tools/grapher/) | Graphing calculator: functions, implicit equations (e.g. elliptic curves `y^2 = x^3 + ax + b`), modular equations (`... (mod p)`), parameter sliders, roots, intersections, table of values |
+| BP-83 | [`/tools/bp83/`](https://bradploeger.github.io/tools/bp83/) | Plotline Grapher with a TI-83 style keypad and menus: home screen with `Ans`, lists and matrices; Func/Par/Pol/Seq graphing with TRACE, CALC and ZOOM; STAT editor, regressions, tests and plots; DISTR; TVM solver. Built from the separate BP-83 app project (Capacitor) as one self-contained page |
 | NEXRAD Volume Viewer | [`/tools/nexrad/`](https://bradploeger.github.io/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
 | Airspace 3D | [`/tools/airspace/`](https://bradploeger.github.io/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
 
@@ -37,6 +38,8 @@ tools/<name>/index.html   One folder per tool, each a self-contained page
 ```
 
 Every tool is a single static HTML file. There is no build step and no server code.
+BP-83's page is the exception in origin only: it's produced by `vite build` in the BP-83 app project and
+committed here as one file with its scripts, styles and fonts inlined.
 External libraries load from public CDNs (the grapher uses math.js 11.8.0 from cdnjs).
 The NEXRAD viewer has its scripts (Three.js, the Level II decoder) inlined in its page.
 Airspace 3D loads Three.js 0.170.0 from jsDelivr and reuses the NEXRAD viewer's map data; its
