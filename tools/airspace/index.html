@@ -230,7 +230,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <p class="note" id="src-note"></p>
       <div class="unit-row"><span>Labels</span><div class="seg p3" id="labels" role="group" aria-label="Aircraft labels"><button data-l="off">Off</button><button data-l="cs">Callsign</button><button data-l="full">+ Altitude</button></div></div>
       <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="trails" checked>Trails</label><label class="check"><input type="checkbox" id="drops" checked>Drop lines</label><label class="check"><input type="checkbox" id="gnd">Aircraft on the ground</label></div>
-      <div class="slider"><span>Aircraft size</span><output id="acsize-out"></output><input type="range" id="acsize" min="0.5" max="2.5" step="0.05" value="1"></div>
+      <div class="slider"><span>Aircraft size</span><output id="acsize-out"></output><input type="range" id="acsize" min="0.5" max="4" step="0.05" value="1"></div>
       <details class="adv" id="adv">
         <summary>Live data source</summary>
         <div>
@@ -262,6 +262,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
         </select>
       </label>
       <div class="slider" id="chartb-wrap"><span>Ground brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
+      <label class="check" id="autob-wrap"><input type="checkbox" id="autob">Match day and night</label>
       <p class="hint" id="chart-note"></p>
       <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
       <p class="hint" id="terr-note"></p>
@@ -285,7 +286,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
     <section>
       <h2>About</h2>
       <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
-      <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path as a dashed line (an estimate, not for navigation) and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
+      <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
       <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
       <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
     </section>
@@ -381,7 +382,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -422,13 +423,14 @@ function applyPrefs(p) {
   S.opacity = clampNum(p.opacity, 0.05, 1, S.opacity);
   if (Array.isArray(p.band)) { const lo = clampNum(p.band[0], 0, 45000, 0), hi = clampNum(p.band[1], 1000, 60000, 60000); if (lo < hi) S.band = [lo, hi]; }
   S.exag = clampNum(p.exag, 1, 12, S.exag);
-  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain']) if (typeof p[k] === 'boolean') S[k] = p[k];
+  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
   if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
   if ([5, 10, 20, 60].includes(p.every)) S.every = p.every;
   if (['off', 'cs', 'full'].includes(p.labels)) S.labels = p.labels;
-  S.acsize = clampNum(p.acsize, 0.5, 2.5, 1);
+  S.acsize = clampNum(p.acsize, 0.5, 4, 1);
+  if (p.sizeV !== 2 && S.acsize !== 1) S.acsize = Math.min(4, S.acsize * 2);   // 1x used to be twice as big: keep a chosen size looking the same
   if (p.units) {
     if (DIST[p.units.dist]) S.units.dist = p.units.dist;
     if (p.units.alt === 'ft' || p.units.alt === 'm') S.units.alt = p.units.alt;
@@ -446,8 +448,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, chart, groundB, relayDefault: true,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, chart, groundB, relayDefault: true, sizeV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -720,7 +722,24 @@ const BASEMAPS = {
          note: ' Imagery covers the US; open water shows dark.' },
 };
 const GROUND_R = 1.12;   // ground disc radius relative to the area radius
-const groundShade = () => Math.pow(S.groundB[S.chart] ?? 0.6, 2.2);   // slider is perceptual; the material color is linear
+// Height of the sun above the horizon in degrees (good to a fraction of a degree).
+function sunElevation(lat, lon, ms) {
+  const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
+  const q = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, e = 23.439 * D2R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(q), Math.cos(q)), dec = Math.asin(Math.sin(e) * Math.sin(q));
+  const ha = (280.46062 + 360.98564737 * d + lon) * D2R - ra;
+  return Math.asin(Math.sin(lat * D2R) * Math.sin(dec) + Math.cos(lat * D2R) * Math.cos(dec) * Math.cos(ha)) / D2R;
+}
+// Automatic ground brightness: full by day, dim at night, easing through twilight (sun from 8 degrees up to 10 below).
+const DAY_B = { sec: 0.9, tac: 0.9, osm: 0.8, sat: 1 }, NIGHT_B = { sec: 0.36, tac: 0.36, osm: 0.32, sat: 0.45 };
+function groundBright() {
+  if (!S.autoB || !BASEMAPS[S.chart]) return S.groundB[S.chart] ?? 0.6;
+  const t = Math.max(0, Math.min(1, (sunElevation(S.center.lat, S.center.lon, Date.now()) + 10) / 18)), k = t * t * (3 - 2 * t);
+  return NIGHT_B[S.chart] + (DAY_B[S.chart] - NIGHT_B[S.chart]) * k;
+}
+function refreshAutoBright() { if (S.autoB) { $('chartb').value = groundBright(); syncOutputs(); applyChartBrightness(); } }
+setInterval(refreshAutoBright, 60000);
+const groundShade = () => Math.pow(groundBright(), 2.2);   // slider is perceptual; the material color is linear
 const smallDevice = () => window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const chartGroup = new THREE.Group(); scene.add(chartGroup);
 const CH = { seq: 0, mesh: null, skirt: null, tex: null, uv: null };
@@ -1576,7 +1595,8 @@ const SHAPES = {
   other:   { size: 0.8,  geo: dartModel() },
   nodir:   { size: 0.7,  geo: ballModel() },
 };
-const AC_PX = 17;   // screen pixels per model unit (about half a wingspan) at "Aircraft size" 1
+const SEL_SIZE = 2.5;   // how much bigger the selected aircraft is drawn
+const AC_PX = 8.5;   // screen pixels per model unit (about half a wingspan) at "Aircraft size" 1
 const acUni = { viewH: { value: 800 }, px: { value: AC_PX } };
 const AC_VERT = `
   uniform float viewH, px;
@@ -1753,8 +1773,8 @@ function sceneDir(lat, lon, track) {
 // Forecast path from the feed, [[seconds, lat, lon, ft], ...] -> [[seconds, x, ft, z], ...] starting at the position now
 function readPath(o, path) {
   if (!Array.isArray(path)) return null;
-  const pts = [[0, o.x, o.ft, o.z]];
-  for (const p of path) if (p.every(isNum) && p[0] > pts[pts.length - 1][0] + 0.5) { const q = P.fwd(p[1], p[2]); pts.push([p[0], q.x, o.badAlt ? o.ft : Math.min(TOP_FT, Math.max(p[3], 0)), q.z]); }
+  const pts = [[0, o.x, o.ft, o.z, 0]];
+  for (const p of path) if (p.every(isNum) && p[0] > pts[pts.length - 1][0] + 0.5) { const q = P.fwd(p[1], p[2]); pts.push([p[0], q.x, o.badAlt ? o.ft : Math.min(TOP_FT, Math.max(p[3], 0)), q.z, isNum(p[4]) ? p[4] * KM_PER_NMI : NaN]); }
   return pts.length > 1 ? pts : null;
 }
 function alongPath(pts, t, out) {
@@ -1788,62 +1808,121 @@ function acAttitude(o, now, out) {
   out[0] = hdg; out[1] = Math.max(-0.6, Math.min(0.6, pitch)); return out;
 }
 
-// ---- forecast path of the selected aircraft (dashed line with a mark every 5 minutes)
+// ---- forecast path of the selected aircraft: a dashed line that fades with time, inside a fan that widens with the uncertainty
+const PATH_S = 1800, PATH_STEPS = 72, PATH_BITS = 12, FAN = 10;   // seconds ahead, samples along it, pieces of line with their own opacity, strips across the fan
 const FC = { at: 0, group: new THREE.Group(), ticks: new THREE.Group(), tickKey: '' };
 scene.add(FC.group, FC.ticks);
-FC.lines = [[5, 0x050a12, 0.75], [2.4, 0xffffff, 1]].map(([linewidth, color, opacity], i) => {
-  const l = new Line2(new LineGeometry(), new LineMaterial({ color, linewidth, dashed: true, transparent: true, opacity, depthTest: false, depthWrite: false }));
-  l.frustumCulled = false; l.renderOrder = 7 + i * 0.1; FC.group.add(l); return l;
-});
-const MIN_PATH_S = 300;
-// The path ahead from now: the feed's forecast, or a straight line where there is none.
-// Returns { pts: [[seconds from now, x, ft, z], ...], how, until } or null for an aircraft that isn't going anywhere.
+const fcFade = (t) => Math.pow(1 - Math.min(1, t / (PATH_S * 1.04)), 1.1);   // by time ahead, so near parts look the same on short and long paths
+FC.bits = Array.from({ length: PATH_BITS }, () => [[5, 0x050a12, 0.7], [2.4, 0xffffff, 1]].map(([linewidth, color, full], i) => {
+  const l = new Line2(new LineGeometry(), new LineMaterial({ color, linewidth, dashed: true, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  l.userData.full = full; l.frustumCulled = false; l.renderOrder = 7 + i * 0.1; FC.group.add(l); return l;
+}));
+{
+  const g = new THREE.BufferGeometry(), nv = (PATH_STEPS + 1) * (FAN + 1), idx = [];
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nv * 4), 4));
+  for (let i = 0; i < PATH_STEPS; i++) for (let k = 0; k < FAN; k++) { const a = i * (FAN + 1) + k, b = a + FAN + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  g.setIndex(idx);
+  FC.fan = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false, fog: false }));
+  // outer edges of the fan, so it still shows when seen edge-on
+  const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PATH_STEPS * 12), 3)); eg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(PATH_STEPS * 16), 4));
+  FC.rim = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+  for (const m of [FC.fan, FC.rim]) { m.frustumCulled = false; m.renderOrder = 6.9; FC.group.add(m); }
+}
+// The path ahead from now: the feed's forecast, then a straight line out to 30 minutes unless the aircraft lands first.
+// Returns { pts: [[seconds from now, x, ft, z, expected error in km or NaN], ...], how, until, solid, lands } or null for an aircraft that isn't going anywhere.
 function forecastOf(o, now) {
   if (o.ground) return null;
-  const s = AC.live ? Math.max(0, (now - o.t0) / 1000) : 0, start = acPos(o, now, [0, 0, 0]), pts = [[0, ...start]];
+  const s = AC.live ? Math.max(0, (now - o.t0) / 1000) : 0, start = acPos(o, now, [0, 0, 0]), pts = [[0, ...start, 0]], fa = o.a.forecast || {};
   let how = 'straight', solid = 0;
   if (AC.live && o.path) {
-    how = o.a.forecast && o.a.forecast.route ? 'route' : 'track';
-    for (const p of o.path) if (p[0] > s + 1) pts.push([p[0] - s, p[1], p[2], p[3]]);
+    how = fa.route ? 'route' : 'track';
+    for (const p of o.path) if (p[0] > s + 1) pts.push([p[0] - s, p[1], p[2], p[3], p[4]]);
     solid = pts[pts.length - 1][0];
   }
-  if (solid < MIN_PATH_S - 30) {   // no forecast, or it stops early because the last report is old: carry on straight to 5 minutes
-    const e = pts[pts.length - 1], n = o.path && o.path.length, u = n ? o.path[n - 2] : null, v = n ? o.path[n - 1] : null;
+  const down = AC.live && isNum(fa.arrive_s) ? Math.max(1, fa.arrive_s - s) : Infinity;   // expected landing
+  if (solid < PATH_S - 60 && down > solid + 60) {
+    const e = pts[pts.length - 1], n = o.path && o.path.length, u = n ? o.path[n - 2] : null, v = n ? o.path[n - 1] : null, rest = PATH_S - e[0];
     let hdg = o.dir, kms = o.gs * KM_PER_NMI / 3600, fps = o.vs / 60;
     if (AC.live && u) { hdg = Math.atan2(v[1] - u[1], u[3] - v[3]); kms = Math.hypot(v[1] - u[1], v[3] - u[3]) / (v[0] - u[0]); fps = 0; }
     if (hdg != null && kms > 0.008) {
-      const climb = Math.min(120, MIN_PATH_S - e[0]);   // hold the climb or descent for 2 minutes, then level
-      for (const t of [climb, MIN_PATH_S - e[0]]) if (t > 0) pts.push([e[0] + t, e[1] + Math.sin(hdg) * kms * t, Math.min(TOP_FT, Math.max(S.center.elev, e[2] + fps * Math.min(t, climb))), e[3] - Math.cos(hdg) * kms * t]);
+      const climb = Math.min(120, rest);   // hold the climb or descent for 2 minutes, then level
+      for (const t of [climb, rest]) pts.push([e[0] + t, e[1] + Math.sin(hdg) * kms * t, Math.min(TOP_FT, Math.max(0, e[2] + fps * climb)), e[3] - Math.cos(hdg) * kms * t, NaN]);
     }
   }
   const q = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]);
+  const cut = (i, k) => { const a = q[i - 1], b = q[i]; q.length = i; q.push(a.map((v, n) => v + (b[n] - v) * k)); };
+  let lands = false;
+  const di = q.findIndex((p) => p[0] >= down);
+  if (di > 0) { cut(di, (down - q[di - 1][0]) / (q[di][0] - q[di - 1][0])); lands = true; }
   // a descent that reaches the ground ends there (forecasts can run on past the runway)
   const above = (p) => p[2] - groundFt(p[1], p[3]) - 20, hit = above(q[0]) > 0 ? q.findIndex((p, i) => i && above(p) <= 0 && p[2] < q[i - 1][2] - 50 && above(q[i - 1]) > 0) : -1;
-  if (hit > 0) { const a = q[hit - 1], b = q[hit], k = above(a) / (above(a) - above(b)); q.length = hit; q.push(a.map((v, i) => v + (b[i] - v) * k)); }
-  const e = q[q.length - 1];
+  if (hit > 0) { cut(hit, above(q[hit - 1]) / (above(q[hit - 1]) - above(q[hit]))); lands = true; }
   if (q.length < 2 || q.every((p) => Math.hypot(p[1] - q[0][1], p[3] - q[0][3]) < 0.05)) return null;
-  return { pts: q, how, until: e[0], lands: hit > 0 };
+  return { pts: q, how, until: q[q.length - 1][0], solid, lands };
+}
+// Evenly timed samples of a forecast with the direction of travel and the half-width of the fan at each.
+function fanOf(f) {
+  const n = PATH_STEPS, P3 = [], err = (t) => {   // expected error from the feed, interpolated
+    let i = 1; while (i < f.pts.length - 1 && f.pts[i][0] < t) i++;
+    const a = f.pts[i - 1], b = f.pts[i]; return a[4] + (b[4] - a[4]) * Math.min(1, (t - a[0]) / (b[0] - a[0]));
+  };
+  for (let i = 0; i <= n; i++) { const t = f.until * Math.pow(i / n, 1.3); P3.push({ t, p: alongPath(f.pts, t, [0, 0, 0]) }); }
+  let d = 0, w = 0;
+  const rate = { route: 0.1, track: 0.2, straight: 0.25 }[f.how];   // used where the feed gives no error: half-width per km flown
+  P3.forEach((q, i) => {
+    const a = P3[Math.max(0, i - 3)].p, b = P3[Math.min(n, i + 3)].p, l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    q.nx = -(b[2] - a[2]) / l; q.nz = (b[0] - a[0]) / l;
+    const last = d; if (i) d += Math.hypot(q.p[0] - P3[i - 1].p[0], q.p[2] - P3[i - 1].p[2]);
+    const e = err(q.t), step = d - last;
+    // sideways share of the error, never narrower or wider than a believable cone; past the feed's forecast it keeps widening
+    const want = isFinite(e) ? Math.min(0.4 * d, Math.max(0.05 * d, e * 0.71)) : w + (q.t > f.solid + 1 ? 0.25 : rate) * step;
+    w = Math.min(Math.max(w, want), w + 0.6 * step); q.w = w;
+  });
+  if (f.lands) { const D = d; let c = 0; P3.forEach((q, i) => { if (i) c += Math.hypot(q.p[0] - P3[i - 1].p[0], q.p[2] - P3[i - 1].p[2]); q.w = Math.min(q.w, 0.15 + 0.25 * (D - c)); }); }   // a known runway pulls the fan back in
+  return P3;
+}
+function drawForecast(f) {
+  const S3 = fanOf(f), n = PATH_STEPS, A = FC.fan.geometry.attributes, E = FC.rim.geometry.attributes;
+  S3.forEach((q, i) => {
+    const y = ftToY(q.p[1]), fade = fcFade(q.t);
+    for (let k = 0; k <= FAN; k++) {
+      const u = k / FAN * 2 - 1, o = i * (FAN + 1) + k;
+      A.position.setXYZ(o, q.p[0] + q.nx * q.w * u, y, q.p[2] + q.nz * q.w * u);
+      A.color.setXYZW(o, 0.55, 0.82, 1, fade * 0.42 * (Math.exp(-2.2 * u * u) - 0.08));
+    }
+    if (i < n) [-1, 1].forEach((u, m) => [q, S3[i + 1]].forEach((r, e) => {
+      const o = i * 4 + m * 2 + e;
+      E.position.setXYZ(o, r.p[0] + r.nx * r.w * u, ftToY(r.p[1]), r.p[2] + r.nz * r.w * u); E.color.setXYZW(o, 0.6, 0.85, 1, fcFade(r.t) * 0.45);
+    }));
+  });
+  for (const b of [A, E]) b.position.needsUpdate = b.color.needsUpdate = true;
+  let dist = 0;
+  FC.bits.forEach((pair, b) => {
+    const i0 = Math.round(b * n / PATH_BITS), i1 = Math.round((b + 1) * n / PATH_BITS), flat = [];
+    let len = 0;
+    for (let i = i0; i <= i1; i++) { const p = S3[i].p; flat.push(p[0], ftToY(p[1]), p[2]); if (i > i0) { const o = S3[i - 1].p; len += Math.hypot(p[0] - o[0], ftToY(p[1] - o[1]), p[2] - o[2]); } }
+    const g = new LineGeometry(); g.setPositions(flat);
+    pair[0].geometry.dispose();
+    for (const l of pair) { l.geometry = g; l.material.dashOffset = dist; l.material.opacity = l.userData.full * fcFade((S3[i0].t + S3[i1].t) / 2); }
+    pair[0].computeLineDistances(); dist += len;
+  });
 }
 function updateForecast(now) {
   const o = dimOthers() ? SEL.ac : null;
   if (!o) { FC.group.visible = FC.ticks.visible = false; FC.at = 0; return; }
-  if (!FC.at || now - FC.at > 250) {
+  if (!FC.at || now - FC.at > 400) {
     FC.at = now;
     const f = FC.cur = forecastOf(o, now);
     FC.group.visible = FC.ticks.visible = !!f;
     if (f) {
-      const flat = f.pts.flatMap((p) => [p[1], ftToY(p[2]), p[3]]);
-      for (const l of FC.lines) l.geometry.dispose();
-      const g = new LineGeometry(); g.setPositions(flat);
-      for (const l of FC.lines) l.geometry = g;
-      FC.lines[0].computeLineDistances();
-      const marks = [300, 600, 900].filter((t) => t <= f.until + (f.lands ? 0 : 45)), key = marks.join();   // the 15-minute forecast is up to 45 s old when drawn
+      drawForecast(f);
+      const marks = [300, 600, 900, 1200, 1500, 1800].filter((t) => t <= f.until + (f.lands ? 0 : 45)), key = marks.join();
       if (key !== FC.tickKey) {
         FC.tickKey = key; clearSprites(FC.ticks);
         for (const t of marks) {
           const dot = canvasSprite((g2) => { g2.beginPath(); g2.arc(7, 7, 4.5, 0, 7); g2.fillStyle = '#fff'; g2.fill(); g2.lineWidth = 2; g2.strokeStyle = 'rgba(4,8,14,0.88)'; g2.stroke(); }, 14, 14, 14, [0.5, 0.5], 7.5);
           const tx = textSprite('+' + t / 60 + ' min', '#ffffff', 12, 600, 7.5); tx.center.set(-0.12, 0.5);
-          dot.userData.t = tx.userData.t = t; FC.ticks.add(dot, tx);
+          for (const m of [dot, tx]) { m.userData.t = t; m.material.opacity = 0.25 + 0.75 * fcFade(t); m.material.fog = false; FC.ticks.add(m); }
         }
         sizeScreenSprites();
       }
@@ -1854,7 +1933,7 @@ function updateForecast(now) {
   FC.group.scale.y = S.exag;
   // dashes stay about the same length on screen at any zoom
   const c = o.cur || [o.x, o.ft, o.z], wpp = 2 * camera.position.distanceTo(ndc.set(c[0], ftToY(c[1]) * S.exag, c[2])) / (camera.projectionMatrix.elements[5] * acUni.viewH.value);
-  for (const l of FC.lines) { l.material.dashSize = wpp * 9; l.material.gapSize = wpp * 7; }
+  for (const pair of FC.bits) for (const l of pair) { l.material.dashSize = wpp * 9; l.material.gapSize = wpp * 7; }
 }
 const acVisible = (o) => (S.gnd || !o.ground) && (o.ground ? S.band[0] <= S.center.elev + 50 : o.ft >= S.band[0] && o.ft <= S.band[1]);
 const tmp3 = [0, 0, 0], tmpC = [0, 0, 0];
@@ -1875,21 +1954,21 @@ function updateAircraft(now) {
     const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o, alpha = dim && !sel ? DIM : 1;
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
     acAttitude(o, now, att);
-    addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], o.emerg ? 1.4 : sel ? 1.3 : o.ground ? 0.65 : 1, tmpC, alpha);
+    addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], sel ? SEL_SIZE : o.emerg ? 1.4 : o.ground ? 0.65 : 1, tmpC, alpha);
     if (sel) { selRing.visible = true; selRing.position.set(tmp3[0], y * S.exag, tmp3[2]); }
     o.vis = true; n++;
     if (S.drops && !o.ground) {
       dp.set([tmp3[0], y, tmp3[2], tmp3[0], ftToY(gft), tmp3[2]], nd * 6);
       dc.set([tmpC[0], tmpC[1], tmpC[2], alpha, tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25, alpha], nd * 8); nd++;
     }
-    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? 1.15 : o.ground ? 0.5 : 0.8) + 1) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = alpha === 1 ? 1 : 0.28; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
+    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? SEL_SIZE * 1.15 : o.ground ? 0.5 : 0.8) + 2) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = alpha === 1 ? 1 : 0.28; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
   }
   for (const k in SHAPES) { const sh = SHAPES[k], A = sh.geo.attributes; sh.geo.instanceCount = sh.n; for (const m of sh.meshes) m.visible = sh.n > 0; A.iPos.needsUpdate = A.iCol.needsUpdate = A.iDir.needsUpdate = true; }
   dropGeo.setDrawRange(0, nd * 2); dropGeo.attributes.position.needsUpdate = dropGeo.attributes.color.needsUpdate = true;
   drops.visible = S.drops && show;
   trafficGroup.scale.y = S.exag;
   acUni.px.value = AC_PX * S.acsize;
-  const ringPx = selRing.visible ? Math.max(48, AC_PX * S.acsize * SHAPES[SEL.ac.type.shape].size * 3.2) : selRing.userData.px; if (selRing.userData.px !== ringPx) { selRing.userData.px = ringPx; sizeScreenSprites(); }
+  const ringPx = selRing.visible ? Math.max(48, AC_PX * S.acsize * SHAPES[SEL.ac.type.shape].size * SEL_SIZE * 2.4) : selRing.userData.px; if (selRing.userData.px !== ringPx) { selRing.userData.px = ringPx; sizeScreenSprites(); }
   AC.shown = n;
   updateForecast(now);
 }
@@ -2250,7 +2329,7 @@ function frame(now) {
 function syncSeg(id, attr, val) { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset[attr] === String(val))); }
 function syncPanel() {
   syncSeg('radius', 'r', S.radius); syncSeg('style', 's', S.style); syncSeg('src', 'src', S.src); syncSeg('labels', 'l', S.labels);
-  $('chart').value = S.chart; $('chartb').value = S.groundB[S.chart] ?? 0.6; $('chartb-wrap').hidden = !BASEMAPS[S.chart];
+  $('chart').value = S.chart; $('chartb').value = groundBright(); $('autob').checked = S.autoB; $('chartb-wrap').hidden = $('autob-wrap').hidden = !BASEMAPS[S.chart];
   syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd);
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
@@ -2265,7 +2344,7 @@ function syncOutputs() {
   $('blo-out').textContent = S.band[0] <= 0 ? 'Ground' : fmtAlt(S.band[0]);
   $('bhi-out').textContent = S.band[1] >= 60000 ? 'All' : fmtAlt(S.band[1]);
   $('exag-out').textContent = S.exag.toFixed(1) + '×';
-  $('chartb-out').textContent = Math.round((S.groundB[S.chart] ?? 0.6) * 100) + '%';
+  $('chartb-out').textContent = Math.round(groundBright() * 100) + '%' + (S.autoB ? ' auto' : '');
   $('acsize-out').textContent = S.acsize.toFixed(2) + '×';
 }
 function buildLayerRows() {
@@ -2316,7 +2395,8 @@ function bindUI() {
   bindRange('exag', (v) => { S.exag = v; applyExag(); });
   $('terrain').addEventListener('change', (e) => { S.terrain = e.target.checked; savePrefs(); loadTerrain(); });
   $('chart').addEventListener('change', (e) => { S.chart = e.target.value; syncPanel(); savePrefs(); buildChart(); });
-  bindRange('chartb', (v) => { if (BASEMAPS[S.chart]) S.groundB[S.chart] = v; applyChartBrightness(); });
+  bindRange('chartb', (v) => { S.autoB = $('autob').checked = false; if (BASEMAPS[S.chart]) S.groundB[S.chart] = v; applyChartBrightness(); });   // moving the slider takes over
+  $('autob').addEventListener('change', (e) => { S.autoB = e.target.checked; syncPanel(); applyChartBrightness(); savePrefs(); });
   $('v-reset').addEventListener('click', viewOverview);
   $('v-top').addEventListener('click', viewTop);
   $('v-side').addEventListener('click', viewSide);
