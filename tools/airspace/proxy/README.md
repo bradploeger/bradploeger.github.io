@@ -1,6 +1,6 @@
 # Live-traffic relay for Airspace 3D
 
-Brad's Toolbox runs its own copy at `https://ads-b.arkturis.com`, and the viewer uses it by
+Brad's Projects runs its own copy at `https://ads-b.arkturis.com`, and the viewer uses it by
 default. You only need these steps to run a relay of your own, for example for a copy of the
 viewer hosted elsewhere.
 
