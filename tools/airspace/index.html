@@ -145,6 +145,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .ih b { font-size: 20px; letter-spacing: 0.04em; flex: 1; line-height: 1.1; }
 #info .ih .x { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
 #info .sub { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+#info .actype { font-size: 15px; font-weight: 600; margin-top: 3px; }
+#info .actype + .sub { margin-top: 0; }
 #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
 #info dt { color: var(--muted); }
 #info dd { margin: 0; font-family: var(--f-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -281,9 +283,9 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
     <section>
       <h2>About</h2>
       <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
-      <p class="note">Click an aircraft or an airspace volume for details. Your settings and view are saved in this browser.</p>
+      <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path as a dashed line (an estimate, not for navigation) and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
       <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
     </section>
   </div>
 </aside>
@@ -329,6 +331,9 @@ const US_CITIES = [["New York",40.7519,-73.982,19040000,0],["Los Angeles",33.991
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 const $ = (id) => document.getElementById(id);
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
@@ -336,6 +341,7 @@ const TFR_URLS = [
   'https://raw.githubusercontent.com/bradploeger/bradploeger.github.io/main/tools/airspace/data/tfr.json',
   'data/tfr.json',
 ];
+const TYPES_URL = 'data/aircraft-types.json';   // ICAO type code -> [name, icon shape, kind] (scripts/build-types.js)
 const DEMO_URL = 'data/sample-traffic-nyc.json';
 // Live traffic relay for this site (Cloudflare Worker, see proxy/). A relay address typed in the panel overrides it.
 const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
@@ -819,8 +825,7 @@ function resize() {
   if (panelOpen) camera.setViewOffset(w, h, -165, 0, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   sizeScreenSprites();
-  acMat.uniforms.aspect.value = w / h;
-  acMat.uniforms.dpr.value = renderer.getPixelRatio();
+  acUni.viewH.value = h;
   requestRender();
 }
 
@@ -1298,71 +1303,212 @@ function altColor(ft, out) {
   out[0] = c[0]; out[1] = c[1]; out[2] = c[2]; return out;
 }
 const MAX_AC = 2000;
-const acMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false,
-  uniforms: { exag: { value: S.exag }, size: { value: 22 }, dpr: { value: 1 }, aspect: { value: 1 } },
-  vertexShader: `
-    uniform float exag, size, dpr, aspect;
-    attribute vec3 color; attribute float hdg; attribute float flag;
-    varying vec3 vC; varying float vAng; varying float vFlag;
-    void main() {
-      vec3 p = position; p.y *= exag;
-      vec4 c0 = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      vec3 d = vec3(sin(hdg), 0.0, -cos(hdg));
-      vec4 c1 = projectionMatrix * modelViewMatrix * vec4(p + d * 0.6, 1.0);
-      vec2 dd = (c1.xy / c1.w - c0.xy / c0.w) * vec2(aspect, 1.0);
-      vAng = atan(dd.x, dd.y);
-      vC = color; vFlag = flag;
-      gl_Position = c0;
-      float s = flag > 2.5 ? 1.45 : (flag > 1.5 ? 1.3 : (flag > 0.5 ? 0.6 : 1.0));
-      gl_PointSize = size * s * dpr;
-    }`,
-  fragmentShader: `
-    varying vec3 vC; varying float vAng; varying float vFlag;
-    float plane(vec2 q) {
-      float ax = abs(q.x);
-      float fus = step(ax, 0.12) * step(-0.84, q.y) * step(q.y, 0.78) + step(length(vec2(q.x, q.y - 0.78)), 0.12);
-      float wl = 0.26 - 0.42 * ax, wt = 0.02 - 0.22 * ax;
-      float wing = step(ax, 0.95) * step(wt, q.y) * step(q.y, wl);
-      float tl = -0.56 - 0.3 * ax, tt = -0.76 - 0.12 * ax;
-      float tail = step(ax, 0.38) * step(tt, q.y) * step(q.y, tl);
-      return clamp(fus + wing + tail, 0.0, 1.0);
-    }
-    void main() {
-      vec2 q = gl_PointCoord * 2.0 - 1.0; q.y = -q.y;
-      float ca = cos(vAng), sa = sin(vAng);
-      vec2 l = vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca);
-      if (vFlag > 0.5 && vFlag < 1.5) {            // on the ground: small dot
-        float r = length(q); if (r > 0.9) discard;
-        gl_FragColor = vec4(mix(vC, vec3(0.02), smoothstep(0.55, 0.9, r)), 0.9); return;
+
+// ---- aircraft models
+// Each kind of aircraft is a small solid 3D model, so it foreshortens like the real thing and its nose points the
+// right way from any camera angle. Models keep a constant size on screen.
+// Model space: nose toward -z, right wing +x, up +y, about 1 unit from center to wingtip. tone = brightness of a part.
+function modelBuilder() {
+  const pos = [], nor = [], tone = [];
+  const tri = (a, b, c, t) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n);
+    if (l < 1e-9) return;
+    for (const q of [a, b, c]) { pos.push(...q); nor.push(n[0] / l, n[1] / l, n[2] / l); tone.push(t); }
+  };
+  const quad = (a, b, c, d, t) => { tri(a, b, c, t); tri(a, c, d, t); };
+  const m = {
+    // round body along z through [z, radius, (y)] stations, nose first
+    tube(st, x = 0, y = 0, t = 1, sides = 8) {
+      const ring = ([z, r, dy = 0]) => Array.from({ length: sides }, (_, k) => { const a = (k + 0.5) / sides * 2 * Math.PI; return [x + Math.cos(a) * r, y + dy + Math.sin(a) * r, z]; });
+      const rs = st.map(ring);
+      for (let i = 0; i < rs.length - 1; i++) for (let k = 0; k < sides; k++) { const k2 = (k + 1) % sides; quad(rs[i][k], rs[i][k2], rs[i + 1][k2], rs[i + 1][k], Array.isArray(t) ? t[i] : t); }
+      const a = rs[0], b = rs[rs.length - 1], t0 = Array.isArray(t) ? t[0] : t;
+      for (let k = 1; k < sides - 1; k++) { tri(a[0], a[k + 1], a[k], t0); tri(b[0], b[k], b[k + 1], t0); }
+      return m;
+    },
+    // flat tapered surface between a root and a tip, each [x, y, z front, z back]; dir 'x' = wing thickness up, 'y' = fin thickness sideways
+    slab(r, t, th, dir = 'x', k = 1) {
+      const up = dir === 'x' ? [0, th / 2, 0] : [th / 2, 0, 0];
+      const P = (q, z, s) => [q[0] + up[0] * s, q[1] + up[1] * s, z];
+      const v = [P(r, r[2], 1), P(t, t[2], 1), P(t, t[3], 1), P(r, r[3], 1), P(r, r[2], -1), P(t, t[2], -1), P(t, t[3], -1), P(r, r[3], -1)];
+      const F = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]];
+      const c = v.reduce((a, q) => a.map((e, n) => e + q[n] / 8), [0, 0, 0]);
+      for (const f of F) {   // wind every face outward whichever side the part is on
+        const [a, b, d] = [v[f[0]], v[f[1]], v[f[2]]], u = b.map((e, n) => e - a[n]), w = d.map((e, n) => e - a[n]);
+        const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        const out = n[0] * (a[0] - c[0]) + n[1] * (a[1] - c[1]) + n[2] * (a[2] - c[2]) >= 0;
+        const q = out ? f : [...f].reverse(); quad(v[q[0]], v[q[1]], v[q[2]], v[q[3]], k);
       }
-      float body = plane(l);
-      float halo = max(max(plane(l * 1.18), plane(l * 1.18 + vec2(0.05, 0.0))), plane(l * 1.18 - vec2(0.05, 0.0)));
-      vec3 col = vC;
-      if (vFlag > 2.5) col = vec3(1.0, 0.25, 0.2);  // emergency squawk
-      float ring = 0.0;
-      if (vFlag > 1.5) { float r = length(q); ring = smoothstep(0.08, 0.0, abs(r - 0.9)); }
-      if (body < 0.5 && halo < 0.5 && ring < 0.01) discard;
-      vec3 c = body > 0.5 ? col : (ring > 0.01 ? vec3(1.0) : vec3(0.02, 0.04, 0.07));
-      gl_FragColor = vec4(c, body > 0.5 ? 1.0 : max(ring, 0.85));
-    }`,
-});
-const acGeo = new THREE.BufferGeometry();
-acGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_AC * 3), 3).setUsage(THREE.DynamicDrawUsage));
-acGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_AC * 3), 3).setUsage(THREE.DynamicDrawUsage));
-acGeo.setAttribute('hdg', new THREE.BufferAttribute(new Float32Array(MAX_AC), 1).setUsage(THREE.DynamicDrawUsage));
-acGeo.setAttribute('flag', new THREE.BufferAttribute(new Float32Array(MAX_AC), 1).setUsage(THREE.DynamicDrawUsage));
-acGeo.setDrawRange(0, 0);
-const acPoints = new THREE.Points(acGeo, acMat); acPoints.frustumCulled = false; acPoints.renderOrder = 8; scene.add(acPoints);
+      return m;
+    },
+    pair(r, t, th, k = 1) { m.slab(r, t, th, 'x', k); return m.slab([-r[0], ...r.slice(1)], [-t[0], ...t.slice(1)], th, 'x', k); },
+    engines(xs, y, z, r, len, k = 0.6) { for (const x of xs) for (const sx of x ? [x, -x] : [0]) m.tube([[z, r * 0.95], [z + len * 0.5, r], [z + len, r * 0.6]], sx, y, k, 6); return m; },
+    // flat rotor blade from the hub outward at angle a, seen from both sides
+    blade(a, y, z, len, w) {
+      const c = Math.cos(a), n = Math.sin(a), q = (d, o, h) => [c * d - n * o, y + h, z + n * d + c * o];
+      for (const h of [0.015, -0.015]) { const v = [q(0, -w, h), q(0, w, h), q(len, w, h), q(len, -w, h)]; if (h < 0) v.reverse(); quad(...v, 1.5); }
+      return m;
+    },
+    prop(x, y, z, r) { for (const sx of x ? [x, -x] : [0]) { m.slab([sx - r, y, z - 0.015, z + 0.015], [sx + r, y, z - 0.015, z + 0.015], 0.07, 'x', 1.5); m.slab([sx, y - r * 0.75, z - 0.015, z + 0.015], [sx, y + r * 0.75, z - 0.015, z + 0.015], 0.06, 'y', 1.5); } return m; },
+    done() {
+      const g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('tone', new THREE.Float32BufferAttribute(tone, 1));
+      return g;
+    },
+  };
+  return m;
+}
+// Airliner family: r = body radius, engines = distances of wing engines from the centerline (none = at the tail)
+function jetModel({ r, len, sweep = 0.5, span = 1, root = 0.5, eng = [], er = 0.09, hump = false, tail = 0.4 }) {
+  const m = modelBuilder(), L = len;
+  m.tube([[-L, r * 0.25, -r * 0.2], [-L + r * 0.7, r * 0.72, -r * 0.08], [-L + r * 1.7, r], [L * 0.45, r], [L * 0.98, r * 0.22, r * 0.45]], 0, 0, [1.35, 0.4, 1, 1]);
+  if (hump) m.tube([[-L + r * 1.1, r * 0.5], [-L + r * 2, r * 0.72], [-L * 0.25, r * 0.7], [0, r * 0.3]], 0, r * 0.62, 1);
+  const z0 = -root * 0.62;
+  m.pair([r * 0.6, -r * 0.35, z0, z0 + root], [span, 0.1, z0 + sweep, z0 + sweep + 0.15], 0.045);
+  for (const x of eng) m.engines([x], -r * 0.35 - er * 0.75, z0 + sweep * x / span - er * 2.7, er, er * 4);
+  const tz = L * 0.66;
+  if (eng.length) m.pair([r * 0.3, r * 0.4, tz, tz + 0.24], [tail, r * 0.6, tz + 0.2, tz + 0.31], 0.04);
+  else { m.engines([r + er * 0.9], r * 0.35, L * 0.3, er, er * 3.6); m.pair([0, r + 0.33, tz + 0.12, tz + 0.32], [tail, r + 0.33, tz + 0.26, tz + 0.36], 0.04); }
+  m.slab([0, r * 0.5, tz - 0.1, tz + 0.24], [0, r + 0.34, tz + 0.16, tz + 0.34], 0.05, 'y', 1.15);
+  return m.done();
+}
+function propModel({ r, len, chord = 0.26, span = 1, x = 0, high = false, four = false }) {
+  const m = modelBuilder(), L = len, wy = high ? r * 0.95 : -r * 0.5, z0 = -L * 0.36;
+  m.tube([[-L, r * 0.5], [-L * 0.82, r * 0.82], [-L * 0.5, r * 0.95, r * 0.05], [-L * 0.12, r * 1.05, r * 0.08], [L, r * 0.22, r * 0.2]], 0, 0, [x ? 1.35 : 0.8, x ? 0.4 : 1, x ? 1 : 0.4, 1]);
+  m.pair([0, wy, z0, z0 + chord], [span, wy + (high ? 0.03 : 0.1), z0 + 0.04, z0 + chord * 0.85], 0.05);
+  m.pair([0, r * 0.25, L * 0.74, L], [0.36, r * 0.25, L * 0.8, L], 0.04);
+  m.slab([0, r * 0.2, L * 0.62, L * 1.02], [0, r + 0.26, L * 0.88, L * 1.06], 0.05, 'y', 1.15);
+  if (!x) m.prop(0, 0, -L - 0.03, 0.25);
+  for (const ex of four ? [x, x * 2] : x ? [x] : []) { m.engines([ex], wy, z0 - 0.17, 0.075, 0.36, 0.75); m.prop(ex, wy, z0 - 0.2, four ? 0.13 : 0.2); }
+  return m.done();
+}
+function heliModel() {
+  const m = modelBuilder();
+  m.tube([[-0.58, 0.08, -0.06], [-0.46, 0.19, -0.02], [-0.22, 0.25], [0.12, 0.22, 0.02], [0.32, 0.08, 0.08], [0.98, 0.045, 0.12]], 0, 0, [0.4, 0.4, 1, 1, 1]);
+  m.slab([0, 0.05, 0.8, 1.0], [0, 0.4, 0.96, 1.08], 0.05, 'y', 1.15);
+  m.slab([0.05, 0.14, 0.76, 1.16], [0.05, 0.18, 0.76, 1.16], 0.03, 'y', 1.5);
+  m.pair([0, 0.12, 0.68, 0.8], [0.2, 0.12, 0.7, 0.8], 0.035);
+  m.tube([[-0.1, 0.05], [0.04, 0.05]], 0, 0.28, 0.6, 6);
+  for (const sx of [0.2, -0.2]) m.slab([sx, -0.31, -0.5, 0.28], [sx, -0.27, -0.5, 0.28], 0.04, 'y', 0.7);
+  // four rotor blades, set diagonally so they never hide the nose-to-tail line
+  for (let k = 0; k < 4; k++) m.blade((k + 0.5) * Math.PI / 2, 0.36, -0.03, 0.95, 0.05);
+  return m.done();
+}
+function fighterModel() {
+  const m = modelBuilder();
+  m.tube([[-1, 0.02], [-0.6, 0.1], [-0.3, 0.13], [0.8, 0.12]], 0, 0, [1.35, 0.4, 1]);
+  m.pair([0.08, 0, -0.25, 0.6], [0.68, 0, 0.42, 0.62], 0.045);
+  m.pair([0.08, 0, 0.62, 0.86], [0.36, 0, 0.8, 0.94], 0.04);
+  for (const sx of [0.1, -0.1]) m.slab([sx, 0.08, 0.35, 0.78], [sx * 2, 0.42, 0.66, 0.86], 0.04, 'y', 1.15);
+  return m.done();
+}
+function gliderModel() {
+  const m = modelBuilder();
+  m.tube([[-0.55, 0.02], [-0.42, 0.09], [-0.2, 0.1], [0.1, 0.05], [0.7, 0.03]], 0, 0, [1.35, 0.4, 1, 1]);
+  m.pair([0, 0.06, -0.2, 0], [1.25, 0.16, -0.12, -0.02], 0.04);
+  m.slab([0, 0, 0.52, 0.74], [0, 0.28, 0.6, 0.76], 0.04, 'y', 1.15); m.pair([0, 0.28, 0.58, 0.72], [0.28, 0.28, 0.62, 0.72], 0.035);
+  return m.done();
+}
+// Type not known: a plain dart that shows direction and nothing else
+function dartModel() {
+  const m = modelBuilder();
+  m.pair([0, 0, -0.85, 0.35], [0.55, 0.06, 0.6, 0.7], 0.07); m.slab([0, 0, -0.5, 0.4], [0, 0.32, 0.45, 0.6], 0.07, 'y', 1.15);
+  return m.done();
+}
+// Direction not known either (no track reported)
+function ballModel() { return modelBuilder().tube([[-0.35, 0.12], [-0.2, 0.32], [0.2, 0.32], [0.35, 0.12]]).done(); }
+// shape -> model and size on screen. Sizes rank like the real aircraft, but are compressed so small ones stay readable.
+const SHAPES = {
+  single:  { size: 0.8,  geo: propModel({ r: 0.13, len: 0.72, high: true }) },
+  twin:    { size: 0.95, geo: propModel({ r: 0.12, len: 0.82, x: 0.36 }) },
+  prop4:   { size: 1.25, geo: propModel({ r: 0.14, len: 0.88, x: 0.3, high: true, four: true }) },
+  bizjet:  { size: 0.92, geo: jetModel({ r: 0.1, len: 0.95, span: 0.85, sweep: 0.36, root: 0.32, er: 0.075, tail: 0.36 }) },
+  rjet:    { size: 1.05, geo: jetModel({ r: 0.1, len: 1.15, span: 0.88, sweep: 0.36, root: 0.32, er: 0.08, tail: 0.38 }) },
+  narrow:  { size: 1.15, geo: jetModel({ r: 0.12, len: 1.05, span: 1, sweep: 0.46, root: 0.36, eng: [0.36], er: 0.085 }) },
+  narrow4: { size: 1.25, geo: jetModel({ r: 0.11, len: 1.08, span: 1, sweep: 0.54, root: 0.36, eng: [0.34, 0.64], er: 0.065 }) },
+  wide:    { size: 1.55, geo: jetModel({ r: 0.165, len: 1.05, span: 1.08, sweep: 0.56, root: 0.42, eng: [0.38], er: 0.105, tail: 0.42 }) },
+  wide4:   { size: 1.75, geo: jetModel({ r: 0.155, len: 1.08, span: 1.1, sweep: 0.62, root: 0.44, eng: [0.36, 0.7], er: 0.08, hump: true, tail: 0.42 }) },
+  fighter: { size: 0.85, geo: fighterModel() },
+  heli:    { size: 0.95, geo: heliModel() },
+  glider:  { size: 0.95, geo: gliderModel() },
+  other:   { size: 0.8,  geo: dartModel() },
+  nodir:   { size: 0.7,  geo: ballModel() },
+};
+const AC_PX = 17;   // screen pixels per model unit (about half a wingspan) at "Aircraft size" 1
+const acUni = { viewH: { value: 800 }, px: { value: AC_PX } };
+const AC_VERT = `
+  uniform float viewH, px;
+  attribute vec3 iPos; attribute vec4 iCol; attribute vec3 iDir; attribute float tone;
+  varying vec4 vC; varying float vTone; varying float vL;
+  void main() {
+    float ch = cos(iDir.x), sh = sin(iDir.x), cp = cos(iDir.y), sp = sin(iDir.y);
+    mat3 rot = mat3(vec3(ch, 0.0, sh), vec3(-sh * sp, cp, ch * sp), -vec3(sh * cp, sp, -ch * cp));   // right, up, tail
+    vec4 c0 = viewMatrix * vec4(iPos, 1.0);
+    float wpp = 2.0 * max(-c0.z, 0.1) / (projectionMatrix[1][1] * viewH);   // scene km per screen pixel at the aircraft
+    float k = wpp * px * iDir.z;
+    vec3 n = rot * normal;
+    vec4 mv = c0 + vec4(mat3(viewMatrix) * (rot * position) * k, 0.0);
+    #ifdef OUTLINE
+      mv.xyz += normalize(mat3(viewMatrix) * n) * wpp * 1.3 * step(0.99, iCol.a);
+    #endif
+    gl_Position = projectionMatrix * mv;
+    // Depth is taken from a point slightly nearer the camera, so the (oversized) model isn't cut off by the ground below it.
+    vec4 near = projectionMatrix * vec4(mv.xy, min(mv.z + 5.0 * k, mv.z * 0.5), 1.0);
+    gl_Position.z = near.z / near.w * gl_Position.w;
+    vL = 0.62 + 0.3 * max(n.y, 0.0) + 0.22 * abs(dot(normalize(mat3(viewMatrix) * n), vec3(0.35, 0.2, 0.91)));
+    vC = iCol; vTone = tone;
+  }`;
+const acShader = (frag, o) => new THREE.ShaderMaterial({ uniforms: acUni, vertexShader: AC_VERT, transparent: true, ...o,
+  fragmentShader: 'varying vec4 vC; varying float vTone; varying float vL; void main() {' + frag + '}' });
+const AC_MATS = [
+  acShader('gl_FragColor = vec4(0.0);', { colorWrite: false, side: THREE.DoubleSide }),                                  // depth first, so dimmed aircraft don't show their insides
+  acShader('if (vC.a < 0.99) discard; gl_FragColor = vec4(0.015, 0.03, 0.055, 0.9);', { side: THREE.BackSide, defines: { OUTLINE: 1 }, depthWrite: false }),   // dark outline
+  acShader('vec3 c = vC.rgb * vL * min(vTone, 1.0); gl_FragColor = vec4(mix(c, vec3(1.0), max(vTone - 1.0, 0.0)), vC.a);', { side: THREE.DoubleSide, depthWrite: false }),
+];
+for (const k in SHAPES) {
+  const sh = SHAPES[k], g = sh.geo; sh.cap = 0; sh.n = 0;
+  g.instanceCount = 0;
+  sh.grow = (cap) => {
+    sh.cap = cap;
+    for (const [a, n] of [['iPos', 3], ['iCol', 4], ['iDir', 3]]) { const old = g.attributes[a], b = new THREE.InstancedBufferAttribute(new Float32Array(cap * n), n).setUsage(THREE.DynamicDrawUsage); if (old) b.array.set(old.array); g.setAttribute(a, b); }
+    g.dispose();
+  };
+  sh.grow(32);
+  sh.meshes = AC_MATS.map((m, i) => { const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.renderOrder = 8 + i * 0.1; scene.add(me); return me; });
+}
+function addModel(shape, x, y, z, hdg, pitch, size, c, alpha) {
+  const sh = SHAPES[shape], n = sh.n++; if (n >= sh.cap) sh.grow(sh.cap * 2);
+  const A = sh.geo.attributes;
+  A.iPos.setXYZ(n, x, y, z); A.iCol.setXYZW(n, c[0], c[1], c[2], alpha); A.iDir.setXYZ(n, hdg, pitch, sh.size * size);
+}
+// ring around the selected aircraft
+const selRing = canvasSprite((g) => { for (const [w, c] of [[5, 'rgba(4,8,14,0.7)'], [2, '#fff']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.arc(40, 40, 36, 0, 7); g.stroke(); } }, 80, 80, 64, [0.5, 0.5], 7.9);
+selRing.visible = false; scene.add(selRing);
+
+// ---- aircraft types: plain-English name and icon shape
+let TYPES = {};
+getJSON(TYPES_URL).then((j) => { TYPES = j; for (const o of AC.map.values()) o.type = typeOf(o.a); if (SEL.type) updateInfo(); requestRender(); }).catch(() => {});
+// ADS-B emitter category, used when the exact type isn't known
+const CATEGORY = { A1: ['single', 'Light aircraft'], A2: ['bizjet', 'Small aircraft'], A3: ['narrow', 'Large aircraft'], A4: ['narrow', 'Large aircraft (high wake)'], A5: ['wide', 'Heavy aircraft'], A6: ['fighter', 'High-performance aircraft'],
+  A7: ['heli', 'Helicopter'], B1: ['glider', 'Glider'], B2: ['other', 'Balloon or airship'], B4: ['single', 'Ultralight'], B6: ['other', 'Drone'] };
+function typeOf(a) {
+  const t = TYPES[String(a.t || '').toUpperCase()], c = CATEGORY[a.category];
+  if (t) return { name: t[0], shape: t[1] === 'other' && c ? c[0] : t[1], kind: t[2] };
+  return { name: a.desc || (c ? c[1] : 'Aircraft type not reported'), shape: c ? c[0] : 'other', kind: a.t ? 'Type code ' + a.t : '' };
+}
+
 const trafficGroup = new THREE.Group(); scene.add(trafficGroup);   // drop lines and trails, scale.y = stretch
 const dropGeo = new THREE.BufferGeometry();
 dropGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_AC * 6), 3).setUsage(THREE.DynamicDrawUsage));
-dropGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_AC * 6), 3).setUsage(THREE.DynamicDrawUsage));
+dropGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(MAX_AC * 8), 4).setUsage(THREE.DynamicDrawUsage));
 const drops = new THREE.LineSegments(dropGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }));
 drops.frustumCulled = false; trafficGroup.add(drops);
 const trails = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
 trails.frustumCulled = false; trafficGroup.add(trails);
 const labelGroup = new THREE.Group(); scene.add(labelGroup);
+const DIM = 0.2;   // opacity of everything else while an aircraft is selected
+const dimOthers = () => SEL.type === 'ac' && !SEL.ac.missing && S.traffic && acVisible(SEL.ac);
 
 const AC = { map: new Map(), list: [], snapshot: 0, fetchedAt: 0, live: false, err: null, timer: 0, seq: 0, inflight: false };
 const ftOf = (a) => a.alt_baro === 'ground' ? null : isNum(a.alt_baro) ? a.alt_baro : isNum(a.alt_geom) ? a.alt_geom : null;
@@ -1370,7 +1516,7 @@ function relayUrl(lat, lon, r) {
   const u = (S.relay || '').trim() || DEFAULT_RELAY;
   if (/\{lat\}/.test(u)) return u.replace(/\{lat\}/g, lat.toFixed(4)).replace(/\{lon\}/g, lon.toFixed(4)).replace(/\{r\}/g, String(r));
   if (/\.json(\?|$)/.test(u)) return u;
-  return u.replace(/\/+$/, '') + '/v2/point/' + lat.toFixed(4) + '/' + lon.toFixed(4) + '/' + r;
+  return u.replace(/\/+$/, '') + '/v2/point/' + lat.toFixed(4) + '/' + lon.toFixed(4) + '/' + r + '?path=1';   // path=1: include forecast paths (relays without them ignore it)
 }
 function ingest(j, live) {
   const now = Date.now();
@@ -1389,18 +1535,23 @@ function ingest(j, live) {
     if (!o) { o = { hex, trail: [] }; AC.map.set(hex, o); }
     const age = isNum(a.seen_pos) ? a.seen_pos : isNum(a.seen) ? a.seen : 0;
     Object.assign(o, {
-      a, ground, ft, x: q.x, z: q.z, t0: live ? now - age * 1000 : now,
-      track: isNum(a.track) ? a.track : isNum(a.true_heading) ? a.true_heading : isNum(a.mag_heading) ? a.mag_heading : 0,
+      a, ground, ft, x: q.x, z: q.z, type: typeOf(a), age,
+      // The forecast feed already gives the position for right now; raw ADS-B gives it as of seen_pos seconds ago.
+      t0: live && a.type !== 'forecast' ? now - age * 1000 : now,
+      track: [a.track, a.true_heading, a.mag_heading].find(isNum) ?? null,
       gs: isNum(a.gs) ? a.gs : 0, vs: isNum(a.baro_rate) ? a.baro_rate : isNum(a.geom_rate) ? a.geom_rate : 0,
       cs: (a.flight || '').trim(), emerg: ['7500', '7600', '7700'].includes(a.squawk) || (a.emergency && a.emergency !== 'none'),
     });
+    o.badAlt = Math.abs(o.vs) > 12000; if (o.badAlt) o.vs = 0;   // no real aircraft: a glitch in the altitude reports
+    o.dir = o.track == null ? null : sceneDir(a.lat, a.lon, o.track);
+    o.path = live && !ground ? readPath(o, a.path) : null;
     const last = o.trail[o.trail.length - 1];
     if (!last || Math.hypot(last[0] - q.x, last[2] - q.z) > 0.15 || Math.abs(last[1] - ft) > 100) { o.trail.push([q.x, ft, q.z]); if (o.trail.length > 60) o.trail.shift(); }
   }
   for (const [hex, o] of AC.map) if (!seen.has(hex)) { if (!o.missing) o.missing = now; if (now - o.missing > 60000 || !live) AC.map.delete(hex); } else o.missing = 0;
   AC.list = [...AC.map.values()].filter((o) => !o.missing);
-  rebuildTrails(); rebuildLabels(true);
-  if (SEL.type === 'ac' && !AC.map.has(SEL.ac.hex)) clearSelection();
+  if (SEL.type === 'ac') { const o = AC.map.get(SEL.ac.hex); if (o) SEL.ac = o; else clearSelection(); }
+  FC.at = 0; rebuildTrails(); rebuildLabels(true);
   updateTrafficNote(); updateReadout(); if (SEL.type) updateInfo();
   requestRender();
 }
@@ -1449,62 +1600,165 @@ function updateTrafficNote() {
   n.textContent = AC.fetchedAt ? 'Live, updating every ' + S.every + ' seconds.' : 'Connecting…';
 }
 
-// Current display position, dead-reckoned from the last report (live data only).
+// ---- where an aircraft is, where it's going, and which way it points
+// True track in degrees -> direction in the scene (radians). North isn't exactly "up" away from the area center.
+function sceneDir(lat, lon, track) {
+  const t = track * D2R, a = P.fwd(lat, lon), b = P.fwd(lat + 0.02 * Math.cos(t), lon + 0.02 * Math.sin(t) / Math.cos(lat * D2R));
+  return Math.atan2(b.x - a.x, a.z - b.z);
+}
+// Forecast path from the feed, [[seconds, lat, lon, ft], ...] -> [[seconds, x, ft, z], ...] starting at the position now
+function readPath(o, path) {
+  if (!Array.isArray(path)) return null;
+  const pts = [[0, o.x, o.ft, o.z]];
+  for (const p of path) if (p.every(isNum) && p[0] > pts[pts.length - 1][0] + 0.5) { const q = P.fwd(p[1], p[2]); pts.push([p[0], q.x, o.badAlt ? o.ft : Math.min(TOP_FT, Math.max(p[3], 0)), q.z]); }
+  return pts.length > 1 ? pts : null;
+}
+function alongPath(pts, t, out) {
+  let i = 1; while (i < pts.length - 1 && pts[i][0] < t) i++;
+  const a = pts[i - 1], b = pts[i], f = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+  for (let k = 0; k < 3; k++) out[k] = a[k + 1] + (b[k + 1] - a[k + 1]) * f;
+  return out;
+}
+// Current display position: along the forecast path if there is one, otherwise dead-reckoned (live data only).
 function acPos(o, now, out) {
+  const s = Math.max(0, (now - o.t0) / 1000);
+  if (AC.live && o.path) return alongPath(o.path, Math.min(s, 60), out);
   let x = o.x, z = o.z, ft = o.ft;
-  if (AC.live && !o.ground && o.gs > 0) {
-    const dt = Math.min(Math.max(0, (now - o.t0) / 1000), 40);
-    const km = o.gs * KM_PER_NMI / 3600 * dt, t = o.track * D2R;
-    x += Math.sin(t) * km; z -= Math.cos(t) * km; ft += o.vs / 60 * dt;
+  if (AC.live && !o.ground && o.gs > 0 && o.dir != null) {
+    const dt = Math.min(s, 40), km = o.gs * KM_PER_NMI / 3600 * dt;
+    x += Math.sin(o.dir) * km; z -= Math.cos(o.dir) * km; ft += o.vs / 60 * dt;
   }
   out[0] = x; out[1] = ft; out[2] = z; return out;
+}
+// Which way the model points: along the way it is moving in the scene (a turn is spread over a few seconds), else the reported track.
+// Pitch follows the climb as drawn, including the height stretch, so the nose lines up with the trail and the forecast path.
+const pa = [0, 0, 0], pb = [0, 0, 0];
+function acAttitude(o, now, out) {
+  let hdg = o.dir, pitch = 0;
+  if (AC.live && o.path) {
+    const s = Math.min(60, Math.max(0, (now - o.t0) / 1000));
+    alongPath(o.path, s - 8, pa); alongPath(o.path, s + 8, pb);
+    const dx = pb[0] - pa[0], dz = pb[2] - pa[2], d = Math.hypot(dx, dz);
+    if (d > 0.1) { hdg = Math.atan2(dx, -dz); pitch = Math.atan2((pb[1] - pa[1]) * KM_PER_FT * S.exag, d); }
+  } else if (!o.ground && o.gs > 30) pitch = Math.atan2(o.vs * KM_PER_FT * S.exag, o.gs * KM_PER_NMI / 60);
+  out[0] = hdg; out[1] = Math.max(-0.6, Math.min(0.6, pitch)); return out;
+}
+
+// ---- forecast path of the selected aircraft (dashed line with a mark every 5 minutes)
+const FC = { at: 0, group: new THREE.Group(), ticks: new THREE.Group(), tickKey: '' };
+scene.add(FC.group, FC.ticks);
+FC.lines = [[5, 0x050a12, 0.75], [2.4, 0xffffff, 1]].map(([linewidth, color, opacity], i) => {
+  const l = new Line2(new LineGeometry(), new LineMaterial({ color, linewidth, dashed: true, transparent: true, opacity, depthTest: false, depthWrite: false }));
+  l.frustumCulled = false; l.renderOrder = 7 + i * 0.1; FC.group.add(l); return l;
+});
+const MIN_PATH_S = 300;
+// The path ahead from now: the feed's forecast, or a straight line where there is none.
+// Returns { pts: [[seconds from now, x, ft, z], ...], how, until } or null for an aircraft that isn't going anywhere.
+function forecastOf(o, now) {
+  if (o.ground) return null;
+  const s = AC.live ? Math.max(0, (now - o.t0) / 1000) : 0, start = acPos(o, now, [0, 0, 0]), pts = [[0, ...start]];
+  let how = 'straight', solid = 0;
+  if (AC.live && o.path) {
+    how = o.a.forecast && o.a.forecast.route ? 'route' : 'track';
+    for (const p of o.path) if (p[0] > s + 1) pts.push([p[0] - s, p[1], p[2], p[3]]);
+    solid = pts[pts.length - 1][0];
+  }
+  if (solid < MIN_PATH_S - 30) {   // no forecast, or it stops early because the last report is old: carry on straight to 5 minutes
+    const e = pts[pts.length - 1], n = o.path && o.path.length, u = n ? o.path[n - 2] : null, v = n ? o.path[n - 1] : null;
+    let hdg = o.dir, kms = o.gs * KM_PER_NMI / 3600, fps = o.vs / 60;
+    if (AC.live && u) { hdg = Math.atan2(v[1] - u[1], u[3] - v[3]); kms = Math.hypot(v[1] - u[1], v[3] - u[3]) / (v[0] - u[0]); fps = 0; }
+    if (hdg != null && kms > 0.008) {
+      const climb = Math.min(120, MIN_PATH_S - e[0]);   // hold the climb or descent for 2 minutes, then level
+      for (const t of [climb, MIN_PATH_S - e[0]]) if (t > 0) pts.push([e[0] + t, e[1] + Math.sin(hdg) * kms * t, Math.min(TOP_FT, Math.max(S.center.elev, e[2] + fps * Math.min(t, climb))), e[3] - Math.cos(hdg) * kms * t]);
+    }
+  }
+  const q = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]);
+  // a descent that reaches the ground ends there (forecasts can run on past the runway)
+  const floor = S.center.elev + 20, hit = q[0][2] > floor ? q.findIndex((p) => p[2] <= floor) : -1;
+  if (hit > 0) { const a = q[hit - 1], b = q[hit], k = (a[2] - floor) / (a[2] - b[2]); q.length = hit; q.push(a.map((v, i) => v + (b[i] - v) * k)); }
+  const e = q[q.length - 1];
+  if (q.length < 2 || q.every((p) => Math.hypot(p[1] - q[0][1], p[3] - q[0][3]) < 0.05)) return null;
+  return { pts: q, how, until: e[0], lands: hit > 0 };
+}
+function updateForecast(now) {
+  const o = dimOthers() ? SEL.ac : null;
+  if (!o) { FC.group.visible = FC.ticks.visible = false; FC.at = 0; return; }
+  if (!FC.at || now - FC.at > 250) {
+    FC.at = now;
+    const f = FC.cur = forecastOf(o, now);
+    FC.group.visible = FC.ticks.visible = !!f;
+    if (f) {
+      const flat = f.pts.flatMap((p) => [p[1], ftToY(p[2]), p[3]]);
+      for (const l of FC.lines) l.geometry.dispose();
+      const g = new LineGeometry(); g.setPositions(flat);
+      for (const l of FC.lines) l.geometry = g;
+      FC.lines[0].computeLineDistances();
+      const marks = [300, 600, 900].filter((t) => t <= f.until + (f.lands ? 0 : 45)), key = marks.join();   // the 15-minute forecast is up to 45 s old when drawn
+      if (key !== FC.tickKey) {
+        FC.tickKey = key; clearSprites(FC.ticks);
+        for (const t of marks) {
+          const dot = canvasSprite((g2) => { g2.beginPath(); g2.arc(7, 7, 4.5, 0, 7); g2.fillStyle = '#fff'; g2.fill(); g2.lineWidth = 2; g2.strokeStyle = 'rgba(4,8,14,0.88)'; g2.stroke(); }, 14, 14, 14, [0.5, 0.5], 7.5);
+          const tx = textSprite('+' + t / 60 + ' min', '#ffffff', 12, 600, 7.5); tx.center.set(-0.12, 0.5);
+          dot.userData.t = tx.userData.t = t; FC.ticks.add(dot, tx);
+        }
+        sizeScreenSprites();
+      }
+    }
+  }
+  if (!FC.group.visible) return;
+  for (const t of FC.ticks.children) { alongPath(FC.cur.pts, t.userData.t, pa); t.position.set(pa[0], ftToY(pa[1]) * S.exag, pa[2]); }
+  FC.group.scale.y = S.exag;
+  // dashes stay about the same length on screen at any zoom
+  const c = o.cur || [o.x, o.ft, o.z], wpp = 2 * camera.position.distanceTo(ndc.set(c[0], ftToY(c[1]) * S.exag, c[2])) / (camera.projectionMatrix.elements[5] * acUni.viewH.value);
+  for (const l of FC.lines) { l.material.dashSize = wpp * 9; l.material.gapSize = wpp * 7; }
 }
 const acVisible = (o) => (S.gnd || !o.ground) && (o.ground ? S.band[0] <= S.center.elev + 50 : o.ft >= S.band[0] && o.ft <= S.band[1]);
 const tmp3 = [0, 0, 0], tmpC = [0, 0, 0];
 function updateAircraft(now) {
-  const pos = acGeo.attributes.position.array, col = acGeo.attributes.color.array, hdg = acGeo.attributes.hdg.array, flag = acGeo.attributes.flag.array;
   const dp = dropGeo.attributes.position.array, dc = dropGeo.attributes.color.array;
-  const g = groundKm();
+  const g = groundKm(), dim = dimOthers(), att = [0, 0];
   let n = 0, nd = 0;
   const show = S.traffic;
+  for (const k in SHAPES) SHAPES[k].n = 0;
+  selRing.visible = false;
   for (const o of AC.list) {
-    o.idx = -1; o.vis = false;
+    o.vis = false;
     if (!show || !acVisible(o) || n >= MAX_AC) { if (o.label) o.label.visible = false; continue; }
     acPos(o, now, tmp3); o.cur = [tmp3[0], tmp3[1], tmp3[2]];
-    const y = ftToY(tmp3[1]);
-    pos[n * 3] = tmp3[0]; pos[n * 3 + 1] = y; pos[n * 3 + 2] = tmp3[2];
-    if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
-    col[n * 3] = tmpC[0]; col[n * 3 + 1] = tmpC[1]; col[n * 3 + 2] = tmpC[2];
-    hdg[n] = o.track * D2R;
-    flag[n] = o.emerg ? 3 : (SEL.type === 'ac' && SEL.ac === o) ? 2 : o.ground ? 1 : 0;
-    o.idx = n; o.vis = true; n++;
+    const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o, alpha = dim && !sel ? DIM : 1;
+    if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
+    acAttitude(o, now, att);
+    addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], o.emerg ? 1.4 : sel ? 1.3 : o.ground ? 0.65 : 1, tmpC, alpha);
+    if (sel) { selRing.visible = true; selRing.position.set(tmp3[0], y * S.exag, tmp3[2]); }
+    o.vis = true; n++;
     if (S.drops && !o.ground) {
       dp.set([tmp3[0], y, tmp3[2], tmp3[0], g, tmp3[2]], nd * 6);
-      dc.set([tmpC[0], tmpC[1], tmpC[2], tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25], nd * 6); nd++;
+      dc.set([tmpC[0], tmpC[1], tmpC[2], alpha, tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25, alpha], nd * 8); nd++;
     }
-    if (o.label) { o.label.visible = S.labels !== 'off'; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
+    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? 1.15 : o.ground ? 0.5 : 0.8) + 1) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = alpha === 1 ? 1 : 0.28; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
   }
-  acGeo.setDrawRange(0, n);
-  for (const k of ['position', 'color', 'hdg', 'flag']) acGeo.attributes[k].needsUpdate = true;
+  for (const k in SHAPES) { const sh = SHAPES[k], A = sh.geo.attributes; sh.geo.instanceCount = sh.n; for (const m of sh.meshes) m.visible = sh.n > 0; A.iPos.needsUpdate = A.iCol.needsUpdate = A.iDir.needsUpdate = true; }
   dropGeo.setDrawRange(0, nd * 2); dropGeo.attributes.position.needsUpdate = dropGeo.attributes.color.needsUpdate = true;
   drops.visible = S.drops && show;
   trafficGroup.scale.y = S.exag;
-  acMat.uniforms.exag.value = S.exag; acMat.uniforms.size.value = 22 * S.acsize;
+  acUni.px.value = AC_PX * S.acsize;
+  const ringPx = selRing.visible ? Math.max(48, AC_PX * S.acsize * SHAPES[SEL.ac.type.shape].size * 3.2) : selRing.userData.px; if (selRing.userData.px !== ringPx) { selRing.userData.px = ringPx; sizeScreenSprites(); }
   AC.shown = n;
+  updateForecast(now);
 }
 function rebuildTrails() {
-  const p = [], c = [];
+  const p = [], c = [], dim = dimOthers();
   if (S.trails) for (const o of AC.list) {
     const tr = o.trail; if (tr.length < 2 || (!S.gnd && o.ground)) continue;
-    const sel = SEL.type === 'ac' && SEL.ac === o;
+    const sel = SEL.type === 'ac' && SEL.ac === o, al = dim && !sel ? DIM : 1;
     for (let i = 1; i < tr.length; i++) {
       const a = tr[i - 1], b = tr[i], f0 = sel ? 1 : 0.25 + 0.75 * (i - 1) / tr.length, f1 = sel ? 1 : 0.25 + 0.75 * i / tr.length;
-      altColor(a[1], tmpC); p.push(a[0], ftToY(a[1]), a[2]); c.push(tmpC[0] * f0, tmpC[1] * f0, tmpC[2] * f0);
-      altColor(b[1], tmpC); p.push(b[0], ftToY(b[1]), b[2]); c.push(tmpC[0] * f1, tmpC[1] * f1, tmpC[2] * f1);
+      altColor(a[1], tmpC); p.push(a[0], ftToY(a[1]), a[2]); c.push(tmpC[0] * f0, tmpC[1] * f0, tmpC[2] * f0, al);
+      altColor(b[1], tmpC); p.push(b[0], ftToY(b[1]), b[2]); c.push(tmpC[0] * f1, tmpC[1] * f1, tmpC[2] * f1, al);
     }
   }
   trails.geometry.dispose();
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
   trails.geometry = g; trails.visible = S.trails && S.traffic;
 }
 function acLabelText(o) {
@@ -1549,8 +1803,8 @@ function selectVolume(v) {
   v.walls.material = m.sel.wall; v.edges.material = SEL_EDGE;
   updateInfo(); rebuildTrails(); requestRender();
 }
-function selectAircraft(o) { clearSelection(true); SEL.type = 'ac'; SEL.ac = o; updateInfo(); rebuildTrails(); requestRender(); }
-function selectAirport(a) { clearSelection(true); SEL.type = 'apt'; SEL.apt = a; updateInfo(); requestRender(); }
+function selectAircraft(o) { clearSelection(true); SEL.type = 'ac'; SEL.ac = o; FC.at = 0; updateInfo(); rebuildTrails(); requestRender(); }
+function selectAirport(a) { clearSelection(true); SEL.type = 'apt'; SEL.apt = a; updateInfo(); rebuildTrails(); requestRender(); }
 
 function el(tag, attrs = {}, text) { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
 function infoHeader(card, title, sub) {
@@ -1570,19 +1824,24 @@ function updateInfo() {
     const o = SEL.ac, a = o.a || {};
     const cur = o.cur || [o.x, o.ft, o.z];
     const ll = P.inv(cur[0], cur[2]);
-    infoHeader(card, o.cs || a.r || o.hex.toUpperCase(), [a.t, a.r && a.r !== o.cs ? a.r : null, a.desc].filter(Boolean).join(' · ') || 'Aircraft');
+    infoHeader(card, o.cs || a.r || o.hex.toUpperCase());
+    card.append(el('div', { class: 'actype' }, o.type.name), el('div', { class: 'sub' }, [o.type.kind, a.r && a.r !== o.cs ? a.r : null].filter(Boolean).join(' · ')));
+    const fc = forecastOf(o, Date.now()), mins = fc && Math.round(fc.until / 60);
+    const old = AC.live && o.age >= 60 ? Math.round(o.age / 60) + ' min ago' : null;
     const vs = Math.round(o.vs / 64) * 64;
     infoRows(card, [
-      ['Altitude', o.ground ? 'On the ground' : fmtAlt(a.alt_baro === 'ground' ? null : ftOf(a))],
+      ['Altitude', o.ground ? 'On the ground' : fmtAlt(a.alt_baro === 'ground' ? null : ftOf(a)) + (o.badAlt ? ' (unreliable)' : '')],
       ['Geometric altitude', isNum(a.alt_geom) && !o.ground ? fmtAlt(a.alt_geom, false) : null],
       ['Ground speed', fmtSpd(o.gs)],
-      ['Track', isNum(o.track) ? Math.round(o.track).toString().padStart(3, '0') + '°' : null],
-      ['Vertical rate', o.ground ? null : (vs > 0 ? '+' : '') + fmtInt(vs) + ' ft/min'],
+      ['Track', isNum(o.track) && !old ? Math.round(o.track).toString().padStart(3, '0') + '°' : null],
+      ['Vertical rate', o.ground || o.badAlt ? null : (vs > 0 ? '+' : '') + fmtInt(vs) + ' ft/min'],
       ['Squawk', a.squawk ? a.squawk + (o.emerg ? ' (emergency)' : '') : null],
       ['From ' + (S.center.id || 'center'), fmtDistKm(Math.hypot(cur[0], cur[2]), 1) + ' at ' + Math.round(bearingFromCenter(cur[0], cur[2])).toString().padStart(3, '0') + '°'],
       ['Position', ll.lat.toFixed(4) + ', ' + ll.lon.toFixed(4)],
       ['ICAO address', o.hex.toUpperCase()],
       ['Source', a.type ? a.type.replace(/_/g, ' ') : null],
+      ['Last position report', old],
+      ['Path ahead', fc ? (mins || '<1') + ' min' + (fc.lands ? ' to landing' : '') + ', ' + (fc.how === 'straight' ? 'straight line' : fc.how === 'route' ? 'flight plan' : 'current track') : null],
     ]);
     const inside = VOL.list.filter((v) => v.obj && v.obj.visible && volContains(v, ll.lat, ll.lon, cur[1]));
     const box = el('div', { class: 'inside' });
