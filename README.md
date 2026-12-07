@@ -26,7 +26,7 @@ Free tools that run entirely in the browser, hosted on GitHub Pages at
   (`tools/airspace/data/sample-traffic-nyc.json`) is the "Demo snapshot" option.
 
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
-  from it. Feeds without paths get a 5-minute straight-line estimate.
+  from it, out to 30 minutes (straight ahead where the feed's forecast stops).
 - **Terrain**: elevation tiles from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset,
   read straight from the browser. The ground map is draped over it at the same vertical stretch as everything else.
 - **Aircraft types**: `tools/airspace/data/aircraft-types.json` gives each ICAO type code a plain-English
