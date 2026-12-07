@@ -1524,13 +1524,16 @@ function ingest(j, live) {
   const nowMs = isNum(j.now) ? (j.now > 1e12 ? j.now : j.now * 1000) : now;
   AC.snapshot = nowMs; AC.fetchedAt = now; AC.live = live;
   const seen = new Set(), R = radiusKm();
+  const named = new Set(raw.filter((a) => a.hex && a.flight).map((a) => a.flight.trim()));
   for (const a of raw) {
-    if (!isNum(a.lat) || !isNum(a.lon) || !a.hex) continue;
+    // Radar-only flights can lack an ICAO address: those are tracked by callsign, unless the same flight is listed with one.
+    const cs = (a.flight || '').trim();
+    if (!isNum(a.lat) || !isNum(a.lon) || (!a.hex && (!cs || named.has(cs)))) continue;
     const q = P.fwd(a.lat, a.lon); if (q.d > R * 1.02) continue;
     const ground = a.alt_baro === 'ground';
     const ft = ground ? S.center.elev : ftOf(a);
     if (ft == null) continue;
-    const hex = String(a.hex).toLowerCase(); seen.add(hex);
+    const hex = a.hex ? String(a.hex).toLowerCase() : '~' + cs; seen.add(hex);
     let o = AC.map.get(hex);
     if (!o) { o = { hex, trail: [] }; AC.map.set(hex, o); }
     const age = isNum(a.seen_pos) ? a.seen_pos : isNum(a.seen) ? a.seen : 0;
@@ -1838,7 +1841,7 @@ function updateInfo() {
       ['Squawk', a.squawk ? a.squawk + (o.emerg ? ' (emergency)' : '') : null],
       ['From ' + (S.center.id || 'center'), fmtDistKm(Math.hypot(cur[0], cur[2]), 1) + ' at ' + Math.round(bearingFromCenter(cur[0], cur[2])).toString().padStart(3, '0') + '°'],
       ['Position', ll.lat.toFixed(4) + ', ' + ll.lon.toFixed(4)],
-      ['ICAO address', o.hex.toUpperCase()],
+      ['ICAO address', a.hex ? o.hex.toUpperCase() : 'Not reported'],
       ['Source', a.type ? a.type.replace(/_/g, ' ') : null],
       ['Last position report', old],
       ['Path ahead', fc ? (mins || '<1') + ' min' + (fc.lands ? ' to landing' : '') + ', ' + (fc.how === 'straight' ? 'straight line' : fc.how === 'route' ? 'flight plan' : 'current track') : null],
@@ -1850,7 +1853,7 @@ function updateInfo() {
     card.append(box);
     const more = el('div', { class: 'more' });
     const lk = el('a', { href: 'https://adsb.lol/?icao=' + encodeURIComponent(o.hex), target: '_blank', rel: 'noopener' }, 'Follow on adsb.lol');
-    more.append(lk); if (!AC.live) more.append(' · demo snapshot');
+    if (a.hex) more.append(lk); if (!AC.live) more.append(' · demo snapshot');
     card.append(more);
   } else if (SEL.type === 'vol') {
     const v = SEL.vol, p = v.props || {};
