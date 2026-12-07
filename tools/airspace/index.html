@@ -345,6 +345,7 @@ const TFR_URLS = [
   'data/tfr.json',
 ];
 const TYPES_URL = 'data/aircraft-types.json';   // ICAO type code -> [name, icon shape, kind] (scripts/build-types.js)
+const AIRLINES_URL = 'data/airlines.json';     // ICAO airline code -> [name, 1 for an airline or 0 for private-jet operators]
 const DEMO_URL = 'data/sample-traffic-nyc.json';
 // Live traffic relay for this site (Cloudflare Worker, see proxy/). A relay address typed in the panel overrides it.
 const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
@@ -1650,6 +1651,14 @@ selRing.visible = false; scene.add(selRing);
 // ---- aircraft types: plain-English name and icon shape
 let TYPES = {};
 getJSON(TYPES_URL).then((j) => { TYPES = j; for (const o of AC.map.values()) o.type = typeOf(o.a); if (SEL.type) updateInfo(); requestRender(); }).catch(() => {});
+let AIRLINES = {};
+getJSON(AIRLINES_URL).then((j) => { AIRLINES = j; if (SEL.type) updateInfo(); }).catch(() => {});
+// "DAL123" -> "Delta Air Lines Flight 123", or null if it isn't a known operator. Callsigns ending in letters (BAW15K)
+// and private-jet callsigns aren't public flight numbers, so those leave out "Flight".
+function flightName(cs) {
+  const m = /^([A-Z]{3})0*(\d[0-9A-Z]*)$/.exec(cs || ''), a = m && AIRLINES[m[1]];
+  return a ? a[0] + (a[1] && /^\d+$/.test(m[2]) ? ' Flight ' : ' ') + m[2] : null;
+}
 // ADS-B emitter category, used when the exact type isn't known
 const CATEGORY = { A1: ['single', 'Light aircraft'], A2: ['bizjet', 'Small aircraft'], A3: ['narrow', 'Large aircraft'], A4: ['narrow', 'Large aircraft (high wake)'], A5: ['wide', 'Heavy aircraft'], A6: ['fighter', 'High-performance aircraft'],
   A7: ['heli', 'Helicopter'], B1: ['glider', 'Glider'], B2: ['other', 'Balloon or airship'], B4: ['single', 'Ultralight'], B6: ['other', 'Drone'] };
@@ -2050,8 +2059,9 @@ function updateInfo() {
     const o = SEL.ac, a = o.a || {};
     const cur = o.cur || [o.x, o.ft, o.z];
     const ll = P.inv(cur[0], cur[2]);
-    infoHeader(card, o.cs || a.r || o.hex.toUpperCase());
-    card.append(el('div', { class: 'actype' }, o.type.name), el('div', { class: 'sub' }, [o.type.kind, a.r && a.r !== o.cs ? a.r : null].filter(Boolean).join(' · ')));
+    const flight = flightName(o.cs);
+    infoHeader(card, flight || o.cs || a.r || o.hex.toUpperCase());
+    card.append(el('div', { class: 'actype' }, o.type.name), el('div', { class: 'sub' }, [o.type.kind, flight ? o.cs : null, a.r && a.r !== o.cs ? a.r : null].filter(Boolean).join(' · ')));
     const fc = forecastOf(o, Date.now()), mins = fc && Math.round(fc.until / 60);
     const old = AC.live && o.age >= 60 ? Math.round(o.age / 60) + ' min ago' : null;
     const vs = Math.round(o.vs / 64) * 64;
