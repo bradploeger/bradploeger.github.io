@@ -263,6 +263,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       </label>
       <div class="slider" id="chartb-wrap"><span>Ground brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
       <p class="hint" id="chart-note"></p>
+      <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
+      <p class="hint" id="terr-note"></p>
       <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="12" step="0.5" value="4"></div>
       <div class="row">
         <button class="btn grow" id="v-reset">Overview</button>
@@ -285,7 +287,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
       <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path as a dashed line (an estimate, not for navigation) and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
       <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <p class="note">Charts are for reference only and may not be current. The ground is drawn flat at the center airport's elevation, so heights above ground are approximate away from it. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+      <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
     </section>
   </div>
 </aside>
@@ -379,7 +381,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -420,7 +422,7 @@ function applyPrefs(p) {
   S.opacity = clampNum(p.opacity, 0.05, 1, S.opacity);
   if (Array.isArray(p.band)) { const lo = clampNum(p.band[0], 0, 45000, 0), hi = clampNum(p.band[1], 1000, 60000, 60000); if (lo < hi) S.band = [lo, hi]; }
   S.exag = clampNum(p.exag, 1, 12, S.exag);
-  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin']) if (typeof p[k] === 'boolean') S[k] = p[k];
+  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
   if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
@@ -444,8 +446,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, chart, groundB, relayDefault: true,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, chart, groundB, relayDefault: true,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -472,6 +474,27 @@ controls.minDistance = 2; controls.maxDistance = 1800; controls.autoRotateSpeed 
 
 const groundKm = () => ftToY(S.center.elev);
 const R_EARTH = 6371, D2R = Math.PI / 180;
+// Terrain heights (ft MSL) on an n x n grid covering the area, or null while the ground is flat. Filled by loadTerrain().
+const TERR = { seq: 0, h: null, n: 0, R: 0, cell: 1, min: 0, max: 0 };
+// Ground height at a point in the scene. Uses the same triangles as the ground mesh, so things placed on it sit exactly on it.
+function groundFt(x, z) {
+  if (!TERR.h) return S.center.elev;
+  const d = Math.hypot(x, z), k = d > TERR.R ? TERR.R / d : 1, n = TERR.n;
+  const u = (x * k + TERR.R) / TERR.cell, v = (z * k + TERR.R) / TERR.cell;
+  const i = Math.min(n - 2, Math.max(0, Math.floor(u))), j = Math.min(n - 2, Math.max(0, Math.floor(v))), fu = u - i, fv = v - j, h = TERR.h, o = j * n + i;
+  return fu + fv <= 1 ? h[o] + (h[o + 1] - h[o]) * fu + (h[o + n] - h[o]) * fv : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - fu) + (h[o + 1] - h[o + n + 1]) * (1 - fv);
+}
+// Flat line segments [x, y, z, x, y, z, ...] -> segments that follow the ground
+function drape(segs) {
+  const out = [], T = TERR.h;
+  for (let i = 0; i < segs.length; i += 6) {
+    const ax = segs[i], az = segs[i + 2], bx = segs[i + 3], bz = segs[i + 5];
+    if (T && Math.hypot(ax, az) > TERR.R && Math.hypot(bx, bz) > TERR.R) continue;
+    const n = T ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / TERR.cell)) : 1;
+    for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = ax + (bx - ax) * f, z = az + (bz - az) * f; out.push(x, ftToY(groundFt(x, z)), z); }
+  }
+  return out;
+}
 // Azimuthal equidistant projection around the area center, in km (x east, z south), same as the NEXRAD viewer.
 let P = makeProjection(S.center.lat, S.center.lon);
 function makeProjection(lat0, lon0) {
@@ -540,13 +563,14 @@ function buildGround() {
   let rMax = 0;
   for (let u = step; u * k <= R * 1.0001; u += step) {
     const r = u * k; rMax = r;
-    const pts = []; for (let i = 0; i <= 192; i++) { const a = (i / 192) * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(a) * r, 0, -Math.cos(a) * r)); }
+    const pts = [], N = TERR.h ? 1440 : 192; for (let i = 0; i <= N; i++) { const a = (i / N) * Math.PI * 2, x = Math.sin(a) * r, z = -Math.cos(a) * r; pts.push(new THREE.Vector3(x, ftToY(groundFt(x, z)), z)); }
     ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), (u / step) % 5 === 0 || r > R * 0.98 ? ringMajor : ringMat));
     if ((u / step) % 2 === 0 || r > R * 0.98) { const l = textSprite(u + ' ' + unit, '#4c6680', 11.5, 600, 1); l.position.set(r * 0.7071, 0.2, r * 0.7071); ground.add(l); }
   }
   const sp = [], sr = Math.max(R, rMax);
-  for (let a = 0; a < 360; a += 30) { const t = a * D2R; sp.push(new THREE.Vector3(Math.sin(t) * 2, 0, -Math.cos(t) * 2), new THREE.Vector3(Math.sin(t) * sr, 0, -Math.cos(t) * sr)); }
-  ground.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(sp), new THREE.LineBasicMaterial({ color: 0x1a2838 })));
+  for (let a = 0; a < 360; a += 30) { const t = a * D2R; sp.push(Math.sin(t) * 2, 0, -Math.cos(t) * 2, Math.sin(t) * sr, 0, -Math.cos(t) * sr); }
+  const spg = new THREE.BufferGeometry(); spg.setAttribute('position', new THREE.Float32BufferAttribute(drape(sp), 3));
+  ground.add(new THREE.LineSegments(spg, new THREE.LineBasicMaterial({ color: 0x1a2838 })));
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) {
     const l = textSprite(t, '#7f93a8', 16, 700, 1); const r = sr * 1.06, ra = a * D2R;
     l.position.set(Math.sin(ra) * r, 0.5, -Math.cos(ra) * r); ground.add(l);
@@ -655,9 +679,19 @@ function buildMap() {
 }
 function setLines(name, segs, y, ro) {
   if (mapLayers[name]) { mapGroup.remove(mapLayers[name]); mapLayers[name].geometry.dispose(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(drape(segs), 3));
   const ls = new THREE.LineSegments(g, mapMats[name]); ls.position.y = y; ls.renderOrder = ro;
   mapLayers[name] = ls; mapGroup.add(ls);
+}
+// Puts rings, map lines, markers and labels on the ground at the current vertical stretch.
+function layoutGround() {
+  const lift = TERR.h ? 0.02 + TERR.cell * 0.1 : 0;
+  for (const g of [ground, mapGroup, overlay.roadSigns, overlay.cities, overlay.airports]) for (const c of g.children) {
+    if (c.isGroup) continue;
+    const u = c.userData; if (u.lift == null) u.lift = c.position.y;
+    if (c.isSprite) c.position.y = ftToY(groundFt(c.position.x, c.position.z)) * S.exag + u.lift;
+    else { c.scale.y = S.exag; c.position.y = u.lift + lift; }
+  }
 }
 function applyMapVisibility() {
   for (const n of ['states', 'counties']) if (mapLayers[n]) mapLayers[n].visible = S.map[n];
@@ -685,15 +719,67 @@ const BASEMAPS = {
          credit: ['USGS The National Map, USDA NAIP', 'https://www.usgs.gov/programs/national-geospatial-program/national-map'],
          note: ' Imagery covers the US; open water shows dark.' },
 };
+const GROUND_R = 1.12;   // ground disc radius relative to the area radius
 const groundShade = () => Math.pow(S.groundB[S.chart] ?? 0.6, 2.2);   // slider is perceptual; the material color is linear
+const smallDevice = () => window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const chartGroup = new THREE.Group(); scene.add(chartGroup);
-const CH = { seq: 0, mesh: null, tex: null };
+const CH = { seq: 0, mesh: null, skirt: null, tex: null, uv: null };
 const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * D2R); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
 function disposeChart() {
-  if (CH.mesh) { chartGroup.remove(CH.mesh); CH.mesh.geometry.dispose(); CH.mesh.material.dispose(); }
+  disposeGroundMesh();
   if (CH.tex) CH.tex.dispose();
-  CH.mesh = CH.tex = null;
+  CH.tex = CH.uv = null;
+}
+function disposeGroundMesh() {
+  for (const m of [CH.mesh, CH.skirt]) if (m) { chartGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  CH.mesh = CH.skirt = null;
+}
+// The ground itself: the terrain grid cut to a disc (or a flat disc), wearing the ground map if there is one.
+function buildGroundMesh() {
+  disposeGroundMesh();
+  if (!CH.tex && !TERR.h) { requestRender(); return; }
+  const R = radiusKm() * GROUND_R, T = TERR.h, n = TERR.n;
+  let geo;
+  if (T) {
+    const c = TERR.cell, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), inside = new Uint8Array(n * n), idx = [];
+    const L = [-0.5, 0.707, -0.5];   // light from the northwest, 45 degrees up
+    for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+      let x = i * c - R, z = j * c - R; const d = Math.hypot(x, z);
+      if (d <= R) inside[o] = 1; else { x *= R / d; z *= R / d; }   // pull the outer corners of edge cells in to the rim
+      pos[o * 3] = x; pos[o * 3 + 1] = ftToY(inside[o] ? T[o] : groundFt(x, z)); pos[o * 3 + 2] = z;
+      // relief shading, with slopes exaggerated a little so the shape reads from straight above; level ground keeps its color
+      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
+      const sx = ftToY(T[j * n + i1] - T[j * n + i0]) / ((i1 - i0) * c) * 3, sz = ftToY(T[j1 * n + i] - T[j0 * n + i]) / ((j1 - j0) * c) * 3;
+      const lit = (-sx * L[0] + L[1] - sz * L[2]) / Math.sqrt(1 + sx * sx + sz * sz) / L[1];
+      col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = Math.max(0.3, Math.min(1.35, 1 + (lit - 1) * 0.8));
+    }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
+      if (inside[a] || inside[b] || inside[d] || inside[e]) idx.push(a, d, b, b, d, e);
+    }
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    // cut edge around the rim, so the terrain reads as a solid block
+    const K = 720, sk = [], base = ftToY(TERR.min) - 0.15;
+    for (let k = 0; k <= K; k++) { const a = k / K * 2 * Math.PI, x = Math.sin(a) * R, z = -Math.cos(a) * R; sk.push(x, ftToY(groundFt(x, z)), z, x, base, z); }
+    const si = []; for (let k = 0; k < K; k++) { const a = k * 2; si.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sk, 3)); sg.setIndex(si);
+    CH.skirt = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x0f1a26, side: THREE.DoubleSide })); CH.skirt.renderOrder = -1; chartGroup.add(CH.skirt);
+  } else {
+    geo = new THREE.RingGeometry(0.01, R, 180, 64); geo.rotateX(-Math.PI / 2); geo.translate(0, groundKm(), 0);
+  }
+  if (CH.uv) {   // texture coordinates from each vertex's own lat/lon
+    const pos = geo.attributes.position, uv = geo.attributes.uv, { z, x0, y0, W, H } = CH.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const ll = P.inv(pos.getX(i), pos.getZ(i));
+      uv.setXY(i, (lonPx(ll.lon, z) - x0) / W, 1 - (latPx(ll.lat, z) - y0) / H);
+    }
+  }
+  const mat = new THREE.MeshBasicMaterial({ map: CH.tex, vertexColors: !!T, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  CH.mesh = new THREE.Mesh(geo, mat); CH.mesh.renderOrder = -1; chartGroup.add(CH.mesh);
+  layoutChart(); applyChartBrightness();
 }
 function chartNote(t) { $('chart-note').textContent = t; }
 function showCredit() {
@@ -707,10 +793,9 @@ function buildChart() {
   const seq = ++CH.seq;
   disposeChart(); showCredit();
   const B = BASEMAPS[S.chart];
-  if (!B) { chartNote(''); requestRender(); return; }
+  if (!B) { chartNote(''); buildGroundMesh(); return; }
   const [zmin, zmax] = B.z;
-  const R = radiusKm() * 1.12, bb = bboxFor(P.lat0, P.lon0, R);
-  const small = window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const R = radiusKm() * GROUND_R, bb = bboxFor(P.lat0, P.lon0, R), small = smallDevice();
   const maxTex = Math.min(small ? 2048 : B.tex, renderer.capabilities.maxTextureSize);
   let z = zmax;
   for (; z > zmin; z--) {
@@ -728,18 +813,8 @@ function buildChart() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  // disc in the ground plane; texture coordinates from each vertex's own lat/lon
-  const geo = new THREE.RingGeometry(0.01, R, 180, 64); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const ll = P.inv(pos.getX(i), pos.getZ(i));
-    uv.setXY(i, (lonPx(ll.lon, z) - tx0 * 256) / W, 1 - (latPx(ll.lat, z) - ty0 * 256) / H);
-  }
-  uv.needsUpdate = true;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(groundShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
-  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -1;
-  chartGroup.add(mesh); CH.mesh = mesh; CH.tex = tex;
-  layoutChart();
+  CH.tex = tex; CH.uv = { z, x0: tx0 * 256, y0: ty0 * 256, W, H };
+  buildGroundMesh();
   // load tiles nearest the center first, a few at a time
   const cx = lonPx(P.lon0, z) / 256, cy = latPx(P.lat0, z) / 256, tiles = [];
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
@@ -768,8 +843,56 @@ function buildChart() {
   chartNote(`Loading ${name}…`);
   for (let i = 0; i < (S.chart === 'osm' ? 2 : 8); i++) worker();   // OSM asks for at most 2 connections
 }
-function layoutChart() { chartGroup.position.y = groundKm() * S.exag; }
-function applyChartBrightness() { if (CH.mesh) CH.mesh.material.color.setScalar(groundShade()); requestRender(); }
+function layoutChart() { chartGroup.scale.y = S.exag; }
+function applyChartBrightness() { if (CH.mesh) { if (CH.tex) CH.mesh.material.color.setScalar(groundShade()); else CH.mesh.material.color.set(0x1d2c3a); } requestRender(); }
+
+// ---- terrain: elevation tiles (height in meters packed into red, green and blue), resampled to a grid in the scene
+const TERRAIN_TILES = (z, y, x) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// Sea floor is in the data too. Below zero counts as water (sea level) except in the desert basins that really are below it.
+const BASINS = [[32.5, 34.1, -116.5, -115.1], [35.5, 37, -117.4, -116.4]];   // Salton Sea / Imperial Valley, Death Valley
+const belowSeaLand = (lat, lon) => BASINS.some((b) => lat > b[0] && lat < b[1] && lon > b[2] && lon < b[3]);
+async function loadTerrain() {
+  const seq = ++TERR.seq, had = !!TERR.h, note = (t) => { $('terr-note').textContent = t; };
+  TERR.h = null;
+  if (!S.terrain) { note(''); if (had) terrainChanged(); return; }
+  if (had) terrainChanged();
+  note('Loading terrain…');
+  const R = radiusKm() * GROUND_R, bb = bboxFor(P.lat0, P.lon0, R * 1.02), pr = P;
+  let z = 12;
+  for (; z > 5; z--) if (Math.max(lonPx(bb.xmax, z) - lonPx(bb.xmin, z), latPx(bb.ymin, z) - latPx(bb.ymax, z)) <= 1100) break;
+  const tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256), ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256, dem = new Float32Array(W * H).fill(NaN);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true });
+  let bad = 0, total = 0;
+  const one = async (x, y) => {
+    for (let t = 0; t < 2; t++) try {
+      const r = await fetch(TERRAIN_TILES(z, y, x)); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, o = (y - ty0) * 256 * W + (x - tx0) * 256;
+      for (let k = 0; k < 65536; k++) dem[o + (k >> 8) * W + (k & 255)] = (d[k * 4] * 256 + d[k * 4 + 1] + d[k * 4 + 2] / 256 - 32768) / 0.3048;
+      return;
+    } catch (e) { if (t) bad++; }
+  };
+  const jobs = []; for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { total++; jobs.push(one(x, y)); }
+  await Promise.all(jobs);
+  if (seq !== TERR.seq) return;
+  if (bad > total / 4) { note('Couldn’t load terrain, so the ground is flat. Turn it off and on to try again.'); return; }
+  const n = smallDevice() ? 256 : 512, c = 2 * R / (n - 1), h = new Float32Array(n * n);
+  let min = Infinity, max = -Infinity;
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+    const ll = pr.inv(i * c - R, j * c - R);
+    const u = Math.max(0, Math.min(W - 1.001, lonPx(ll.lon, z) - tx0 * 256 - 0.5)), v = Math.max(0, Math.min(H - 1.001, latPx(ll.lat, z) - ty0 * 256 - 0.5));
+    const a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b, k = b * W + a;
+    let e = (dem[k] * (1 - fu) + dem[k + 1] * fu) * (1 - fv) + (dem[k + W] * (1 - fu) + dem[k + W + 1] * fu) * fv;
+    if (!(e > -2000) && !(e < 0)) e = S.center.elev;   // missing tile
+    if (e < 0 && !belowSeaLand(ll.lat, ll.lon)) e = 0;
+    h[o] = e; if (Math.hypot(i * c - R, j * c - R) <= R) { min = Math.min(min, e); max = Math.max(max, e); }
+  }
+  Object.assign(TERR, { h, n, R, cell: c, min, max });
+  note('Ground from ' + fmtAlt(min, false) + ' to ' + fmtAlt(max, false) + ' MSL, at the same vertical stretch as the airspace.');
+  terrainChanged();
+}
+function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); rebuildVolumes(); applyExag(); FC.at = 0; if (SEL.type) updateInfo(); }
 
 // ---- altitude mast at the area center
 const mast = new THREE.Group(); scene.add(mast);
@@ -1008,22 +1131,39 @@ function applyOpacity(m) {
 function ringXZ(ring) { return ring.map(([lon, lat]) => { const q = P.fwd(lat, lon); return [q.x, q.z]; }); }
 function signedArea(r) { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]); return a / 2; }
 
+// Height above ground of a limit given that way (0 = surface), or null for one given above sea level.
+const aboveGround = (l) => l.tag === 'SFC' ? 0 : l.agl ? l.ft - S.center.elev : null;
+function limitsAt(v, x, z) {
+  const a = aboveGround(v.lo), b = aboveGround(v.hi), g = a == null && b == null ? 0 : groundFt(x, z);
+  const hi = b == null ? v.hi.ft : g + b;
+  return [a == null ? v.lo.ft : Math.min(g + a, hi), hi];
+}
+function splitRing(r, step) {
+  const out = [];
+  for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let k = 0; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+  return out;
+}
+
 // Builds walls (floor to ceiling), top and bottom caps, and outline edges for one volume.
+// With 3D terrain, limits given above ground follow the ground.
 function buildVolumeMesh(v) {
   const m = matsFor(v.layer, v.upcoming);
-  const y0 = ftToY(v.lo.ft), y1 = ftToY(v.hi.ft);
+  const follow = TERR.h && (aboveGround(v.lo) != null || aboveGround(v.hi) != null), onSurface = follow && v.lo.tag === 'SFC';
+  const fixed = [ftToY(v.lo.ft), ftToY(v.hi.ft)], ys = (x, z) => follow ? limitsAt(v, x, z).map(ftToY) : fixed;
   const wall = [], cap = [], edge = [];
   let bestArea = 0, labelPoly = null;
   for (const poly of v.polys) {
     const rings = poly.map(ringXZ);
     const a = Math.abs(signedArea(rings[0]));
     if (a > bestArea) { bestArea = a; labelPoly = rings; }
-    for (const r of rings) {
-      const n = r.length;
+    for (const r0 of rings) {
+      const r = follow ? splitRing(r0, Math.max(0.8, TERR.cell * 1.5)) : r0, n = r.length;
       for (let i = 0; i < n; i++) {
         const [ax, az] = r[i], [bx, bz] = r[(i + 1) % n];
-        wall.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az);
-        edge.push(ax, y0, az, bx, y0, bz, ax, y1, az, bx, y1, bz);
+        const [a0, a1] = ys(ax, az), [b0, b1] = ys(bx, bz);
+        wall.push(ax, a0, az, bx, b0, bz, bx, b1, bz, ax, a0, az, bx, b1, bz, ax, a1, az);
+        const up = onSurface ? 0.02 : 0;   // keep the outline on the ground from sinking into it
+        edge.push(ax, a0 + up, az, bx, b0 + up, bz, ax, a1, az, bx, b1, bz);
       }
       // vertical posts at corners, and every so often along smooth arcs
       let since = 0;
@@ -1032,7 +1172,7 @@ function buildVolumeMesh(v) {
         const t = Math.abs(Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) - Math.atan2(p1[1] - p0[1], p1[0] - p0[0]));
         const turn = Math.min(t, Math.PI * 2 - t);
         since += Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
-        if (turn > 0.5 || since > 6) { edge.push(p1[0], y0, p1[1], p1[0], y1, p1[1]); since = 0; }
+        if (turn > 0.5 || since > 6) { const [y0, y1] = ys(p1[0], p1[1]); edge.push(p1[0], y0, p1[1], p1[0], y1, p1[1]); since = 0; }
       }
     }
     // caps: triangulate outer ring with holes
@@ -1041,7 +1181,7 @@ function buildVolumeMesh(v) {
       const holes = rings.slice(1).map((h) => h.map(([x, z]) => new THREE.Vector2(x, z)));
       const tris = THREE.ShapeUtils.triangulateShape(contour, holes);
       const all = rings.flat();
-      for (const t of tris) for (const y of [y0, y1]) for (const idx of t) cap.push(all[idx][0], y, all[idx][1]);
+      for (const t of tris) for (const k of onSurface ? [1] : [0, 1]) for (const idx of t) cap.push(all[idx][0], ys(...all[idx])[k], all[idx][1]);
     } catch (e) { /* degenerate polygon: walls and edges only */ }
   }
   const grp = new THREE.Group();
@@ -1084,7 +1224,8 @@ function inRing(x, z, r) {
 }
 const inRings = (x, z, rings) => inRing(x, z, rings[0]) && !rings.slice(1).some((h) => inRing(x, z, h));
 function volContains(v, lat, lon, ft) {
-  if (ft < v.lo.ft || ft > v.hi.ft) return false;
+  const q = P.fwd(lat, lon), [lo, hi] = limitsAt(v, q.x, q.z);
+  if (ft > hi || (ft < lo && v.lo.tag !== 'SFC')) return false;   // nothing is below the surface: altitudes are approximate
   return v.polys.some((poly) => inRings(lon, lat, poly));
 }
 
@@ -1130,7 +1271,7 @@ function applyVisibility() {
     v.walls.visible = v.caps.visible = S.style === 'glass';
     if (v.tag) {
       v.tag.visible = on && S.tags;
-      v.tag.position.set(v.labelXZ[0], ftToY(v.hi.ft) * S.exag, v.labelXZ[1]);
+      v.tag.position.set(v.labelXZ[0], ftToY(limitsAt(v, ...v.labelXZ)[1]) * S.exag, v.labelXZ[1]);
     }
     if (on) counts[v.layer] = (counts[v.layer] || 0) + 1;
   }
@@ -1287,7 +1428,7 @@ async function loadAirports(seq) {
       sp.position.set(q2.x, 0.1, q2.z); sp.userData.apt = a; overlay.airports.add(sp);
       APTS.list.push({ a, x: q2.x, z: q2.z, sp });
     }
-    sizeScreenSprites(); applyMapVisibility();
+    layoutGround(); sizeScreenSprites(); applyMapVisibility();
   } catch (e) { console.warn('airports', e); }
 }
 
@@ -1677,8 +1818,8 @@ function forecastOf(o, now) {
   }
   const q = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]);
   // a descent that reaches the ground ends there (forecasts can run on past the runway)
-  const floor = S.center.elev + 20, hit = q[0][2] > floor ? q.findIndex((p) => p[2] <= floor) : -1;
-  if (hit > 0) { const a = q[hit - 1], b = q[hit], k = (a[2] - floor) / (a[2] - b[2]); q.length = hit; q.push(a.map((v, i) => v + (b[i] - v) * k)); }
+  const above = (p) => p[2] - groundFt(p[1], p[3]) - 20, hit = above(q[0]) > 0 ? q.findIndex((p, i) => i && above(p) <= 0 && p[2] < q[i - 1][2] - 50 && above(q[i - 1]) > 0) : -1;
+  if (hit > 0) { const a = q[hit - 1], b = q[hit], k = above(a) / (above(a) - above(b)); q.length = hit; q.push(a.map((v, i) => v + (b[i] - v) * k)); }
   const e = q[q.length - 1];
   if (q.length < 2 || q.every((p) => Math.hypot(p[1] - q[0][1], p[3] - q[0][3]) < 0.05)) return null;
   return { pts: q, how, until: e[0], lands: hit > 0 };
@@ -1719,7 +1860,7 @@ const acVisible = (o) => (S.gnd || !o.ground) && (o.ground ? S.band[0] <= S.cent
 const tmp3 = [0, 0, 0], tmpC = [0, 0, 0];
 function updateAircraft(now) {
   const dp = dropGeo.attributes.position.array, dc = dropGeo.attributes.color.array;
-  const g = groundKm(), dim = dimOthers(), att = [0, 0];
+  const dim = dimOthers(), att = [0, 0];
   let n = 0, nd = 0;
   const show = S.traffic;
   for (const k in SHAPES) SHAPES[k].n = 0;
@@ -1727,7 +1868,10 @@ function updateAircraft(now) {
   for (const o of AC.list) {
     o.vis = false;
     if (!show || !acVisible(o) || n >= MAX_AC) { if (o.label) o.label.visible = false; continue; }
-    acPos(o, now, tmp3); o.cur = [tmp3[0], tmp3[1], tmp3[2]];
+    acPos(o, now, tmp3);
+    const gft = groundFt(tmp3[0], tmp3[2]);
+    if (TERR.h) tmp3[1] = o.ground ? gft : Math.max(tmp3[1], gft + 30);   // reported altitudes are approximate: never draw one underground
+    o.cur = [tmp3[0], tmp3[1], tmp3[2]];
     const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o, alpha = dim && !sel ? DIM : 1;
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
     acAttitude(o, now, att);
@@ -1735,7 +1879,7 @@ function updateAircraft(now) {
     if (sel) { selRing.visible = true; selRing.position.set(tmp3[0], y * S.exag, tmp3[2]); }
     o.vis = true; n++;
     if (S.drops && !o.ground) {
-      dp.set([tmp3[0], y, tmp3[2], tmp3[0], g, tmp3[2]], nd * 6);
+      dp.set([tmp3[0], y, tmp3[2], tmp3[0], ftToY(gft), tmp3[2]], nd * 6);
       dc.set([tmpC[0], tmpC[1], tmpC[2], alpha, tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25, alpha], nd * 8); nd++;
     }
     if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? 1.15 : o.ground ? 0.5 : 0.8) + 1) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = alpha === 1 ? 1 : 0.28; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
@@ -1870,7 +2014,7 @@ function updateInfo() {
     }
     rows.push(['Aircraft inside now', S.traffic && AC.list.length ? String(inside) : null]);
     infoRows(card, rows);
-    if (v.lo.agl || v.hi.agl) card.append(el('div', { class: 'more' }, 'Heights above ground are drawn above the area’s ground level (' + fmtAlt(S.center.elev, false) + ').'));
+    if (!TERR.h && (v.lo.agl || v.hi.agl)) card.append(el('div', { class: 'more' }, 'Heights above ground are drawn above the area’s ground level (' + fmtAlt(S.center.elev, false) + ').'));
     if (v.kind === 'tfr') {
       const more = el('div', { class: 'more' });
       more.append(el('a', { href: 'https://tfr.faa.gov/tfr3/?page=detail_' + v.tfr.id.replace('/', '_'), target: '_blank', rel: 'noopener' }, 'Official TFR notice'));
@@ -1908,7 +2052,7 @@ function pick(px, py) {
   if (best) { SEL.hits = []; selectAircraft(best); return; }
   if (S.map.airports) {
     let ba = null, bda = 12;
-    for (const ap of APTS.list) { const s = screenOf(ap.x, groundKm() * S.exag, ap.z); if (!s.front) continue; const d = Math.hypot(s.x - px, s.y - py); if (d < bda) { bda = d; ba = ap; } }
+    for (const ap of APTS.list) { const s = screenOf(ap.x, ftToY(groundFt(ap.x, ap.z)) * S.exag, ap.z); if (!s.front) continue; const d = Math.hypot(s.x - px, s.y - py); if (d < bda) { bda = d; ba = ap; } }
     if (ba) { SEL.hits = []; selectAirport(ba.a); return; }
   }
   const same = SEL.lastClick && Math.hypot(SEL.lastClick.x - px, SEL.lastClick.y - py) < 6 && SEL.type === 'vol';
@@ -2038,9 +2182,10 @@ async function newArea({ keepView, after } = {}) {
   VOL.byGroup = {}; clearSelection();
   for (const o of AC.map.values()) { if (o.label) { labelGroup.remove(o.label); disposeSprite(o.label); } }
   AC.map.clear(); AC.list = []; AC.snapshot = 0;
+  TERR.h = null;
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
-  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag();
+  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain();
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
   pollTraffic();
@@ -2062,8 +2207,7 @@ async function recenterOnView() {
 // ------------------------------------------------------------ camera
 function applyExag() {
   layoutMast(); layoutClassA(); applyVisibility();
-  mapGroup.position.y = ground.position.y = groundKm() * S.exag;
-  layoutChart();
+  layoutGround(); layoutChart();
   for (const o of AC.list) if (o.label) o.label.visible = false;
   requestRender();
 }
@@ -2090,6 +2234,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   controls.autoRotate = S.spin;
   if (controls.update()) dirty = true;
+  if (TERR.h) { const c = camera.position, y = ftToY(groundFt(c.x, c.z)) * S.exag + 0.3; if (Math.hypot(c.x, c.z) < TERR.R && c.y < y) { c.y = y; camera.lookAt(controls.target); dirty = true; } }
   const animating = S.traffic && AC.live && AC.list.length;
   const pulse = S.layers.TFR && VOL.list.some((v) => v.layer === 'TFR' && v.status === 'active' && v.obj.visible);
   if (animating || pulse) dirty = true;
@@ -2110,7 +2255,7 @@ function syncPanel() {
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
   $('tags').checked = S.tags; $('traffic').checked = S.traffic; $('trails').checked = S.trails; $('drops').checked = S.drops; $('gnd').checked = S.gnd;
-  $('classa').checked = S.classA; $('spin').checked = S.spin; $('relay').value = S.relay; $('every').value = String(S.every);
+  $('terrain').checked = S.terrain; $('classa').checked = S.classA; $('spin').checked = S.spin; $('relay').value = S.relay; $('every').value = String(S.every);
   for (const k of Object.keys(S.map)) $('map-' + k).checked = S.map[k];
   $('op').value = S.opacity; $('blo').value = S.band[0]; $('bhi').value = S.band[1]; $('exag').value = S.exag; $('acsize').value = S.acsize;
   syncOutputs();
@@ -2169,6 +2314,7 @@ function bindUI() {
   $('relay').addEventListener('keydown', (e) => { if (e.key === 'Enter') relayChanged(); });
   $('every').addEventListener('change', (e) => { S.every = +e.target.value; savePrefs(); if (S.src === 'live') pollTraffic(); updateTrafficNote(); });
   bindRange('exag', (v) => { S.exag = v; applyExag(); });
+  $('terrain').addEventListener('change', (e) => { S.terrain = e.target.checked; savePrefs(); loadTerrain(); });
   $('chart').addEventListener('change', (e) => { S.chart = e.target.value; syncPanel(); savePrefs(); buildChart(); });
   bindRange('chartb', (v) => { if (BASEMAPS[S.chart]) S.groundB[S.chart] = v; applyChartBrightness(); });
   $('v-reset').addEventListener('click', viewOverview);
@@ -2177,7 +2323,7 @@ function bindUI() {
   for (const k of Object.keys(S.map)) $('map-' + k).addEventListener('change', (e) => { S.map[k] = e.target.checked; applyMapVisibility(); savePrefs(); });
   $('classa').addEventListener('change', (e) => { S.classA = e.target.checked; layoutClassA(); savePrefs(); requestRender(); });
   $('spin').addEventListener('change', (e) => { S.spin = e.target.checked; savePrefs(); });
-  const unitChange = () => { syncPanel(); savePrefs(); buildGround(); buildMast(); applyExag(); drawLegend(); rebuildLabels(true); renderTfrList(); if (SEL.type) updateInfo(); };
+  const unitChange = () => { syncPanel(); savePrefs(); buildGround(); buildMast(); applyExag(); drawLegend(); if (TERR.h) $('terr-note').textContent = 'Ground from ' + fmtAlt(TERR.min, false) + ' to ' + fmtAlt(TERR.max, false) + ' MSL, at the same vertical stretch as the airspace.'; rebuildLabels(true); renderTfrList(); if (SEL.type) updateInfo(); };
   segClick('u-dist', (b) => { S.units.dist = b.dataset.u; unitChange(); });
   segClick('u-alt', (b) => { S.units.alt = b.dataset.u; unitChange(); });
   segClick('u-spd', (b) => { S.units.spd = b.dataset.u; unitChange(); });

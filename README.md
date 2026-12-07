@@ -27,6 +27,8 @@ Free tools that run entirely in the browser, hosted on GitHub Pages at
 
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
   from it. Feeds without paths get a 5-minute straight-line estimate.
+- **Terrain**: elevation tiles from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset,
+  read straight from the browser. The ground map is draped over it at the same vertical stretch as everything else.
 - **Aircraft types**: `tools/airspace/data/aircraft-types.json` gives each ICAO type code a plain-English
   name and an icon shape. Rebuild it with `node tools/airspace/scripts/build-types.js` (names and shape
   lists are at the top of that script; codes come from ICAO Doc 8643 via the Mictronics database).
