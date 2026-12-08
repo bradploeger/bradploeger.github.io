@@ -16,7 +16,7 @@ Free tools and games that run entirely in the browser, hosted on GitHub Pages at
 
 | Game | Path | What it does |
 | --- | --- | --- |
-| Fourteen States | [`/games/fourteen-states/`](https://bradploeger.github.io/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage |
+| Fourteen States | [`/games/fourteen-states/`](https://bradploeger.github.io/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage. Hikes dated 2023 to now use the actual daily weather, requested by the player's browser from [Open-Meteo's](https://open-meteo.com) historical archive (CC BY 4.0, free for non-commercial use) |
 
 ### Airspace 3D data
 
