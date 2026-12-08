@@ -321,8 +321,8 @@ function goTown(s,i,how){const t=TOWNS[i];s.pending=null;if(how==='skip'){return
  if(how==='ride')pay(s,shuttle(t,s));if(how==='hitch'){const wait=chance(s,.3*(s.phone<=0?1.3:1));if(wait){s.ml*=.4;add(s,'morale',-1.5);log(s,`Stood an hour with your thumb out before someone stopped. ${t.n}.`)}else log(s,`Caught a ride into ${t.n}.`)}else log(s,t.sp?'Walked half a mile down Sugar Run Road to Woods Hole Hostel.':`Walked into ${t.n}.`.replace('Walked',how==='ride'?'Took the shuttle':'Walked'));
  s.phase='town';s.town=i;s.ate=false;s.boxed=false;s.slept=false;s.walkIn=s.ml}
 const PR={F:1,P:1.25,L:1.5};
-// $650 from Harpers Ferry; from Pennsylvania on, $700 falling to $150 by Monson
-const flipCost=s=>s.dir==='S'?500:s.pos<1060?650:Math.round(lerp(700,150,clamp((s.pos-1068)/(2083-1068),0,1))/10)*10;
+// northbound: $650 from Harpers Ferry, $700 from any town after it
+const flipCost=s=>s.dir==='S'?500:s.town===HF.i?650:700;
 const price=(s,id)=>{const t=tn(s,s.town),k=PR[t.r];if(t.sp&&{meal:1,hostel:1,motel:1}[id])return {meal:25,hostel:27,motel:90}[id];return id==='food'?Math.round(CONS.food*k):id==='fuel'?Math.round(CONS.can*k):id==='meal'?22:id==='hostel'?42:id==='motel'?105:id==='doc'?240:id==='flip'?flipCost(s):0};
 function buy(s,id,key){const t=tn(s,s.town);if(s.phase!=='town')return;
  if(id==='gear'){const o=GEAR[key[0]].o[key[1]];if(!t.gear||s.money<o.p)return;pay(s,o.p);s.g[key[0]]=key[1];if(key[0]==='shoes')s.shoe=o.life;if(key[0]==='power')s.bank=o.c;if(key[0]==='shelter'&&key[1]==='none')s.sleep='shelter';log(s,`Bought: ${o.n.toLowerCase()}.`);return}
