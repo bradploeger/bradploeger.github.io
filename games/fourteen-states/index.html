@@ -270,7 +270,7 @@ function begin(s){s.mid=true;s.town=null;if(s.day>D.last)return end(s,'calendar'
  if(region(s)){if(!s.warn.hel&&during(s,STORM,[2024,10,2])&&region(s).inside&&s.pos>230&&s.pos<600){s.warn.hel=1;s.health=clamp(s.health-10,1,100);add(s,'morale',-8);log(s,'Hurricane Helene. You were walked out to a road.','bad')}s.pending={type:'hel'};return}if(notice(s))return;if(chance(s,.27))randomEvent(s)}
 function notice(s){if(toK(s)){const d=s.day,w=s.warn;
  if(d>=s.kClose)return end(s,'closed');
- for(const[k,dd]of[['a',doy(8,15)],['b',doy(9,10)],['c',doy(10,1)]])if(d>=dd&&!w[k]&&s.start<dd-5){w[k]=1;const days=Math.max(1,D.kRec-d),need=left(s)/days;if(need>7){s.pending={type:'msg',title:'Katahdin is closing soon',text:`It's ${date(d)}. Baxter State Park shuts the mountain when the snow comes, usually around October 15. You have ${Math.round(left(s))} miles to go, which is ${need.toFixed(1)} a day.${need>14?' If that looks out of reach, you can flip: from any town, ride up to Katahdin while it is open, then walk south to where you left off.':''}`};return true}}}
+ for(const[k,dd]of[['a',doy(8,15)],['b',doy(9,10)],['c',doy(10,1)]])if(d>=dd&&!w[k]&&s.start<dd-5){w[k]=1;const days=Math.max(1,D.kRec-d),need=left(s)/days;if(need>7){s.pending={type:'msg',title:'Katahdin is closing soon',text:`It's ${date(d)}. Baxter State Park shuts the mountain when the snow comes, usually around October 15. You have ${Math.round(left(s))} miles to go, which is ${need.toFixed(1)} a day.${need>14?' If that looks out of reach, you can flip: from Harpers Ferry or any town north of it, ride up to Katahdin while it is open, then walk south to where you left off.':''}`};return true}}}
  return false}
 function hike(s){if(s.over||s.pending||s.phase!=='trail')return;if(!s.mid){begin(s);if(s.over||s.pending)return}
  while(s.ml>0){if(region(s)){s.pending={type:'hel'};return}const sg=s.sign,reach=s.pos+sg*Math.min(s.ml,left(s));let stop=null;
@@ -321,7 +321,9 @@ function goTown(s,i,how){const t=TOWNS[i];s.pending=null;if(how==='skip'){return
  if(how==='ride')pay(s,shuttle(t,s));if(how==='hitch'){const wait=chance(s,.3*(s.phone<=0?1.3:1));if(wait){s.ml*=.4;add(s,'morale',-1.5);log(s,`Stood an hour with your thumb out before someone stopped. ${t.n}.`)}else log(s,`Caught a ride into ${t.n}.`)}else log(s,t.sp?'Walked half a mile down Sugar Run Road to Woods Hole Hostel.':`Walked into ${t.n}.`.replace('Walked',how==='ride'?'Took the shuttle':'Walked'));
  s.phase='town';s.town=i;s.ate=false;s.boxed=false;s.slept=false;s.walkIn=s.ml}
 const PR={F:1,P:1.25,L:1.5};
-const price=(s,id)=>{const t=tn(s,s.town),k=PR[t.r];if(t.sp&&{meal:1,hostel:1,motel:1}[id])return {meal:25,hostel:27,motel:90}[id];return id==='food'?Math.round(CONS.food*k):id==='fuel'?Math.round(CONS.can*k):id==='meal'?22:id==='hostel'?42:id==='motel'?105:id==='doc'?240:id==='flip'?(s.dir==='N'?650:500):0};
+// $650 from Harpers Ferry; from Pennsylvania on, $700 falling to $150 by Monson
+const flipCost=s=>s.dir==='S'?500:s.pos<1060?650:Math.round(lerp(700,150,clamp((s.pos-1068)/(2083-1068),0,1))/10)*10;
+const price=(s,id)=>{const t=tn(s,s.town),k=PR[t.r];if(t.sp&&{meal:1,hostel:1,motel:1}[id])return {meal:25,hostel:27,motel:90}[id];return id==='food'?Math.round(CONS.food*k):id==='fuel'?Math.round(CONS.can*k):id==='meal'?22:id==='hostel'?42:id==='motel'?105:id==='doc'?240:id==='flip'?flipCost(s):0};
 function buy(s,id,key){const t=tn(s,s.town);if(s.phase!=='town')return;
  if(id==='gear'){const o=GEAR[key[0]].o[key[1]];if(!t.gear||s.money<o.p)return;pay(s,o.p);s.g[key[0]]=key[1];if(key[0]==='shoes')s.shoe=o.life;if(key[0]==='power')s.bank=o.c;if(key[0]==='shelter'&&key[1]==='none')s.sleep='shelter';log(s,`Bought: ${o.n.toLowerCase()}.`);return}
  if(id==='extra'){const o=EXTRA[key];if(s.x.includes(key)){s.x=s.x.filter(k=>k!==key);log(s,`Mailed home: ${o.n.toLowerCase()}.`)}else if((t.gear||key==='soap')&&s.money>=o.p){pay(s,o.p);s.x.push(key);log(s,`Bought: ${o.n.toLowerCase()}.`)}return}
@@ -338,7 +340,7 @@ function townNight(s,kind){const a=ageStats(s.age),t=TOWNS[s.town];if(kind!=='wo
  log(s,t.sp?(work?'Weeded the garden at Woods Hole for a bunk and supper.':kind==='motel'?'A private room in the old log house at Woods Hole.':'A bunk at Woods Hole. Rain or no rain, you slept like a stone.'):work?`Scrubbed pots and split wood for a bunk and supper in ${t.n}.`:kind==='motel'?`Motel in ${t.n}. A long shower and a real bed.`:`Hostel bunk in ${t.n}. Clean socks.`);s.ate=false;
  s.day++;weather(s);check(s);if(!s.over&&!s.pending&&kind!=='motel'&&chance(s,noro(s,'hostel')))afflict(s,'noro');if(!s.over&&!s.pending&&first&&t.sp)s.pending={type:'ev',id:'woods'};if(!s.over&&!s.pending&&chance(s,work?.02:.07)&&first&&!s.warn.vortex){s.warn.vortex=1;s.pending={type:'ev',id:'vortex'}}}
 function leave(s){s.phase='trail';if(!s.slept){s.phone=Math.max(s.phone,70);s.bank=Math.max(s.bank,gearOf(s,'power').c*.4);s.ml=Math.max(0,s.ml*.5-1);s.mid=true}s.town=null}
-const canFlip=s=>!s.flipped&&(s.dir==='N'?s.pos<2100&&s.day>=s.kOpen:s.town===HF.i);
+const canFlip=s=>!s.flipped&&(s.dir==='N'?s.pos>=HF.m&&s.pos<2100&&s.day>=s.kOpen:s.town===HF.i);
 // ride to the other end of the trail and walk back to here
 function flip(s){const c=price(s,'flip');if(!canFlip(s)||s.money<c)return;pay(s,c);s.day+=3;s.phase='trail';s.town=null;s.mid=false;
  if(s.dir==='N'&&s.day>=s.kClose){end(s,'closed');return}
