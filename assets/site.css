@@ -59,11 +59,43 @@ h1 { margin: 0; font: 700 clamp(40px, 8vw, 68px)/1 var(--font-display); letter-s
 .tags li { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
 .more { margin: 20px 0 0; color: var(--muted); font-size: 15px; }
 
+.body .soon { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--c2); }
+
+/* Description pages (apps, and games that aren't playable here) */
+.eyebrow a { color: inherit; }
+.status { display: inline-block; margin: 28px 0 0; padding: 9px 16px; border-radius: 8px; background: var(--ink); color: var(--paper); font-weight: 600; }
+.detail { padding-top: 40px; }
+.detail h2 { margin: 32px 0 12px; font: 700 24px/1.15 var(--font-display); letter-spacing: -0.01em; }
+.detail p { max-width: 38em; }
+.detail code { font: 0.9em var(--font-math); }
+.detail figure { margin: 0; }
+.detail img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); border-radius: 12px; }
+.detail figcaption { margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+.split { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 40px; align-items: start; }
+.split h2:first-child { margin-top: 0; }
+.split:has(.two) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.phones.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.phones img { border-radius: 20px; }
+.features { margin: 0; display: grid; gap: 14px; }
+.detail > .features { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 20px 32px; }
+.features dt { font-weight: 600; }
+.features dd { margin: 2px 0 0; color: var(--muted); }
+.battles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 32px; margin-bottom: 24px; }
+.battles ul { list-style: none; margin: 0; padding: 0; }
+.battles li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); }
+.battles b { font-weight: 600; }
+.battles span { color: var(--muted); text-align: right; }
+.detail .fine { font-size: 13.5px; color: var(--muted); }
+
 .foot { padding-block: 48px calc(32px + env(safe-area-inset-bottom, 0px)); color: var(--muted); font-size: 14px; }
 .foot p { margin: 0; border-top: 1px solid var(--rule); padding-top: 16px; }
 
 @media (max-width: 640px) {
   .tool { grid-template-columns: 1fr; gap: 14px; }
   .band .wrap { padding-block: 40px 32px; }
+  .split, .split:has(.two) { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .phones { max-width: 300px; }
+  .phones.two { max-width: none; }
+  .phones.two img { border-radius: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .tool { transition: none; } .tool:hover { transform: none; } }

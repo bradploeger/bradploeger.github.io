@@ -1,6 +1,6 @@
 # Brad's Projects
 
-Free tools and games that run entirely in the browser, hosted on GitHub Pages at
+Free tools and games that run entirely in the browser, plus description pages for upcoming apps and games, hosted on GitHub Pages at
 **https://bradploeger.github.io**.
 
 ## Tools
@@ -8,15 +8,24 @@ Free tools and games that run entirely in the browser, hosted on GitHub Pages at
 | Tool | Path | What it does |
 | --- | --- | --- |
 | Plotline Grapher | [`/tools/grapher/`](https://bradploeger.github.io/tools/grapher/) | Graphing calculator: functions, implicit equations (e.g. elliptic curves `y^2 = x^3 + ax + b`), modular equations (`... (mod p)`), parameter sliders, roots, intersections, table of values |
-| BP-83 | [`/tools/bp83/`](https://bradploeger.github.io/tools/bp83/) | Plotline Grapher with a TI-83 style keypad and menus: home screen with `Ans`, lists and matrices; Func/Par/Pol/Seq graphing with TRACE, CALC and ZOOM; STAT editor, regressions, tests and plots; DISTR; DRAW commands and touch drawing tools; TI-BASIC programs (editor, interpreter, .8xp import); TVM solver. Built from the separate BP-83 app project (Capacitor) as one self-contained page |
 | NEXRAD Volume Viewer | [`/tools/nexrad/`](https://bradploeger.github.io/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
 | Airspace 3D | [`/tools/airspace/`](https://bradploeger.github.io/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
+
+## Apps
+
+Description pages only. Both are listed as coming soon to the App Store and Google Play.
+
+| App | Path | What it is |
+| --- | --- | --- |
+| SkyTag | [`/apps/skytag/`](https://bradploeger.github.io/apps/skytag/) | Labels live aircraft in the phone's camera view |
+| BP-83 | [`/apps/bp83/`](https://bradploeger.github.io/apps/bp83/) | Graphing calculator with a TI-83 style keypad. The playable web version that used to be at `/tools/bp83/` is in git history (last in commit `54f2cfe`); that address now redirects here |
 
 ## Games
 
 | Game | Path | What it does |
 | --- | --- | --- |
 | Fourteen States | [`/games/fourteen-states/`](https://bradploeger.github.io/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage. Hikes dated 2023 to now use the actual daily weather, requested by the player's browser from [NASA POWER](https://power.larc.nasa.gov) (CC BY 4.0, commercial use allowed). Paid sponsor listings go in the `BIZ` list near the top of the page's first script; the comment above it explains each field |
+| The Long Roll | [`/games/the-long-roll/`](https://bradploeger.github.io/games/the-long-roll/) | Description page for the Civil War real-time strategy game, coming soon to Steam |
 
 ### Airspace 3D data
 
@@ -42,19 +51,18 @@ Free tools and games that run entirely in the browser, hosted on GitHub Pages at
 ## Layout
 
 ```
-index.html            Home page listing every tool and game
+index.html            Home page listing every tool, app and game
 404.html              Shown for unknown URLs
-assets/site.css       Shared styles for the home and 404 pages
+assets/site.css       Shared styles for the home, 404 and description pages
 assets/favicon.svg    Site icon
 tools/<name>/index.html   One folder per tool, each a self-contained page
+apps/<name>/index.html    One folder per app: a description page using site.css
 games/<name>/index.html   One folder per game, same rules
 .github/workflows/    Scheduled jobs (TFR refresh for Airspace 3D)
 .nojekyll             Serve files as-is (skip Jekyll processing)
 ```
 
 Every tool is a single static HTML file. There is no build step and no server code.
-BP-83's page is the exception in origin only: it's produced by `vite build` in the BP-83 app project and
-committed here as one file with its scripts, styles and fonts inlined.
 External libraries load from public CDNs (the grapher uses math.js 11.8.0 from cdnjs).
 The NEXRAD viewer has its scripts (Three.js, the Level II decoder) inlined in its page.
 Airspace 3D loads Three.js 0.170.0 from jsDelivr and reuses the NEXRAD viewer's map data; its
