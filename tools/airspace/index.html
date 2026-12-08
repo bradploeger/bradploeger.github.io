@@ -54,6 +54,19 @@ button, input, select { font: inherit; color: inherit; }
 .scroll { overflow-y: auto; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 section { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; }
 section:last-child { border-bottom: 0; }
+details.sec { border-bottom: 1px solid var(--line); min-width: 0; }
+details.sec > .body, details.sec > .body > * { min-width: 0; }
+select, input[type=text], input[type=url], input[type=date] { min-width: 0; max-width: 100%; box-sizing: border-box; }
+details.sec:last-child { border-bottom: 0; }
+details.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 0; user-select: none; -webkit-user-select: none; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary h2 { flex: 1; }
+details.sec > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
+details.sec[open] > summary::after { transform: rotate(45deg); }
+details.sec > summary:hover h2, details.sec > summary:hover::after { color: var(--fg); border-color: var(--fg); }
+details.sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+details.sec > .body { display: flex; flex-direction: column; gap: 9px; padding: 0 0 12px; }
+.sub { font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 h2 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 h2 .count { float: right; letter-spacing: 0.04em; font-family: var(--f-mono); font-weight: 400; color: var(--faint); text-transform: none; }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
@@ -106,7 +119,7 @@ details.adv summary { cursor: pointer; font-size: 13px; color: var(--muted); }
 details.adv[open] summary { margin-bottom: 8px; }
 details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #tfr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; }
-#tfr-list li button { width: 100%; text-align: left; display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: baseline;
+#tfr-list li button { width: 100%; box-sizing: border-box; text-align: left; display: grid; grid-template-columns: 54px 1fr auto; gap: 8px; align-items: baseline;
   background: transparent; border: 0; border-radius: 5px; padding: 5px 6px; cursor: pointer; color: var(--fg); }
 #tfr-list li button:hover { background: var(--panel-solid); }
 #tfr-list .id { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
@@ -197,101 +210,128 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
     <button class="btn" id="toggle-panel" aria-expanded="true">Hide</button>
   </header>
   <div class="scroll">
-    <section>
-      <h2>Area</h2>
-      <div class="row">
-        <label class="field grow">Airport or lat, lon<input type="text" class="code" id="where" list="where-list" value="KJFK" autocomplete="off" spellcheck="false" placeholder="KJFK"></label>
-        <button class="btn primary" id="btn-go" style="align-self:flex-end">Go</button>
-      </div>
-      <div class="prodname" id="where-name"></div>
-      <div class="unit-row"><span>Radius</span><div class="seg p4 mono" id="radius" role="group" aria-label="Area radius"><button data-r="30">30</button><button data-r="60">60</button><button data-r="100">100</button><button data-r="150">150</button></div></div>
-      <div class="row"><button class="btn grow" id="btn-recenter">Center area on view</button></div>
-    </section>
-
-    <section>
-      <h2>Airspace <span class="count" id="as-count"></span></h2>
-      <div class="layers" id="layers"></div>
-      <label class="check"><input type="checkbox" id="tags" checked>Floor / ceiling tags</label>
-      <p class="note warn" id="as-note" hidden></p>
-    </section>
-
-    <section>
-      <h2>Display</h2>
-      <div class="seg p2" id="style" role="group" aria-label="Airspace style"><button data-s="glass">Glass</button><button data-s="wire">Outline</button></div>
-      <div class="slider"><span>Airspace opacity</span><output id="op-out"></output><input type="range" id="op" min="0.05" max="1" step="0.01" value="0.45"></div>
-      <div class="slider"><span>Show altitudes from</span><output id="blo-out"></output><input type="range" id="blo" min="0" max="45000" step="500" value="0"></div>
-      <div class="slider"><span>Show altitudes up to</span><output id="bhi-out"></output><input type="range" id="bhi" min="1000" max="60000" step="500" value="60000"></div>
-    </section>
-
-    <section>
-      <h2>Traffic <span class="count" id="ac-count"></span></h2>
-      <label class="check"><input type="checkbox" id="traffic" checked>Show aircraft</label>
-      <div class="seg p2" id="src" role="group" aria-label="Traffic source"><button data-src="live">Live</button><button data-src="demo">Demo snapshot</button></div>
-      <p class="note" id="src-note"></p>
-      <div class="unit-row"><span>Labels</span><div class="seg p3" id="labels" role="group" aria-label="Aircraft labels"><button data-l="off">Off</button><button data-l="cs">Callsign</button><button data-l="full">+ Altitude</button></div></div>
-      <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="trails" checked>Trails</label><label class="check"><input type="checkbox" id="drops" checked>Drop lines</label><label class="check"><input type="checkbox" id="gnd">Aircraft on the ground</label></div>
-      <div class="slider"><span>Aircraft size</span><output id="acsize-out"></output><input type="range" id="acsize" min="0.5" max="4" step="0.05" value="1"></div>
-      <details class="adv" id="adv">
-        <summary>Live data source</summary>
-        <div>
-          <p class="note">The free ADS-B feeds don't allow direct browser requests, so live traffic comes through this site's relay. To use your own instead (<a href="https://github.com/bradploeger/bradploeger.github.io/blob/main/tools/airspace/proxy/README.md" target="_blank" rel="noopener">setup</a>), enter its address. Leave it empty for the default.</p>
-          <label class="field">Relay address<input type="url" id="relay" placeholder="https://ads-b.arkturis.com (default)" spellcheck="false" autocomplete="off"></label>
-          <label class="field">Update every
-            <select id="every"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="60">1 minute</option></select>
-          </label>
-          <p class="hint">A local receiver works too: use any URL with <code>{lat}</code>, <code>{lon}</code> and <code>{r}</code> (nautical miles), or a readsb / tar1090 <code>aircraft.json</code> address, as long as it allows cross-origin requests.</p>
+    <details class="sec" id="g-area" open>
+      <summary><h2>Area</h2></summary>
+      <div class="body">
+        <div class="row">
+          <label class="field grow">Airport or lat, lon<input type="text" class="code" id="where" list="where-list" value="KJFK" autocomplete="off" spellcheck="false" placeholder="KJFK"></label>
+          <button class="btn primary" id="btn-go" style="align-self:flex-end">Go</button>
         </div>
-      </details>
-    </section>
-
-    <section>
-      <h2>TFRs <span class="count" id="tfr-count"></span></h2>
-      <p class="note" id="tfr-note">Loading…</p>
-      <ul id="tfr-list"></ul>
-    </section>
-
-    <section>
-      <h2>Scene</h2>
-      <label class="field">Ground map
-        <select id="chart">
-          <option value="sec">FAA sectional chart</option>
-          <option value="tac">FAA terminal area chart</option>
-          <option value="osm">OpenStreetMap</option>
-          <option value="sat">Satellite (USGS imagery)</option>
-          <option value="none">Plain (map lines only)</option>
-        </select>
-      </label>
-      <div class="slider" id="chartb-wrap"><span>Ground brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
-      <label class="check" id="autob-wrap"><input type="checkbox" id="autob">Match day and night</label>
-      <p class="hint" id="chart-note"></p>
-      <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
-      <p class="hint" id="terr-note"></p>
-      <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="12" step="0.5" value="4"></div>
-      <div class="row">
-        <button class="btn grow" id="v-reset">Overview</button>
-        <button class="btn grow" id="v-top">Top</button>
-        <button class="btn grow" id="v-side">Side</button>
+        <div class="prodname" id="where-name"></div>
+        <div class="unit-row"><span>Radius</span><div class="seg p4 mono" id="radius" role="group" aria-label="Area radius"><button data-r="30">30</button><button data-r="60">60</button><button data-r="100">100</button><button data-r="150">150</button></div></div>
+        <div class="row"><button class="btn grow" id="btn-recenter">Center area on view</button></div>
+        <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
       </div>
-      <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-airports" checked>Airports</label><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label><label class="check"><input type="checkbox" id="classa">Class A floor (18,000 ft)</label></div>
-      <label class="check"><input type="checkbox" id="spin">Slow spin</label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Units</h2>
-      <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="km" title="Kilometers">km</button><button data-u="mi" title="Statute miles">mi</button></div></div>
-      <div class="unit-row"><span>Altitude</span><div class="seg p2" id="u-alt" role="group" aria-label="Altitude units"><button data-u="ft" title="Feet">ft</button><button data-u="m" title="Meters">m</button></div></div>
-      <div class="unit-row"><span>Speed</span><div class="seg p3" id="u-spd" role="group" aria-label="Speed units"><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button><button data-u="kmh" title="Kilometers per hour">km/h</button></div></div>
-    </section>
+    <details class="sec" id="g-traffic" open>
+      <summary><h2>Traffic <span class="count" id="ac-count"></span></h2></summary>
+      <div class="body">
+        <label class="check"><input type="checkbox" id="traffic" checked>Show aircraft</label>
+        <div class="seg p2" id="src" role="group" aria-label="Traffic source"><button data-src="live">Live</button><button data-src="demo">Demo snapshot</button></div>
+        <p class="note" id="src-note"></p>
+        <div class="unit-row"><span>Labels</span><div class="seg p3" id="labels" role="group" aria-label="Aircraft labels"><button data-l="off">Off</button><button data-l="cs">Callsign</button><button data-l="full">+ Altitude</button></div></div>
+        <div class="slider"><span>Aircraft size</span><output id="acsize-out"></output><input type="range" id="acsize" min="0.5" max="4" step="0.05" value="1"></div>
+        <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="trails" checked>Trails</label><label class="check"><input type="checkbox" id="drops" checked>Drop lines</label><label class="check"><input type="checkbox" id="gnd">Aircraft on the ground</label></div>
+        <details class="adv" id="adv">
+          <summary>Live data source</summary>
+          <div>
+            <p class="note">The free ADS-B feeds don't allow direct browser requests, so live traffic comes through this site's relay. To use your own instead (<a href="https://github.com/bradploeger/bradploeger.github.io/blob/main/tools/airspace/proxy/README.md" target="_blank" rel="noopener">setup</a>), enter its address. Leave it empty for the default.</p>
+            <label class="field">Relay address<input type="url" id="relay" placeholder="https://ads-b.arkturis.com (default)" spellcheck="false" autocomplete="off"></label>
+            <label class="field">Update every
+              <select id="every"><option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="20">20 seconds</option><option value="60">1 minute</option></select>
+            </label>
+            <p class="hint">A local receiver works too: use any URL with <code>{lat}</code>, <code>{lon}</code> and <code>{r}</code> (nautical miles), or a readsb / tar1090 <code>aircraft.json</code> address, as long as it allows cross-origin requests.</p>
+          </div>
+        </details>
+      </div>
+    </details>
 
-    <section>
-      <h2>About</h2>
-      <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
-      <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
-      <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
-    </section>
+    <details class="sec" id="g-airspace" open>
+      <summary><h2>Airspace <span class="count" id="as-count"></span></h2></summary>
+      <div class="body">
+        <div class="layers" id="layers"></div>
+        <label class="check"><input type="checkbox" id="tags" checked>Floor / ceiling tags</label>
+        <div class="seg p2" id="style" role="group" aria-label="Airspace style"><button data-s="glass">Glass</button><button data-s="wire">Outline</button></div>
+        <div class="slider"><span>Airspace opacity</span><output id="op-out"></output><input type="range" id="op" min="0.05" max="1" step="0.01" value="0.45"></div>
+        <div class="slider"><span>Show altitudes from</span><output id="blo-out"></output><input type="range" id="blo" min="0" max="45000" step="500" value="0"></div>
+        <div class="slider"><span>Show altitudes up to</span><output id="bhi-out"></output><input type="range" id="bhi" min="1000" max="60000" step="500" value="60000"></div>
+        <p class="note warn" id="as-note" hidden></p>
+      </div>
+    </details>
+
+    <details class="sec" id="g-tfr">
+      <summary><h2>TFRs <span class="count" id="tfr-count"></span></h2></summary>
+      <div class="body">
+        <p class="note" id="tfr-note">Loading…</p>
+        <ul id="tfr-list"></ul>
+      </div>
+    </details>
+
+    <details class="sec" id="g-view">
+      <summary><h2>View</h2></summary>
+      <div class="body">
+        <div class="row">
+          <button class="btn grow" id="v-reset">Overview</button>
+          <button class="btn grow" id="v-top">Top</button>
+          <button class="btn grow" id="v-side">Side</button>
+        </div>
+        <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="12" step="0.5" value="4"></div>
+        <label class="check"><input type="checkbox" id="spin">Slow spin</label>
+      </div>
+    </details>
+
+    <details class="sec" id="g-ground">
+      <summary><h2>Ground &amp; map</h2></summary>
+      <div class="body">
+        <label class="field">Ground map
+          <select id="chart">
+            <option value="sec">FAA sectional chart</option>
+            <option value="tac">FAA terminal area chart</option>
+            <option value="osm">OpenStreetMap</option>
+            <option value="sat">Satellite (USGS imagery)</option>
+            <option value="none">Plain (map lines only)</option>
+          </select>
+        </label>
+        <div class="slider" id="chartb-wrap"><span>Ground brightness</span><output id="chartb-out"></output><input type="range" id="chartb" min="0.15" max="1" step="0.01" value="0.6"></div>
+        <label class="check" id="autob-wrap"><input type="checkbox" id="autob">Match day and night</label>
+        <p class="hint" id="chart-note"></p>
+        <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
+        <p class="hint" id="terr-note"></p>
+        <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-airports" checked>Airports</label><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label><label class="check"><input type="checkbox" id="classa">Class A floor (18,000 ft)</label></div>
+      </div>
+    </details>
+
+    <details class="sec" id="g-units">
+      <summary><h2>Units</h2></summary>
+      <div class="body">
+        <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="km" title="Kilometers">km</button><button data-u="mi" title="Statute miles">mi</button></div></div>
+        <div class="unit-row"><span>Altitude</span><div class="seg p2" id="u-alt" role="group" aria-label="Altitude units"><button data-u="ft" title="Feet">ft</button><button data-u="m" title="Meters">m</button></div></div>
+        <div class="unit-row"><span>Speed</span><div class="seg p3" id="u-spd" role="group" aria-label="Speed units"><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button><button data-u="kmh" title="Kilometers per hour">km/h</button></div></div>
+      </div>
+    </details>
+
+    <details class="sec" id="g-about">
+      <summary><h2>About</h2></summary>
+      <div class="body">
+        <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
+        <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
+        <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+      </div>
+    </details>
   </div>
 </aside>
+<script>
+// collapsible control groups: remember which are open
+(() => {
+  const KEY = 'airspace-viewer:sections'; let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  for (const d of document.querySelectorAll('details.sec')) {
+    if (d.id in st) d.open = !!st[d.id];
+    d.addEventListener('toggle', () => { st[d.id] = d.open; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} });
+  }
+})();
+</script>
 
 <div id="readout" aria-live="polite">
   <div class="site" id="r-site">—</div>
@@ -2417,7 +2457,7 @@ function bindUI() {
   segClick('u-dist', (b) => { S.units.dist = b.dataset.u; unitChange(); });
   segClick('u-alt', (b) => { S.units.alt = b.dataset.u; unitChange(); });
   segClick('u-spd', (b) => { S.units.spd = b.dataset.u; unitChange(); });
-  $('btn-reset-prefs').addEventListener('click', () => { prefsOff = true; try { localStorage.removeItem(PREFS_KEY); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); });
+  $('btn-reset-prefs').addEventListener('click', () => { prefsOff = true; try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('airspace-viewer:sections'); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); });
   $('toggle-panel').addEventListener('click', () => {
     const p = $('panel'), c = p.classList.toggle('collapsed');
     $('toggle-panel').textContent = c ? 'Show' : 'Hide'; $('toggle-panel').setAttribute('aria-expanded', String(!c)); resize();
