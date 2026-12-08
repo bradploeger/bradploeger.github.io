@@ -66,7 +66,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-deco
 <style>.home{display:inline-flex;align-items:center;min-height:44px;margin:-10px 0 2px;color:var(--dim);text-decoration:none}.home:hover{color:var(--cream);text-decoration:underline}</style>
 <a class="home" href="/">← Brad's Projects</a>
 <style>
-#setup{display:grid;gap:14px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+#setup a{color:inherit}#setup{display:grid;gap:14px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
 label{display:block}input[type=text],input[type=date]{width:100%;min-height:46px;background:var(--cream);color:#2a190e;border:3px solid var(--edge);padding:6px 10px;border-radius:0;color-scheme:light}
 input[type=range]{width:100%;height:44px;margin:0;appearance:none;background:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:12px;background:var(--edge)}input[type=range]::-moz-range-track{height:12px;background:var(--edge)}
@@ -87,6 +87,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:36px;m
 <label for="age">Age <span class="big" id="ageN">28</span><input type="range" id="age" min="18" max="80" value="28"></label><p id="ageT"></p></div>
 <div class="stack"><h2>Which way, and when?</h2>
 <div class="seg" id="dir"><button data-dir="N" aria-pressed="true">Northbound<br>from Georgia</button><button data-dir="S" aria-pressed="false">Southbound<br>from Maine</button></div>
+<fieldset><legend>Year (past dates use the weather that really happened)</legend><div class="seg" id="yr"></div></fieldset>
 <label for="dt">Start date<input type="date" id="dt"></label><p id="dtT" aria-live="polite"></p></div></div>
 <div class="board stack"><div class="row"><h2>Pack your bag</h2><div class="row r" id="pre" style="white-space:normal"></div></div><p class="dim">Every pound slows you down. Every dollar spent here is one you won't have in town.</p><div class="stack" id="gear"></div></div>
 <div class="board" id="tot"></div>
@@ -96,7 +97,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:36px;m
 <script>
 /* ===== ENGINE: pure game rules, no DOM. State `s` is plain JSON so it can be saved. ===== */
 const E=(()=>{
-const LEN=2197.9, YEAR=2027;
+const LEN=2197.9, YEAR=2027, FIRST=2023;
 // NOBO mile, town, miles off trail, where the trail meets the road, resupply (F full, P partial, L limited), hostel, motel, outfitter
 const TOWNS=[
 [31.3,'Neel Gap, GA',0,'US 19 at Neel Gap','P',1,0,1],[69.2,'Hiawassee, GA',11,'Dicks Creek Gap','F',1,1,1],[109.4,'Franklin, NC',10,'Winding Stair Gap','F',1,1,1],
@@ -150,8 +151,23 @@ const elev=m=>curve(ELEV,m), seg=(t,m)=>{let r=t[0];for(const x of t)if(m>=x[0])
 const state=m=>seg(STATES,m)[1], terr=m=>seg(TERR,m), lat=m=>lerp(34.6,45.9,Math.pow(m/LEN,.95));
 const MON=['January','February','March','April','May','June','July','August','September','October','November','December'],ML=[31,28,31,30,31,30,31,31,30,31,30,31];
 const doy=(mo,d)=>ML.slice(0,mo-1).reduce((a,b)=>a+b,0)+d-1;
-const date=(n,short)=>{let m=0;n=clamp(Math.floor(n),0,364);while(n>=ML[m])n-=ML[m++];return (short?MON[m].slice(0,3):MON[m])+' '+(n+1)};
-const D={kOpen:doy(6,1),kRec:doy(10,15),ferry:doy(9,30),last:364};
+const date=(n,short)=>{let m=0;n=clamp(Math.floor(n),0,D.last);while(m<11&&n>=ML[m])n-=ML[m++];return (short?MON[m].slice(0,3):MON[m])+' '+(n+1)};
+const D={kOpen:0,kRec:0,ferry:0,last:364};
+// day numbers count from January 1 of the hike's year, so leap years shift everything after February
+const setYear=y=>{ML[1]=y%4?28:29;D.kOpen=doy(6,1);D.kRec=doy(10,15);D.ferry=doy(9,30);D.last=y%4?364:365};setYear(YEAR);
+// dates the A.T. up Katahdin really opened, and the first day it was closed for the season
+const KAT={2023:[[5,28],[10,21]],2024:[[6,1],[10,15]],2025:[[5,30],[10,17]],2026:[[5,26],[10,13]]};
+const kat=y=>KAT[y]&&KAT[y].map(d=>doy(...d));
+/* ---- actual weather for past dates (Open-Meteo archive, loaded by the page) ---- */
+// NOBO mile, latitude, longitude, typical trail elevation nearby in feet
+const PLACES=[[0,34.627,-84.194,3400],[109,35.122,-83.548,4000],[208,35.611,-83.425,5200],[320,35.953,-82.561,4000],[380,36.104,-82.122,5400],[471,36.636,-81.79,2800],[544,36.886,-81.37,2900],[636,37.334,-80.755,2600],[731,37.393,-79.907,2100],[840,37.82,-79.064,3200],[927,38.527,-78.437,3300],[1027,39.322,-77.74,900],[1125,40.15,-77.127,900],[1221,40.583,-76.025,1200],[1298,40.979,-75.142,1100],[1410,41.318,-73.988,900],[1508,41.994,-73.427,1400],[1593,42.637,-73.166,2500],[1708,43.667,-72.85,2500],[1823,44.161,-71.644,3600],[1865,44.27,-71.303,4600],[1977,44.887,-70.541,2700],[2083,45.331,-69.535,1400],[2197.9,45.904,-68.921,2500]];
+const REAL={y:0,p:{}}; // p[place index] = {h,l,r,c,s}: high, low, rain (in), cloud %, snow depth (in), one value a day from January 1
+function ingest(i,d,y){const o={h:[],l:[],r:[],c:[],s:[]};let w=0;for(let k=0;k<d.time.length;k++){const h=d.temperature_2m_max[k],l=d.temperature_2m_min[k],r=d.precipitation_sum[k],c=d.cloud_cover_mean[k];if(h==null||l==null||r==null)break;const t=(h+l)/2;
+  w=t<33?w+r:Math.max(0,w-(t-32)*.055-(t>40?r*.25:0)); // snowpack in inches of water
+  if(+d.time[k].slice(0,4)===y){o.h.push(Math.round(h));o.l.push(Math.round(l));o.r.push(Math.round(r*100)/100);o.c.push(Math.round(c==null?50:c));o.s.push(Math.round(w*5))}}REAL.p[i]=o}
+function actual(y,day,m,e){if(REAL.y!==y)return null;let i=0;while(i<PLACES.length-2&&PLACES[i+1][0]<m)i++;const A=REAL.p[i],B=REAL.p[i+1];if(!A||!B||A.h[day]==null||B.h[day]==null)return null;
+ const f=clamp((m-PLACES[i][0])/(PLACES[i+1][0]-PLACES[i][0]),0,1),N=f<.5?A:B,dt=-3.4*((e===undefined?camp(m):e)-lerp(PLACES[i][3],PLACES[i+1][3],f))/1000,hi=lerp(A.h[day],B.h[day],f)+dt,lo=lerp(A.l[day],B.l[day],f)+dt,t=(hi+lo)/2,p=N.r[day];
+ const k=p>=.1?(t<33?'snow':t>58&&p>=.35?'storm':'rain'):hi>=89?'hot':N.c[day]>62?'cloud':'fair';return{k,hi:Math.round(hi),lo:Math.round(lo),p,real:1,snow:Math.min(40,lerp(A.s[day],B.s[day],f))}}
 /* ---- Age ---- */
 const ageStats=a=>({money:Math.round(curve([18,5600,22,6500,30,9000,40,12000,50,15000,60,18000,70,19500,80,20000],a)/50)*50,
  speed:curve([18,1,30,1,40,.98,50,.97,60,.95,70,.92,80,.84],a),recover:curve([18,1.06,30,1,40,.97,50,.95,60,.92,70,.88,80,.8],a),
@@ -191,12 +207,14 @@ const left=s=>Math.abs(s.target-s.pos);
 /* ---- weather ---- */
 const meanT=(m,d,e)=>{const L=lat(m),ann=62-1.68*(L-34.6),amp=18+.62*(L-34.6);return ann+amp*Math.cos(2*Math.PI*(d-200)/365)-3.4*(e===undefined?elev(m):e)/1000};
 const camp=m=>Math.min(elev(m),elev(m)*.8+300);
-function weather(s){const mt=meanT(s.pos,s.day,camp(s.pos)),prev=s.wx?s.wx.k:'fair',wet=prev==='rain'||prev==='snow'||prev==='storm';s.drift=(s.drift||0)*.6+(rnd(s)-.5)*14;
+function weather(s){const ac=actual(s.y,s.day,s.pos);if(ac){s.snow=ac.snow;delete ac.snow;s.wx=ac;return}
+ const mt=meanT(s.pos,s.day,camp(s.pos)),prev=s.wx?s.wx.k:'fair',wet=prev==='rain'||prev==='snow'||prev==='storm';s.drift=(s.drift||0)*.6+(rnd(s)-.5)*14;
  const t=mt+s.drift;let k='fair',r=rnd(s);if(r<(wet?.46:.24))k='rain';else if(r<(wet?.6:.45))k='cloud';
  if(k==='rain'&&t<34)k='snow';else if(k==='rain'&&t>60&&chance(s,.35))k='storm';
  if(k==='fair'&&t+9>88)k='hot';
  s.wx={k,hi:Math.round(t+(k==='fair'||k==='hot'?11:6)),lo:Math.round(t-(k==='fair'?12:7))};
  const bed=clamp((27-mt)*1.1,0,26);s.snow=clamp(s.snow*(t>38?.6:.93)+(k==='snow'?ri(s,2,7):0),0,40);s.snow=Math.max(s.snow,bed*.7)}
+const sky=w=>(w.p>=2&&w.k!=='snow'?'Heavy rain':WX[w.k])+(w.real&&w.p>=1?', '+w.p.toFixed(1)+' in':'');
 const WX={fair:'Clear',cloud:'Cloudy',rain:'Rain',storm:'Thunderstorms',snow:'Snow',hot:'Hot'};
 /* ---- risk ---- */
 const crowd=s=>{const d=s.day;if(s.dir==='N'&&!s.flipped&&d>doy(2,20)&&d<doy(5,20)&&s.pos<700)return 1.8;return d>doy(5,25)&&d<doy(9,10)?.9:.5};
@@ -209,7 +227,7 @@ const wt=s=>{const w=packW(s),cap=gearOf(s,'pack').cap;return 1-clamp((w-18)*.00
 function estMiles(s,p){const a=ageStats(s.age);let m=(10.2+s.legs*.12)*pace[p||s.pace].m*a.speed*terr(s.pos)[1]*wt(s);
  m*=lerp(.62,1.04,clamp(s.energy/70,0,1))*lerp(.55,1,clamp(s.health/55,0,1))*lerp(.85,1,clamp(s.morale/40,0,1));
  if(s.snow>2)m*=1-clamp(s.snow*.024,0,.5)*(s.x.includes('spikes')?.6:1);
- if(s.wx)m*=({rain:.93,storm:.85,snow:.88,hot:.92})[s.wx.k]||1;
+ if(s.wx&&s.wx.p>=2)m*=.8;if(s.wx)m*=({rain:.93,storm:.85,snow:.88,hot:.92})[s.wx.k]||1;
  if(s.g.shoes==='boot')m*=.97;for(const c of s.cond)m*=c.m;
  const sun=12+3.2*Math.cos(2*Math.PI*(s.day-172)/365);return m*clamp(sun/11.2,.9,1.06)}
 const eta=(s,to)=>{let a=0;for(let i=0;i<12;i++)a+=1/terr(lerp(s.pos,to,(i+.5)/12))[1];return Math.abs(to-s.pos)*(a/12)*terr(s.pos)[1]/Math.max(1,estMiles(s))};
@@ -235,10 +253,10 @@ function rollHarm(s,miles){const a=ageStats(s.age),t=terr(s.pos);let p=.013*a.hu
  if(chance(s,.0035))return afflict(s,'flu');return false}
 const g=s=>s.g.shoes;
 /* ---- day loop ---- */
-function create(c){const a=ageStats(c.age),s={v:1,name:c.name||'Rookie',look:c.look||'m',age:c.age,dir:c.dir,seed:c.seed||1+Math.floor(Math.random()*2e9),day:c.start,start:c.start,pos:c.dir==='N'?0:LEN,target:c.dir==='N'?LEN:0,sign:c.dir==='N'?1:-1,
+function create(c){setYear(c.y||YEAR);const a=ageStats(c.age),s={v:1,name:c.name||'Rookie',look:c.look||'m',y:c.y||YEAR,age:c.age,dir:c.dir,seed:c.seed||1+Math.floor(Math.random()*2e9),day:c.start,start:c.start,pos:c.dir==='N'?0:LEN,target:c.dir==='N'?LEN:0,sign:c.dir==='N'?1:-1,
  money:a.money-setupCost(c),spent:setupCost(c),g:{...c.g},x:[...c.x],food:c.food,fuel:c.cans*CONS.canBoils,phone:100,bank:GEAR.power.o[c.g.power].c,health:100,energy:90,morale:84,body:100,legs:clamp(14-(c.age-30)*.12,4,15),shoe:GEAR.shoes.o[c.g.shoes].life,
  pace:'easy',ration:'norm',screen:'norm',sleep:c.g.shelter==='none'?'shelter':'tent',cond:[],snow:0,log:[],ills:[],skip:[],walked:0,zeros:0,hikeDays:0,magic:0,nights:{shelter:0,tent:0,town:0},seen:{},mid:false,ml:0,phase:'trail',pending:null,town:null,over:null,warn:{},friends:0,best:0};
- for(let i=0;i<5;i++)rnd(s);s.kOpen=doy(5,26)+ri(s,0,12);s.kClose=doy(10,12)+ri(s,0,8);weather(s);
+ for(let i=0;i<5;i++)rnd(s);s.kOpen=doy(5,26)+ri(s,0,12);s.kClose=doy(10,12)+ri(s,0,8);const kd=kat(s.y);if(kd)[s.kOpen,s.kClose]=kd;weather(s);
  if(c.dir==='S'&&c.start<s.kOpen){const n=s.kOpen-c.start;pay(s,n*45);s.day=s.kOpen;weather(s);log(s,`Katahdin's trails opened late. You waited ${n} day${n>1?'s':''} in Millinocket.`,'bad');s.pending={type:'msg',title:'Katahdin is still closed',text:`Snow is hanging on near the summit and the rangers haven't opened the trail. You wait in a Millinocket hostel for ${n} day${n>1?'s':''} at $45 a night. On ${date(s.kOpen)} the gate opens, and you climb up to start walking down.`}}
  else log(s,c.dir==='N'?'You touch the bronze plaque on Springer Mountain and follow the first white blaze north.':'You touch the weathered sign on top of Katahdin, then turn around and start down.','good');
  return s}
@@ -359,15 +377,15 @@ function randomEvent(s){const L=Object.entries(EV).filter(([k,e])=>e.w&&k!==s.la
 const evText=s=>{const p=s.pending;if(!p.x)p.x=EV[p.id].x(s);return p.x};
 function choose(s,i){const p=s.pending,e=EV[p.id],keep=p;s.pending=null;const t=e.c[i][1](s);if(s.over)return t;const extra=s.pending;log(s,e.t+'. '+t,e.magic?'good':'');s.pending={type:'res',title:e.t,text:t,then:extra&&extra!==keep?extra:null};return t}
 function ok(s){const p=s.pending;s.pending=p&&p.then||null;if(!s.pending)check(s)}
-return{LEN,YEAR,CREW,fam,TOWNS,LAND,STATES,GEAR,EXTRA,PRESET,CONS,ESS,COND,WX,EV,D,PR,pace,ration,screen,doy,date,elev,state,terr,lat,meanT,ageStats,setupCost,gearCost,baseW,packW,gearOf,create,hike,zero,goTown,shuttle,price,buy,dropFood,hikerBox,townNight,leave,canFlip,flip,evText,choose,ok,left,estMiles,eta,nextTowns,noro,fullP,crowd,score,clamp,lerp}
+return{LEN,YEAR,FIRST,setYear,kat,PLACES,REAL,ingest,actual,sky,CREW,fam,TOWNS,LAND,STATES,GEAR,EXTRA,PRESET,CONS,ESS,COND,WX,EV,D,PR,pace,ration,screen,doy,date,elev,state,terr,lat,meanT,ageStats,setupCost,gearCost,baseW,packW,gearOf,create,hike,zero,goTown,shuttle,price,buy,dropFood,hikerBox,townNight,leave,canFlip,flip,evText,choose,ok,left,estMiles,eta,nextTowns,noro,fullP,crowd,score,clamp,lerp}
 })();
 </script><script>
 {
 const $=q=>document.querySelector(q),esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),usd=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString('en-US'),pl=(n,w)=>n+' '+w+(n===1?'':'s');
 const store={get(k){try{return JSON.parse(localStorage.getItem('fourteen-states-'+k))}catch{return null}},set(k,v){try{localStorage.setItem('fourteen-states-'+k,JSON.stringify(v))}catch{}}};
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let s=null,running=false,fast=!!store.get('fast'),walking=false,scroll=0,showPos=0,note='';
-const cfg={name:'Slowpoke',look:store.get('look')||'m',age:28,dir:'N',start:E.doy(3,15),food:5,cans:1,g:{...E.PRESET.classic.g},x:[...E.PRESET.classic.x]};
+const NOW=new Date(),LASTY=Math.max(E.YEAR,NOW.getFullYear()+1),cfg={y:E.YEAR,name:'Slowpoke',look:store.get('look')||'m',age:28,dir:'N',start:E.doy(3,15),food:5,cans:1,g:{...E.PRESET.classic.g},x:[...E.PRESET.classic.x]};
 /* ---------- scene ---------- */
 const cv=$('#scene'),c=cv.getContext('2d'),H=104;let W=320;
 const R=(x,y,w,h,f)=>{c.fillStyle=f;c.fillRect(Math.round(x),Math.round(y),w,h)},hash=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x)};
@@ -442,14 +460,24 @@ function prof(){const w=pv.clientWidth,h=pv.clientHeight,b=h-22,X=m=>8+(w-16)*m/
 const size=()=>{const w=cv.parentNode.clientWidth,k=w<560?2:w<1500?3:4;W=Math.ceil(w/k);cv.width=W;cv.style.height=H*k+'px';draw(lastT);prof()};
 const ro=new ResizeObserver(size);ro.observe(document.body);
 /* ---------- setup ---------- */
-const iso=n=>{const d=new Date(E.YEAR,0,1+n);return `${E.YEAR}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
-const span=()=>cfg.dir==='N'?[0,E.doy(9,30)]:[E.D.kOpen,E.D.kRec];
+const iso=(n,y=cfg.y)=>{const d=new Date(y,0,1+n);return `${y}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const span=()=>cfg.dir==='N'?[0,E.doy(9,30)]:(E.kat(cfg.y)?[E.kat(cfg.y)[0],E.kat(cfg.y)[1]-1]:[E.D.kOpen,E.D.kRec]);
+/* ---------- actual weather: asks Open-Meteo's archive a few places at a time, nearest first ---------- */
+const past=y=>y<=NOW.getFullYear()&&new Date(y,0,4)<NOW;let wxJob=0,wxState='',wxFirst=null,wxKey='';
+const full=y=>y<NOW.getFullYear()&&E.PLACES.every((p,i)=>E.REAL.p[i]&&E.REAL.p[i].h.length>=365);
+function useYear(y){if(E.REAL.y===y)return;wxJob++;E.REAL.y=y;E.REAL.p={};wxFirst=null;wxKey=wxState='';const c=store.get('wx');if(c&&c.y===y&&(c.full||Date.now()-c.at<864e5))E.REAL.p=c.p}
+async function batch(L,y){const P=E.PLACES,z=new Date(Math.min(new Date(y,11,31),Date.now()-2*864e5)),end=`${z.getFullYear()}-${String(z.getMonth()+1).padStart(2,'0')}-${String(z.getDate()).padStart(2,'0')}`,q=new URLSearchParams({latitude:L.map(i=>P[i][1]).join(),longitude:L.map(i=>P[i][2]).join(),elevation:L.map(i=>Math.round(P[i][3]*.3048)).join(),start_date:y-1+'-12-01',end_date:end,daily:'temperature_2m_max,temperature_2m_min,precipitation_sum,cloud_cover_mean',temperature_unit:'fahrenheit',precipitation_unit:'inch',timezone:'America/New_York'});
+ const a=await fetch('https://archive-api.open-meteo.com/v1/archive?'+q,{signal:AbortSignal.timeout(20000)});if(!a.ok)throw Error(a.status);const j=[].concat(await a.json());if(E.REAL.y!==y)return;L.forEach((i,k)=>E.ingest(i,j[k].daily,y));store.set('wx',{y,at:Date.now(),full:full(y),p:E.REAL.p})}
+function near(y,pos){const L=E.PLACES.map((p,i)=>i).filter(i=>!E.REAL.p[i]),b=E.PLACES.findIndex((p,i)=>i===E.PLACES.length-2||E.PLACES[i+1][0]>=pos);return L.sort((a,c)=>Math.abs(a-b-.5)-Math.abs(c-b-.5)).slice(0,4)}
+function firstWx(y,pos){useYear(y);if(!past(y))return Promise.resolve();const key=y+'|'+Math.round(pos);if(wxFirst&&wxKey===key)return wxFirst;wxKey=key;const L=near(y,pos).filter(i=>Math.abs(E.PLACES[i][0]-pos)<420);if(!L.length){wxState='ok';return wxFirst=Promise.resolve()}wxState='load';return wxFirst=batch(L,y).then(()=>{if(E.REAL.y===y)wxState='ok'},()=>{if(E.REAL.y===y){wxState='fail';wxFirst=null}})}
+async function restWx(y,pos){useYear(y);if(!past(y))return;const me=++wxJob;let bad=0;await firstWx(y,pos);while(me===wxJob&&bad<4){const L=near(y,s?s.pos:pos);if(!L.length)break;try{await batch(L,y);bad=0;if(wxState!=='ok'){wxState='ok';if(s&&!running)status()}}catch(e){bad++}await wait(bad?62000:13000)}}
 function faces(){document.querySelectorAll('#look canvas').forEach(v=>{const q=v.getContext('2d');q.clearRect(0,0,24,35);hiker(14,33,0,1,{c:q,still:1,look:{...LOOK[v.dataset.l],you:0,beard:v.dataset.l==='m'?1:0}})});document.querySelectorAll('#look button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.look===cfg.look))}
-function setup(msg){faces();const a=E.ageStats(cfg.age),cost=E.setupCost(cfg),m=a.money-cost,[lo,hi]=span(),tmp={g:cfg.g,x:cfg.x,food:cfg.food,fuel:cfg.cans*E.CONS.canBoils},bw=E.baseW(tmp),pw=E.packW(tmp),cap=E.GEAR.pack.o[cfg.g.pack].cap;
+let wxT=0;function setup(msg){faces();E.setYear(cfg.y);if(past(cfg.y)&&!s){const y=cfg.y,p0=cfg.dir==='N'?0:E.LEN;if(E.REAL.y!==y)useYear(y);if(!E.actual(y,Math.min(cfg.start,1),p0)&&wxState!=='fail'&&wxKey!==y+'|'+Math.round(p0)){clearTimeout(wxT);wxT=setTimeout(()=>{if(!s&&cfg.y===y){const f=firstWx(y,p0);setup();f.then(()=>{if(!s)setup()})}},600)}}
+ const real=E.actual(cfg.y,cfg.start,cfg.dir==='N'?0:E.LEN),kd=E.kat(cfg.y);$('#yr').innerHTML=Array.from({length:LASTY-E.FIRST+1},(_,i)=>E.FIRST+i).map(y=>`<button data-y="${y}" aria-pressed="${y===cfg.y}">${y}</button>`).join('');const a=E.ageStats(cfg.age),cost=E.setupCost(cfg),m=a.money-cost,[lo,hi]=span(),tmp={g:cfg.g,x:cfg.x,food:cfg.food,fuel:cfg.cans*E.CONS.canBoils},bw=E.baseW(tmp),pw=E.packW(tmp),cap=E.GEAR.pack.o[cfg.g.pack].cap;
  $('#ageN').textContent=cfg.age;$('#ageT').innerHTML=`You've saved <b class="good">${usd(a.money)}</b>. `+(cfg.age<25?'Your legs bounce back overnight. Your bank account doesn\'t, and bad days hit you harder.':cfg.age<42?'Strong legs and a fair amount of savings.':cfg.age<58?'More money and a steadier head. Sore knees take longer to heal.':cfg.age<70?'Comfortable savings and real patience. You heal slowly, so start early and protect your joints.':'You can afford a bed in every town, and you\'ll want one. Leave early in the year and don\'t rush.');
- document.querySelectorAll('#dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dir===cfg.dir));const dt=$('#dt');dt.min=iso(lo);dt.max=iso(hi);if(!msg||msg.fix)dt.value=iso(cfg.start);
- const dl=cfg.dir==='N'?E.D.kRec:E.D.last,days=dl-cfg.start,per=E.LEN/Math.max(1,days),low=Math.round(E.meanT(cfg.dir==='N'?5:2190,cfg.start)-10);
- $('#dtT').innerHTML=(msg&&msg.t?`<span class="bad">${msg.t}</span> `:'')+(cfg.dir==='N'?`Katahdin closes around October 15. That gives you ${pl(Math.max(0,days),'day')}, or <b>${days>0?per.toFixed(1):'far too many'} miles a day</b>. `:`You have until December 31. That's ${days} days, or <b>${per.toFixed(1)} miles a day</b>. `)+`Nights near ${low}° at the start. `+(per>26?`<span class="bad">Nobody is making that${cfg.dir==='N'?' without flipping to Katahdin partway through':''}.</span>`:per>14.5?`<span class="bad">Very hard.${cfg.dir==='N'?' You will probably need to flip to Katahdin partway through.':''}</span>`:per>11.8?'A tight schedule.':low<24?'Plenty of time, but pack for winter.':'A good window.');
+ document.querySelectorAll('#dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dir===cfg.dir));const dt=$('#dt');dt.min=E.FIRST+'-01-01';dt.max=LASTY+'-10-15';if(!msg||msg.fix)dt.value=iso(cfg.start);
+ const dl=cfg.dir==='N'?(kd?kd[1]-1:E.D.kRec):E.D.last,days=dl-cfg.start,per=E.LEN/Math.max(1,days),low=Math.round(E.meanT(cfg.dir==='N'?5:2190,cfg.start)-10);
+ $('#dtT').innerHTML=(msg&&msg.t?`<span class="bad">${msg.t}</span> `:'')+(cfg.dir==='N'?`${kd?`Katahdin closed for the season on ${E.date(kd[1])}, ${cfg.y}.`:'Katahdin closes around October 15.'} That gives you ${pl(Math.max(0,days),'day')}, or <b>${days>0?per.toFixed(1):'far too many'} miles a day</b>. `:`You have until December 31. That's ${days} days, or <b>${per.toFixed(1)} miles a day</b>. `)+(real?`The weather that day: ${E.sky(real).toLowerCase()}, ${real.hi}°/${real.lo}°. `:`Nights near ${low}° at the start. `)+(per>26?`<span class="bad">Nobody is making that${cfg.dir==='N'?' without flipping to Katahdin partway through':''}.</span>`:per>14.5?`<span class="bad">Very hard.${cfg.dir==='N'?' You will probably need to flip to Katahdin partway through.':''}</span>`:per>11.8?'A tight schedule.':low<24?'Plenty of time, but pack for winter.':'A good window.')+(past(cfg.y)?`<br><span class="dim">${wxState==='fail'?'The actual weather couldn\'t be loaded here, so this hike will use typical weather for the season.':real||wxState==='ok'?'This hike uses the actual weather, day by day.':'Loading the actual weather...'} <a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a></span>`:'');
  $('#pre').innerHTML=Object.entries(E.PRESET).map(([k,p])=>`<button data-pre="${k}" aria-pressed="${JSON.stringify(p.g)===JSON.stringify(cfg.g)&&p.x.join()===cfg.x.join()}">${p.n}</button>`).join('');
  const foc=document.activeElement&&document.activeElement.dataset.k;
  $('#gear').innerHTML=Object.entries(E.GEAR).map(([k,G])=>`<div class="cat"><h3>${G.n}</h3><div class="row">${Object.entries(G.o).map(([i,o])=>`<button data-k="${k}.${i}" aria-pressed="${cfg.g[k]===i}">${o.n}<small>${k==='shoes'?'':o.w+' lb, '}${usd(o.p)}</small></button>`).join('')}</div><p class="d dim">${G.o[cfg.g[k]].d}.</p></div>`).join('')
@@ -457,26 +485,29 @@ function setup(msg){faces();const a=E.ageStats(cfg.age),cost=E.setupCost(cfg),m=
  +`<div class="cat"><h3>Supplies</h3><div class="row q"><button data-k="f.-1" aria-label="Less food">-</button><span>${pl(cfg.food,'day')} of food</span><button data-k="f.1" aria-label="More food">+</button></div><p class="d dim">${cfg.dir==='N'?'First store: Neel Gap, 31 miles in. Four or five days at first.':'You start with the Hundred-Mile Wilderness. Carry about eight days, then top up at the Abol Bridge store, 15 miles in.'}</p><h3></h3><div class="row q"><button data-k="c.-1" aria-label="Less fuel">-</button><span>${pl(cfg.cans,'fuel canister')}</span><button data-k="c.1" aria-label="More fuel">+</button></div><p class="d dim">${cfg.g.stove==='none'?'You have no stove, so you don\'t need any.':'One canister cooks 12 suppers.'}</p></div>`;
  if(foc){const b=document.querySelector(`[data-k="${foc}"]`);b&&b.focus({preventScroll:true})}
  $('#tot').innerHTML=`<span>Base weight <b>${bw.toFixed(1)} lb</b></span><span>With food and water <b class="${pw>cap?'bad':''}">${pw.toFixed(1)} lb</b>${pw>cap?` <span class="bad">over the pack's ${cap} lb limit</span>`:''}</span><span>Money left <b class="${m<2500?'bad':'good'}">${usd(m)}</b></span><button class="go" id="start" ${m<0?'disabled':''}>${m<0?'You can\'t afford this':cfg.dir==='N'?'Start at Springer Mountain':'Start at Katahdin'}</button>`}
-function home(){s=null;running=walking=false;$('#setup').hidden=false;$('#play').hidden=true;$('#when').hidden=true;$('#ttl').textContent='Fourteen States';$('#sub').textContent='2,197.9 miles on the Appalachian Trail';
+function home(){s=null;wxJob++;running=walking=false;$('#setup').hidden=false;$('#play').hidden=true;$('#when').hidden=true;$('#ttl').textContent='Fourteen States';$('#sub').textContent='2,197.9 miles on the Appalachian Trail';
  const sv=store.get('save'),hk=store.get('hikes')||[];$('#resume').hidden=!sv&&!hk.length;
- $('#resume').innerHTML=(sv?`<div class="row"><p>${esc(sv.name)} is on the trail: ${Math.round(sv.walked).toLocaleString()} miles, ${E.date(sv.day)}. Starting a new hike replaces this one.</p><button class="go r" id="cont">Keep hiking</button></div>`:'')+(hk.length?`<details ${sv?'':'open'}><summary>Past hikes</summary>${hk.map(h=>`<div class="row"><span>${esc(h.n)}, ${+h.a}, ${h.d==='N'?'northbound':'southbound'}</span><span class="r">${Math.round(h.m).toLocaleString()} mi, ${+h.t} days, ${(+h.s).toLocaleString()} points</span></div>`).join('')}</details>`:'');
+ $('#resume').innerHTML=(sv?`<div class="row"><p>${esc(sv.name)} is on the trail: ${Math.round(sv.walked).toLocaleString()} miles, ${(E.setYear(sv.y||E.YEAR),E.date(sv.day))}, ${sv.y||E.YEAR}. Starting a new hike replaces this one.</p><button class="go r" id="cont">Keep hiking</button></div>`:'')+(hk.length?`<details ${sv?'':'open'}><summary>Past hikes</summary>${hk.map(h=>`<div class="row"><span>${esc(h.n)}, ${+h.a}, ${h.d==='N'?'northbound':'southbound'}${h.y?' '+ +h.y:''}</span><span class="r">${Math.round(h.m).toLocaleString()} mi, ${+h.t} days, ${(+h.s).toLocaleString()} points</span></div>`).join('')}</details>`:'');
  setup();prof();if(calm)draw(0)}
+const begin=()=>{if(s)return;s=E.create({...cfg,name:$('#nm').value.trim()||'Slowpoke'});go()};
 $('#setup').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const D=b.dataset;
- if(b.id==='cont'){s=store.get('save');go();return}
- if(b.id==='start'){s=E.create({...cfg,name:$('#nm').value.trim()||'Slowpoke'});go();return}
+ if(b.id==='cont'){s=store.get('save');s.y=s.y||E.YEAR;go();return}
+ if(D.y){pickDate(+D.y,...iso(cfg.start).split('-').slice(1).map(Number));return}
+ if(b.id==='start'){b.disabled=true;if(past(cfg.y)){b.textContent='Looking up the weather...';const p0=cfg.dir==='N'?0:E.LEN;clearTimeout(wxT);Promise.race([firstWx(cfg.y,p0),wait(15000)]).then(begin)}else begin();return}
  if(D.look){cfg.look=D.look;store.set('look',D.look);faces();draw(lastT);return}
  if(D.dir&&D.dir!==cfg.dir){cfg.dir=D.dir;const[lo,hi]=span();let t='';if(cfg.dir==='S'){if(cfg.start<lo||cfg.start>hi){t='Katahdin is closed then, so your start moved to June 10.';cfg.start=E.doy(6,10)}cfg.food=8}else{if(cfg.start>E.doy(5,1))cfg.start=E.doy(3,15);cfg.food=5}setup({t,fix:1});prof();return}
  if(D.pre){cfg.g={...E.PRESET[D.pre].g};cfg.x=[...E.PRESET[D.pre].x];cfg.cans=cfg.g.stove==='none'?0:Math.max(1,cfg.cans)}
  if(D.k){const[k,i]=D.k.split('.');if(k==='x')cfg.x=cfg.x.includes(i)?cfg.x.filter(x=>x!==i):[...cfg.x,i];else if(k==='f')cfg.food=E.clamp(cfg.food+ +i,1,14);else if(k==='c')cfg.cans=E.clamp(cfg.cans+ +i,0,4);else{cfg.g[k]=i;if(k==='stove')cfg.cans=i==='none'?0:Math.max(1,cfg.cans)}}
  setup()});
 $('#age').addEventListener('input',e=>{cfg.age=+e.target.value;setup({})});
-$('#dt').addEventListener('change',e=>{const p=e.target.value.split('-').map(Number);if(p.length<3||!p[1]){setup();return}const n=E.doy(p[1],Math.min(p[2],[31,28,31,30,31,30,31,31,30,31,30,31][p[1]-1])),[lo,hi]=span();cfg.start=E.clamp(n,lo,hi);setup({fix:1,t:n===cfg.start?'':cfg.dir==='S'?`Katahdin is only open from about June 1 to October 15, so your start moved to ${E.date(cfg.start)}.`:'Northbound starts run from January 1 to September 30.'})});
+function pickDate(y,mo,d){cfg.y=E.clamp(y,E.FIRST,LASTY);E.setYear(cfg.y);const n=E.doy(mo,Math.min(d,[31,cfg.y%4?28:29,31,30,31,30,31,31,30,31,30,31][mo-1])),[lo,hi]=span();cfg.start=E.clamp(n,lo,hi);setup({fix:1,t:n===cfg.start?'':cfg.dir==='S'?(E.kat(cfg.y)?`In ${cfg.y}, Katahdin was open from ${E.date(lo)} to ${E.date(hi)}, so your start moved to ${E.date(cfg.start)}.`:`Katahdin is only open from about June 1 to October 15, so your start moved to ${E.date(cfg.start)}.`):'Northbound starts run from January 1 to September 30.'})}
+$('#dt').addEventListener('change',e=>{const p=e.target.value.split('-').map(Number);if(p.length<3||!p[1])setup();else pickDate(...p)});
 /* ---------- play ---------- */
 const meter=(n,v)=>`<div class="m"><span>${n}</span><i><b class="${v<25?'low':v<50?'mid':''}" style="width:${v}%"></b></i><span>${Math.round(v)}</span></div>`;
 function status(){const w=E.packW(s),cap=E.gearOf(s,'pack').cap;$('#stat').innerHTML=`<h3>${esc(s.name)}, ${s.age}</h3><div class="stack" style="gap:6px">${meter('Health',s.health)}${meter('Energy',s.energy)}${meter('Morale',s.morale)}${meter('Well fed',s.body)}${meter('Phone',s.phone)}</div>
  ${s.cond.length?`<p class="bad">${s.cond.map(c=>E.COND[c.id].n+(E.COND[c.id].doc&&c.d>3?' (see a doctor)':`, about ${pl(Math.ceil(c.d),'day')}`)).join('. ')}</p>`:''}
  ${E.fam(s).length&&!s.over?`<p class="dim">Hiking with ${E.fam(s).join(', ').replace(/, ([^,]*)$/,' and $1')}</p>`:''}<dl><dt>Money</dt><dd class="${s.money<300?'bad':''}">${usd(s.money)}</dd><dt>Food</dt><dd class="${s.food<2?'bad':''}">${s.food.toFixed(1)} days</dd><dt>Fuel</dt><dd class="${s.g.stove==='can'&&s.fuel<2?'bad':''}">${s.g.stove==='can'?pl(Math.round(s.fuel),'boil'):'No stove'}</dd><dt>Power bank</dt><dd>${s.g.power==='none'?'None':pl(+(s.bank/100).toFixed(1),'charge')}</dd><dt>Pack</dt><dd class="${w>cap?'bad':''}">${w.toFixed(1)} lb</dd><dt>Shoes</dt><dd class="${s.shoe<60?'bad':''}">${s.shoe>0?Math.round(s.shoe)+' mi left':'Falling apart'}</dd><dt>Trail legs</dt><dd>${s.legs<30?'Wobbly':s.legs<60?'Coming along':s.legs<90?'Strong':'Iron'}</dd></dl>`;
- $('#when').hidden=false;$('#when').innerHTML=`<b>${E.date(s.day,1)}</b><br>${E.WX[s.wx.k]}, ${s.wx.hi}°/${s.wx.lo}°<p>Day ${s.day-s.start+1}</p>`;$('#ttl').textContent=Math.round(s.walked).toLocaleString()+' miles';$('#sub').textContent=E.state(Math.min(s.pos,E.LEN-.1))+', '+Math.round(E.left(s)).toLocaleString()+' to go'}
+ $('#when').hidden=false;$('#when').innerHTML=`<b>${E.date(s.day,1)}, ${s.y}</b><br>${E.sky(s.wx)}, ${s.wx.hi}°/${s.wx.lo}°<p>Day ${s.day-s.start+1}${s.wx.real?', actual weather':''}</p>`;$('#ttl').textContent=Math.round(s.walked).toLocaleString()+' miles';$('#sub').textContent=E.state(Math.min(s.pos,E.LEN-.1))+', '+Math.round(E.left(s)).toLocaleString()+' to go'}
 function ahead(){const L=E.nextTowns(s,6);$('#ahead').innerHTML=(L.map(t=>{const d=Math.abs(t.m-s.pos),k=s.skip.includes(t.i);return `<div><span>${d<10?d.toFixed(1):Math.round(d)} mi</span><span class="${k?'dim':''}">${t.n}${t.sp?' <span class="good">(hiker favorite)</span>':''}<br><span class="dim">${E.eta(s,t.m).toFixed(1)} days. ${{F:'Full store',P:'Small store',L:'Snacks only'}[t.r]}${t.hostel?', hostel':''}${t.motel?t.sp?', private rooms':', motel':''}${t.gear?', outfitter':''}${t.off>1.5?`, ${t.off} mi off trail`:''}</span></span><button data-skip="${t.i}" aria-pressed="${k}" title="Walk past without asking">${k?'Skipping':'Skip'}</button></div>`}).join('')||`<p>No more towns. ${Math.round(E.left(s))} miles to the end.</p>`);
  $('#log').innerHTML=s.log.slice().reverse().map(l=>`<div><span class="dim">${E.date(l.d,1)}</span><span class="${l.k}">${esc(l.t)}</span></div>`).join('')}
 const tip=()=>{const n=E.nextTowns(s,12).find(t=>t.r!=='L'),dd=E.eta(s,n?n.m:s.target),bag=E.gearOf(s,'bag').t-E.gearOf(s,'cloth').t-E.gearOf(s,'pad').t-4;
@@ -510,10 +541,10 @@ closed:['Katahdin is closed',()=>`Snow came to Baxter State Park and the rangers
 health:['Off the trail',()=>'You sit down and can\'t get back up. Other hikers carry your pack to the road, and a doctor says what you already know: your hike is over.'],morale:['Going home',()=>'You don\'t decide, exactly. You just get to a road, and a car stops, and you get in. Most people who start this trail don\'t finish it.'],fall:['You have broken your leg',()=>'One wet rock. It takes eleven people and six hours to carry you out. The trail will be here next year.'],river:['The river won',()=>'The Kennebec takes you off your feet. You wake up in a hospital in Skowhegan, lucky to be alive. The ferry was free.']};
 function ending(){const e=ENDS[s.over],sc=E.score(s),days=s.day-s.start+(s.over==='done'?1:0);return `<h2>${e[0]}</h2><p>${esc(e[1]())}</p><div class="big">${sc.toLocaleString()} points</div><dl><dt>Miles walked</dt><dd>${s.walked.toLocaleString('en-US',{maximumFractionDigits:1,minimumFractionDigits:1})}</dd><dt>Days</dt><dd>${days}, with ${pl(s.zeros,'zero')}</dd><dt>Longest day</dt><dd>${s.best.toFixed(1)} miles</dd><dt>Nights</dt><dd>${s.nights.shelter} shelter, ${s.nights.tent} camped, ${s.nights.town} in town</dd><dt>Spent</dt><dd>${usd(s.spent)}</dd><dt>Trail magic</dt><dd>${pl(s.magic,'time')}</dd><dt>Ailments</dt><dd>${[...new Set(s.ills)].join(', ')||'None'}</dd></dl>`+opts([['Plan another hike',home,{go:1}]])}
 function render(){showPos=s.pos;status();panel();ahead();prof();if(calm)draw(0)}
-function after(){if(s.over){if(!s.filed){s.filed=1;const h=store.get('hikes')||[];h.push({n:s.name,a:s.age,d:s.dir,m:s.walked,t:s.day-s.start,s:E.score(s)});h.sort((a,b)=>b.s-a.s);store.set('hikes',h.slice(0,10))}store.set('save',null)}else store.set('save',s);
+function after(){if(s.over){if(!s.filed){s.filed=1;const h=store.get('hikes')||[];h.push({y:s.y,n:s.name,a:s.age,d:s.dir,m:s.walked,t:s.day-s.start,s:E.score(s)});h.sort((a,b)=>b.s-a.s);store.set('hikes',h.slice(0,10))}store.set('save',null)}else store.set('save',s);
  render();const t=$('#panel').getBoundingClientRect().top;if(t<0)$('#panel').scrollIntoView({block:'start'})}
-function go(){$('#setup').hidden=true;$('#play').hidden=false;note='';running=walking=false;scrollTo(0,0);after()}
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let stopAsk=false;
+function go(){E.setYear(s.y);restWx(s.y,s.pos);$('#setup').hidden=true;$('#play').hidden=false;note='';running=walking=false;scrollTo(0,0);after()}
+let stopAsk=false;
 async function run(n){if(running)return;running=true;stopAsk=false;note='';const me=s,low={e:s.energy<25,f:s.food<1.2,m:s.morale<20,h:s.health<35};let i=0;
  while(s===me&&!s.over&&!s.pending&&s.phase==='trail'){const from=s.pos;E.hike(s);const to=s.pos;if(i===0)panelRun();if(Math.abs(to-from)>.01){walking=true;const T=calm?60:(fast?260:850)*Math.max(.3,Math.min(1,Math.abs(to-from)/12)),t0=performance.now();while(s===me){const k=Math.min(1,(performance.now()-t0)/T);showPos=E.lerp(from,to,k);prof();if(k>=1)break;await wait(30)}walking=false}
   if(s!==me)return;status();ahead();i++;if(s.pending||s.over)break;if(n&&!s.mid)break;if(stopAsk)break;
@@ -528,7 +559,7 @@ $('#play').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
  if(D.set){const[k,i]=D.set.split('.');s[k]=i}else if(D.buy)E.buy(s,D.buy);else if(D.gear)E.buy(s,'gear',D.gear.split('.'));else if(D.extra)E.buy(s,'extra',D.extra);else if('box'in D){const n=E.hikerBox(s);note=n?`The hiker box had ${pl(n,'day')} of food in it.`:'Nothing useful in the hiker box.'}else if('drop'in D)E.dropFood(s);else if('flip'in D)E.flip(s);
  const y=scrollY;after();document.querySelectorAll('#panel details').forEach((d,i)=>d.open=!!open[i]);scrollTo(0,y);const f=key&&document.querySelector(`#panel [data-${key[0]}="${key[1]}"]`);if(f)f.focus({preventScroll:true})});
 addEventListener('keydown',e=>{if(!s||running||e.ctrlKey||e.metaKey||e.altKey||!/^[1-9]$/.test(e.key))return;const b=document.querySelectorAll('#panel .opts button')[+e.key-1];if(b&&!b.disabled){e.preventDefault();b.click()}});
-const boot=d=>{if(d&&d.s&&!d.s.over){s=d.s;go()}else home();requestAnimationFrame(loop)};
+const boot=d=>{if(d&&d.s&&!d.s.over){s=d.s;s.y=s.y||E.YEAR;go()}else home();requestAnimationFrame(loop)};
 try{window.claude?.hot?.snapshot(()=>({s}))}catch{}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 document.fonts&&document.fonts.ready.then(()=>prof());
