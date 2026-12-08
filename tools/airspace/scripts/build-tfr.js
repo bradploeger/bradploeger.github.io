@@ -8,7 +8,7 @@ const { build } = require('./tfr-core.js');
 
 const OUT = path.join(__dirname, '..', 'data', 'tfr.json');
 const HEADERS = {
-  'User-Agent': 'BradsToolbox-AirspaceViewer/1.0 (+https://bradploeger.github.io/tools/airspace/)',
+  'User-Agent': 'BradsToolbox-AirspaceViewer/1.0 (+https://bradploeger.com/tools/airspace/)',
   'Accept': 'application/json, text/xml, */*',
 };
 
