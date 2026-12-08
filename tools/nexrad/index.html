@@ -56,6 +56,19 @@ button, input, select { font: inherit; color: inherit; }
 .scroll { overflow-y: auto; padding: 4px 14px 14px; display: flex; flex-direction: column; gap: 4px; min-height: 0; }
 section { padding: 10px 0 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; }
 section:last-child { border-bottom: 0; }
+details.sec { border-bottom: 1px solid var(--line); min-width: 0; }
+details.sec > .body, details.sec > .body > * { min-width: 0; }
+select, input[type=text], input[type=url], input[type=date] { min-width: 0; max-width: 100%; box-sizing: border-box; }
+details.sec:last-child { border-bottom: 0; }
+details.sec > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 0; user-select: none; -webkit-user-select: none; }
+details.sec > summary::-webkit-details-marker { display: none; }
+details.sec > summary h2 { flex: 1; }
+details.sec > summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(-45deg); transition: transform 0.15s; }
+details.sec[open] > summary::after { transform: rotate(45deg); }
+details.sec > summary:hover h2, details.sec > summary:hover::after { color: var(--fg); border-color: var(--fg); }
+details.sec > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+details.sec > .body { display: flex; flex-direction: column; gap: 9px; padding: 0 0 12px; }
+.sub { font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
 h2 { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .row { display: flex; gap: 8px; align-items: center; }
@@ -112,6 +125,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 #readout .site { font-size: 40px; font-weight: 700; letter-spacing: 0.06em; line-height: 1; }
 #readout .place { font-size: 14px; color: var(--muted); letter-spacing: 0.04em; margin-top: 2px; }
 #readout .time { font-family: var(--f-mono); font-size: 13.5px; margin-top: 8px; }
+#readout .stats.stale { color: var(--warn); }
 #readout .stats { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 #readout .tag { display: inline-block; margin-top: 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--warn); border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; }
 
@@ -172,140 +186,184 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     <button class="btn" id="toggle-panel" aria-expanded="true">Hide</button>
   </header>
   <div class="scroll">
-    <section>
-      <h2>Radar &amp; time</h2>
-      <div class="row">
-        <label class="field" style="width:96px">Site<input type="text" id="site" list="site-list" maxlength="4" value="KTLX" autocomplete="off" spellcheck="false"></label>
-        <label class="field grow">Date (site local)<input type="date" id="date"></label>
+    <details class="sec" id="g-radar" open>
+      <summary><h2>Radar &amp; time</h2></summary>
+      <div class="body">
+        <div class="row">
+          <label class="field" style="width:96px">Site<input type="text" id="site" list="site-list" maxlength="4" value="KTLX" autocomplete="off" spellcheck="false"></label>
+          <label class="field grow">Date (site local)<input type="date" id="date"></label>
+        </div>
+        <div class="row" style="align-items:center"><div class="prodname grow" id="site-name">Oklahoma City OK</div><button class="btn" id="btn-near" title="Use your location to pick the closest radar">Nearest to me</button></div>
+        <div class="row">
+          <button class="btn grow" id="btn-list">Find scans</button>
+          <button class="btn primary grow" id="btn-latest">Latest scan</button>
+        </div>
+        <div class="row" id="scan-row" hidden>
+          <button class="btn icon" id="btn-prev" aria-label="Previous scan">‹</button>
+          <select id="scan-select" class="grow" aria-label="Volume scan"></select>
+          <button class="btn icon" id="btn-next" aria-label="Next scan">›</button>
+        </div>
+        <label class="check"><input type="checkbox" id="auto">Follow new scans (checks every 2 min)</label>
+        <p class="note warn" id="net-note" hidden></p>
       </div>
-      <div class="row" style="align-items:center"><div class="prodname grow" id="site-name">Oklahoma City OK</div><button class="btn" id="btn-near" title="Use your location to pick the closest radar">Nearest to me</button></div>
-      <div class="row">
-        <button class="btn grow" id="btn-list">Find scans</button>
-        <button class="btn primary grow" id="btn-latest">Latest scan</button>
+    </details>
+
+    <details class="sec" id="g-product" open>
+      <summary><h2>Product &amp; display</h2></summary>
+      <div class="body">
+        <div class="seg p6" id="products"></div>
+        <div class="prodname" id="prod-name"></div>
+        <div class="sub">Display</div>
+        <div class="seg p3" id="modes">
+          <button data-mode="points">Points</button>
+          <button data-mode="volume">Volume</button>
+          <button data-mode="iso">Shells</button>
+        </div>
       </div>
-      <div class="row" id="scan-row" hidden>
-        <button class="btn icon" id="btn-prev" aria-label="Previous scan">‹</button>
-        <select id="scan-select" class="grow" aria-label="Volume scan"></select>
-        <button class="btn icon" id="btn-next" aria-label="Next scan">›</button>
+    </details>
+
+    <details class="sec" id="sec-filter" open>
+      <summary><h2>Filter</h2></summary>
+      <div class="body">
+        <div class="slider"><span id="lo-label">Show from</span><output id="lo-out"></output><input type="range" id="lo" step="any"></div>
+        <div class="slider"><span>Show up to</span><output id="hi-out"></output><input type="range" id="hi" step="any"></div>
+        <label class="check" id="abs-wrap"><input type="checkbox" id="abs" checked>Filter on speed (ignore direction)</label>
+        <div class="slider" id="refmask-wrap"><span>Only where reflectivity ≥</span><output id="refmask-out"></output><input type="range" id="refmask" min="-15" max="50" step="1" value="10"></div>
       </div>
-      <label class="check"><input type="checkbox" id="auto">Follow new scans (checks every 2 min)</label>
-      <p class="note warn" id="net-note" hidden></p>
-      <div class="row">
-        <button class="btn grow" id="btn-open">Open file…</button>
-        <button class="btn grow" id="btn-sample">Moore 2013 sample</button>
+    </details>
+
+    <details class="sec" id="sec-points" open>
+      <summary><h2>Points</h2></summary>
+      <div class="body">
+        <div class="slider"><span>Point size</span><output id="psize-out"></output><input type="range" id="psize" min="0.3" max="3" step="0.05" value="1"></div>
+        <label class="field">Density
+          <select id="density">
+            <option value="full">Every gate (heaviest)</option>
+            <option value="balanced" selected>Every 2nd gate</option>
+            <option value="light">Every 4th gate, 1° radials</option>
+          </select>
+        </label>
       </div>
-      <input type="file" id="file" hidden>
-      <p class="hint">You can also drop a Level II file anywhere on the page.</p>
-    </section>
+    </details>
 
-    <section>
-      <h2>Product</h2>
-      <div class="seg p6" id="products"></div>
-      <div class="prodname" id="prod-name"></div>
-      <h2 style="margin-top:4px">Display</h2>
-      <div class="seg p3" id="modes">
-        <button data-mode="points">Points</button>
-        <button data-mode="volume">Volume</button>
-        <button data-mode="iso">Shells</button>
+    <details class="sec" id="sec-volume" open hidden>
+      <summary><h2>Volume</h2></summary>
+      <div class="body">
+        <div class="slider"><span>Opacity</span><output id="dens-out"></output><input type="range" id="dens" min="0.02" max="2" step="0.01" value="0.35"></div>
+        <div class="slider"><span>Brighten high values</span><output id="gamma-out"></output><input type="range" id="gamma" min="0.3" max="3" step="0.05" value="1.4"></div>
       </div>
-    </section>
+    </details>
 
-    <section id="sec-filter">
-      <h2>Filter</h2>
-      <div class="slider"><span id="lo-label">Show from</span><output id="lo-out"></output><input type="range" id="lo" step="any"></div>
-      <div class="slider"><span>Show up to</span><output id="hi-out"></output><input type="range" id="hi" step="any"></div>
-      <label class="check" id="abs-wrap"><input type="checkbox" id="abs" checked>Filter on speed (ignore direction)</label>
-      <div class="slider" id="refmask-wrap"><span>Only where reflectivity ≥</span><output id="refmask-out"></output><input type="range" id="refmask" min="-15" max="50" step="1" value="10"></div>
-    </section>
-
-    <section id="sec-points">
-      <h2>Points</h2>
-      <div class="slider"><span>Point size</span><output id="psize-out"></output><input type="range" id="psize" min="0.3" max="3" step="0.05" value="1"></div>
-      <label class="field">Density
-        <select id="density">
-          <option value="full">Every gate (heaviest)</option>
-          <option value="balanced" selected>Every 2nd gate</option>
-          <option value="light">Every 4th gate, 1° radials</option>
-        </select>
-      </label>
-    </section>
-
-    <section id="sec-volume" hidden>
-      <h2>Volume</h2>
-      <div class="slider"><span>Opacity</span><output id="dens-out"></output><input type="range" id="dens" min="0.02" max="2" step="0.01" value="0.35"></div>
-      <div class="slider"><span>Brighten high values</span><output id="gamma-out"></output><input type="range" id="gamma" min="0.3" max="3" step="0.05" value="1.4"></div>
-    </section>
-
-    <section id="sec-iso" hidden>
-      <h2>Shells</h2>
-      <div id="iso-rows" style="display:flex;flex-direction:column;gap:7px"></div>
-      <p class="note" id="iso-note"></p>
-    </section>
-
-    <section id="sec-grid" hidden>
-      <h2>Grid box</h2>
-      <label class="field">Box width
-        <select id="gridw">
-          <option value="60">60 km (sharpest)</option>
-          <option value="120" selected>120 km</option>
-          <option value="240">240 km</option>
-          <option value="480">480 km (whole range)</option>
-        </select>
-      </label>
-      <div class="row"><button class="btn grow" id="btn-regrid">Center box on view</button></div>
-      <p class="note" id="grid-note"></p>
-    </section>
-
-    <section>
-      <h2>Scene</h2>
-      <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="10" step="0.5" value="3"></div>
-      <label class="check"><input type="checkbox" id="clip">Cut away</label>
-      <div class="slider" id="clip-a-wrap" hidden><span>Cut direction</span><output id="clipa-out"></output><input type="range" id="clipa" min="0" max="359" step="1" value="90"></div>
-      <div class="slider" id="clip-d-wrap" hidden><span>Cut position</span><output id="clipd-out"></output><input type="range" id="clipd" min="-200" max="200" step="0.5" value="0"></div>
-      <div class="row">
-        <button class="btn grow" id="v-reset">Storm view</button>
-        <button class="btn grow" id="v-top">Top</button>
-        <button class="btn grow" id="v-side">Side</button>
+    <details class="sec" id="sec-iso" open hidden>
+      <summary><h2>Shells</h2></summary>
+      <div class="body">
+        <div id="iso-rows" style="display:flex;flex-direction:column;gap:7px"></div>
+        <p class="note" id="iso-note"></p>
       </div>
-      <label class="field">Ground map
-        <select id="ground">
-          <option value="sat">Satellite (USGS imagery)</option>
-          <option value="osm">OpenStreetMap</option>
-          <option value="none">Plain (map lines only)</option>
-        </select>
-      </label>
-      <div class="slider" id="groundb-wrap" hidden><span>Ground brightness</span><output id="groundb-out"></output><input type="range" id="groundb" min="0.15" max="1" step="0.01" value="0.5"></div>
-      <label class="check" id="autob-wrap" hidden><input type="checkbox" id="autob">Match day and night at the scan time</label>
-      <p class="hint" id="ground-note"></p>
-      <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
-      <p class="hint" id="terr-note"></p>
-      <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label></div>
-      <label class="check"><input type="checkbox" id="spin">Slow spin</label>
-    </section>
+    </details>
 
-    <section>
-      <h2>Units</h2>
-      <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="km" title="Kilometers">km</button><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="mi" title="Statute miles">mi</button></div></div>
-      <div class="unit-row"><span>Height</span><div class="seg p2" id="u-height" role="group" aria-label="Height units"><button data-u="km" title="Kilometers">km</button><button data-u="kft" title="Thousands of feet">k ft</button></div></div>
-      <div class="unit-row"><span>Velocity</span><div class="seg p3" id="u-vel" role="group" aria-label="Velocity units"><button data-u="ms" title="Meters per second">m/s</button><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button></div></div>
-    </section>
+    <details class="sec" id="sec-grid" open hidden>
+      <summary><h2>Grid box</h2></summary>
+      <div class="body">
+        <label class="field">Box width
+          <select id="gridw">
+            <option value="60">60 km (sharpest)</option>
+            <option value="120" selected>120 km</option>
+            <option value="240">240 km</option>
+            <option value="480">480 km (whole range)</option>
+          </select>
+        </label>
+        <div class="row"><button class="btn grow" id="btn-regrid">Center box on view</button></div>
+        <p class="note" id="grid-note"></p>
+      </div>
+    </details>
 
-    <section>
-      <h2>About</h2>
-      <p class="note">Your settings, view and last scan are saved in this browser and restored next visit.</p>
-      <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-      <div class="row" id="install-row" hidden><button class="btn primary grow" id="btn-install">Install as an app</button></div>
-      <p class="note" id="install-ios" hidden>To install on iPhone or iPad: tap Share, then <b>Add to Home Screen</b>.</p>
-      <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
-      <p class="note">Terrain is drawn relative to the radar antenna at the same vertical stretch as the echoes; narrow peaks are smoothed. With auto brightness, the ground is lit for the sun at the radar when the scan was taken. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
-    </section>
+    <details class="sec" id="g-view">
+      <summary><h2>View</h2></summary>
+      <div class="body">
+        <div class="row">
+          <button class="btn grow" id="v-reset">Storm view</button>
+          <button class="btn grow" id="v-top">Top</button>
+          <button class="btn grow" id="v-side">Side</button>
+        </div>
+        <div class="slider"><span>Vertical stretch</span><output id="exag-out"></output><input type="range" id="exag" min="1" max="10" step="0.5" value="3"></div>
+        <label class="check"><input type="checkbox" id="spin">Slow spin</label>
+        <label class="check"><input type="checkbox" id="clip">Cut away</label>
+        <div class="slider" id="clip-a-wrap" hidden><span>Cut direction</span><output id="clipa-out"></output><input type="range" id="clipa" min="0" max="359" step="1" value="90"></div>
+        <div class="slider" id="clip-d-wrap" hidden><span>Cut position</span><output id="clipd-out"></output><input type="range" id="clipd" min="-200" max="200" step="0.5" value="0"></div>
+      </div>
+    </details>
+
+    <details class="sec" id="g-ground">
+      <summary><h2>Ground &amp; map</h2></summary>
+      <div class="body">
+        <label class="field">Ground map
+          <select id="ground">
+            <option value="sat">Satellite (USGS imagery)</option>
+            <option value="osm">OpenStreetMap</option>
+            <option value="none">Plain (map lines only)</option>
+          </select>
+        </label>
+        <div class="slider" id="groundb-wrap" hidden><span>Ground brightness</span><output id="groundb-out"></output><input type="range" id="groundb" min="0.15" max="1" step="0.01" value="0.5"></div>
+        <label class="check" id="autob-wrap" hidden><input type="checkbox" id="autob">Match day and night at the scan time</label>
+        <p class="hint" id="ground-note"></p>
+        <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
+        <p class="hint" id="terr-note"></p>
+        <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label></div>
+      </div>
+    </details>
+
+    <details class="sec" id="g-files">
+      <summary><h2>Files &amp; sample</h2></summary>
+      <div class="body">
+        <div class="row">
+          <button class="btn grow" id="btn-open">Open file…</button>
+          <button class="btn grow" id="btn-sample">Moore 2013 sample</button>
+        </div>
+        <input type="file" id="file" hidden>
+        <p class="hint">You can also drop a Level II file anywhere on the page.</p>
+      </div>
+    </details>
+
+    <details class="sec" id="g-units">
+      <summary><h2>Units</h2></summary>
+      <div class="body">
+        <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="km" title="Kilometers">km</button><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="mi" title="Statute miles">mi</button></div></div>
+        <div class="unit-row"><span>Height</span><div class="seg p2" id="u-height" role="group" aria-label="Height units"><button data-u="km" title="Kilometers">km</button><button data-u="kft" title="Thousands of feet">k ft</button></div></div>
+        <div class="unit-row"><span>Velocity</span><div class="seg p3" id="u-vel" role="group" aria-label="Velocity units"><button data-u="ms" title="Meters per second">m/s</button><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button></div></div>
+      </div>
+    </details>
+
+    <details class="sec" id="g-about">
+      <summary><h2>About &amp; app</h2></summary>
+      <div class="body">
+        <p class="note">Your settings, view and last scan are saved in this browser and restored next visit.</p>
+        <div class="row" id="install-row" hidden><button class="btn primary grow" id="btn-install">Install as an app</button></div>
+        <p class="note" id="install-ios" hidden>To install on iPhone or iPad: tap Share, then <b>Add to Home Screen</b>.</p>
+        <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
+        <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
+        <p class="note">Terrain is drawn relative to the radar antenna at the same vertical stretch as the echoes; narrow peaks are smoothed. With auto brightness, the ground is lit for the sun at the radar when the scan was taken. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
+      </div>
+    </details>
   </div>
 </aside>
+<script>
+// collapsible control groups: remember which are open
+(() => {
+  const KEY = 'nexrad-viewer:sections'; let st = {};
+  try { st = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  for (const d of document.querySelectorAll('details.sec')) {
+    if (d.id in st) d.open = !!st[d.id];
+    d.addEventListener('toggle', () => { st[d.id] = d.open; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} });
+  }
+})();
+</script>
 
 <div id="readout" aria-live="polite">
   <div class="site" id="r-site">—</div>
   <div class="place" id="r-place"></div>
   <div class="time" id="r-time"></div>
+  <div class="stats" id="r-yours"></div>
   <div class="stats" id="r-utc"></div>
   <div class="stats" id="r-stats"></div>
   <div class="tag" id="r-tag" hidden></div>
@@ -1945,7 +2003,10 @@ async function doList(pickLatest) {
     status(null);
     const pick = pickLatest ? scans[scans.length - 1] : scans[Math.floor(scans.length / 2)];
     S.key = pick.key; fillScanSelect();
-    return await loadKey(pick.key);
+    const ok = await loadKey(pick.key);
+    const age = (Date.now() - pick.time) / 60000;
+    if (ok && pickLatest && age > 60) { status(`The newest ${site} scan in the archive is ${fmtAge(age).replace(' ago', '')} old. The radar or its data feed may be behind.`); clearTimeout(statusTimer); statusTimer = setTimeout(() => status(null), 9000); }
+    return ok;
   } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); return false; }
 }
 async function loadKey(key) {
@@ -2162,6 +2223,33 @@ function showSiteName() {
   const s = NEXRAD_SITES.find(x => x.id === siteVal());
   $('site-name').textContent = s ? s.name : 'Unknown site code';
 }
+// "Your time" and scan age under the radar's local time. The age line turns amber when the newest scan
+// in the archive is over an hour old (the radar or its feed is behind).
+const YOUR_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } })();
+const yourFmt = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+const yourDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+function fmtAge(min) {
+  if (min < 1) return 'just now';
+  if (min < 60) return Math.round(min) + ' min ago';
+  const h = Math.floor(min / 60), m = Math.round(min % 60);
+  return h + ' h' + (m ? ' ' + m + ' min' : '') + ' ago';
+}
+function scanAgeMin() { return S.meta ? (Date.now() - S.meta.time) / 60000 : null; }
+const isNewestListed = () => !!S.key && S.scans.length > 0 && S.scans[S.scans.length - 1].key === S.key;
+function updateAge() {
+  const m = S.meta, el = $('r-yours'); if (!m) { el.textContent = ''; return; }
+  const t = new Date(m.time), z = tzFor(m.icao), parts = [];
+  // your time, when the radar keeps a different clock (date added when it falls on a different day)
+  if (tzOffsetMin(z.tz, t) !== tzOffsetMin(YOUR_TZ, t)) {
+    const sameDay = localDate(t, z.tz) === localDate(t, YOUR_TZ);
+    parts.push(yourFmt.format(t) + (sameDay ? '' : ' ' + yourDay.format(t)) + ' your time');
+  }
+  const age = scanAgeMin();
+  const stale = !S.label && isNewestListed() && age > 60 && age < 48 * 60;
+  if (age >= 0 && age < 48 * 60 && !S.label) parts.push(fmtAge(age) + (stale ? ' · newest in the archive' : ''));
+  el.textContent = parts.join(' · '); el.classList.toggle('stale', stale); el.hidden = !parts.length;
+}
+setInterval(updateAge, 30000);
 function updateReadout() {
   const m = S.meta; if (!m) return;
   const s = NEXRAD_SITES.find(x => x.id === m.icao);
@@ -2171,6 +2259,7 @@ function updateReadout() {
   const z = tzFor(m.icao);
   $('r-time').textContent = dtf(z.tz, 'long').format(t) + ' · ' + localTime(t, z.tz) + (z.approx ? ' (approx.)' : '');
   $('r-utc').textContent = t.toISOString().slice(0, 10) + ' ' + fmtUTC(t) + ' UTC';
+  updateAge();
   const tilts = m.products[S.product] ? m.products[S.product].tilts.length : 0;
   const shown = S.mode === 'points' ? ` · ${(S.shownCount / 1e6).toFixed(2)}M gates` : ` · grid ${S.gridCache.n || '—'}²×${S.gridCache.nz || '—'}`;
   $('r-stats').textContent = `VCP ${m.site.vcp ?? '—'} · ${tilts} tilts${shown}`;
@@ -2404,7 +2493,7 @@ if (!standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 $('btn-reset-prefs').onclick = () => {
   prefsOff = true; clearTimeout(saveTimer);
-  try { localStorage.removeItem(PREFS_KEY); } catch (e) {}
+  try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('nexrad-viewer:sections'); } catch (e) {}
   location.reload();
 };
 // drag and drop
