@@ -69,7 +69,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-deco
 .spon{border:2px solid var(--lite);padding:8px 12px;display:grid;gap:4px}.spon a,.page a{color:#ffd9b8}
 .page{display:grid;gap:14px}.page[hidden]{display:none}.page .board{display:grid;gap:12px}.page h2{font-size:clamp(28px,4.4vw,40px)}.page li{margin:4px 0}.page ul{margin:0;padding-left:1.1em}
 .shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.lv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.lv .board{align-content:start}figure{margin:0;display:grid;gap:6px;align-content:start}figure img{display:block;width:100%;height:auto;border:3px solid var(--edge)}figcaption{color:var(--dim)}
-.page .who{grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:28px;align-items:center}.who img{image-rendering:pixelated}@media(max-width:760px){.page .who{grid-template-columns:minmax(0,1fr)}}
+.page .who{grid-template-columns:minmax(0,1fr) minmax(0,580px);gap:28px;align-items:center}.who img{image-rendering:pixelated}.duo{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.page .who{grid-template-columns:minmax(0,1fr)}}
 .lv .big{color:#fff}.cta{display:inline-flex;align-items:center;min-height:48px;padding:8px 18px;background:var(--blaze);color:#231006!important;border:3px solid var(--edge);text-decoration:none;justify-self:start}.cta:hover{background:#ff9150}
 @media(max-width:760px){.shots,.lv{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -109,7 +109,7 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:36px;m
 <p>He had started north from Springer Mountain on March 13 that year. He walked more than 1,000 miles before a rolled ankle in Maryland took him off the trail at the Pennsylvania line. He plans to go back and finish.</p>
 <p>You choose who you are, when you start and which way you walk. Then you try to keep yourself fed, healthy and cheerful for 2,197.9 miles.</p>
 <p><a class="cta" href="https://bradploeger.github.io/">See Brad's Projects</a></p></div>
-<figure><div><img src="img/number-one.png" width="88" height="100" alt="Pixel art of Number One on the trail with a brown mohawk, trekking poles and a big blue pack, in front of a stand of pines"></div><figcaption>Number One</figcaption></figure></div>
+<div class="duo"><figure><div><img src="img/number-one.png" width="88" height="100" alt="Pixel art of Number One on the trail with a brown mohawk, trekking poles and a big blue pack, in front of a stand of pines"></div><figcaption>Number One</figcaption></figure><figure><div><img src="img/breadcrumb.png" width="88" height="100" alt="Pixel art of Breadcrumb on top of the Katahdin sign above the clouds, smiling, with her gray pack raised in one hand and her trekking poles in the other"></div><figcaption>Breadcrumb</figcaption></figure></div></div>
 <div class="board"><h3>What's real</h3><ul>
 <li>Trail towns, landmarks and road crossings sit at about their actual miles.</li>
 <li>Hikes dated 2023 to now use the weather that really happened, from <a href="https://power.larc.nasa.gov/">NASA's POWER project</a>. NASA doesn't endorse this game.</li>
@@ -526,7 +526,7 @@ const LOOK={
 m:{skin:'#e0a577',sh:'#2f8f9e',sh2:'#247281',pk:'#ff7a2f',pk2:'#c9541a',leg:'#3d4a5c',hat:'#5a7a35',hat2:'#425c25',hair:'#6b4528',beard:1},
 w:{skin:'#d99a6c',sh:'#8d4f9a',sh2:'#6d3a79',pk:'#ff7a2f',pk2:'#c9541a',leg:'#3a3f52',hat:'#2f8f9e',hat2:'#1f6a77',hair:'#5a2f1a',tail:1},
 x:{skin:'#c98a5e',sh:'#e0b23c',sh2:'#b98c22',pk:'#ff7a2f',pk2:'#c9541a',leg:'#4a5a3a',hair:'#2f9c86',curl:1,band:'#c24d25'},
-Breadcrumb:{skin:'#e6b491',sh:'#6f8f86',sh2:'#557169',pk:'#7d5a9c',pk2:'#5d3f7a',leg:'#4a4f5c',hat:'#d9c19b',hat2:'#b59a70',hair:'#8a5a36',tail:1,poles:1}, // stand-in until she sends a photo
+Breadcrumb:{skin:'#e3ab8c',sh:'#626c8e',sh2:'#4c5573',pk:'#5d6266',pk2:'#43474b',top:'#7a8085',leg:'#4b565b',pants:'#4b565b',hair:'#a98458',crop:1,tag:1,poles:1},
 'Number One':{skin:'#e3a98a',sh:'#24252b',sh2:'#15161a',pk:'#2470b8',pk2:'#174f88',leg:'#9da0a3',pants:'#9da0a3',hair:'#5f4733',hawk:1,beard:1,poles:1},
 Biscuit:{skin:'#8a5636',sh:'#e9c46a',sh2:'#c29c42',pk:'#4f9146',pk2:'#35692f',leg:'#6b3f55',hair:'#21140f',curl:1,band:'#f4ead2',poles:1},
 'Wrong Way':{skin:'#eab98e',sh:'#c24d25',sh2:'#963515',pk:'#3f6fb0',pk2:'#2c5188',leg:'#4b4b4b',hat:'#f4ead2',hat2:'#cdbf9c',hair:'#c98a3a',back:1,tall:1},
@@ -538,9 +538,9 @@ const me=()=>({...LOOK[s?s.look||'m':cfg.look],you:1}),crew=()=>s&&!s.over||s&&s
 function hiker(x,y,f,d,o={}){const L=o.look||me(),q=o.c||c,p=(a,b,w,h,k)=>{q.fillStyle=k;q.fillRect(Math.round(d>0?x+a:x-a-w),Math.round(y+b),w,h)},a=[0,2,0,-2][f],b=o.still?0:f%2,g=L.big?2:0;y-=b;
  p(-2-a,-9,3,5,L.pants||L.skin);p(-2-a*1.5,-4,3,4,'#e8e2d0');p(-2-a*1.5,-1+b,5,2,'#4a3426');p(1+a,-9,3,5,L.pants||L.skin);p(1+a,-9,1,5,'#00000022');p(1+a*1.5,-4,3,4,'#cfc8b4');p(1+a*1.5,-1+b,5,2,'#33231a');
  p(-3,-13,7+g,5,L.leg);if(L.tall)y-=2;p(-3,-22,7+g,L.tall?12:10,L.sh);p(2+g,-22,2,L.tall?12:10,L.sh2);
- p(-11,-25,8,15,L.pk);p(-11,-25,2,15,L.pk2);p(-12,-28,9,4,'#f4ead2');p(-10,-11,7,3,'#7a6a9c');p(-9,-19,5,1,L.pk2);if(L.you&&s&&s.vet)flag(p,-10,-23);
+ p(-11,-25,8,15,L.pk);p(-11,-25,2,15,L.pk2);p(-12,-28,9,4,L.top||'#f4ead2');p(-10,-11,7,3,L.top?L.pk2:'#7a6a9c');p(-9,-19,5,1,L.pk2);if(L.tag)p(-8,-17,3,2,'#f4d91e');if(L.you&&s&&s.vet)flag(p,-10,-23);
  p(-2,-29,6,7,L.skin);p(4,-27,1,2,L.skin);p(2,-27,1,1,'#2a190e');p(-3,-28,2,4,L.hair);
- if(L.hawk){p(-3,-30,7,3,L.skin);p(-3,-30,2,3,'#cf9f88');p(-3,-28,2,4,L.skin);p(-1,-34,5,5,L.hair);p(1,-35,4,2,L.hair);p(1,-33,1,3,'#80623f');p(3,-34,1,3,'#a5845a')}else if(L.curl){p(-4,-31,8,4,L.hair);p(-5,-29,4,6,L.hair);p(-3,-32,6,1,L.hair);p(-4,-28,8,1,L.band)}else if(L.hat){p(-3,-31,8,3,L.hat);L.back?p(-6,-29,3,1,L.hat2):p(4,-29,3,1,L.hat2)}else p(-3,-31,7,3,L.hair);
+ if(L.hawk){p(-3,-30,7,3,L.skin);p(-3,-30,2,3,'#cf9f88');p(-3,-28,2,4,L.skin);p(-1,-34,5,5,L.hair);p(1,-35,4,2,L.hair);p(1,-33,1,3,'#80623f');p(3,-34,1,3,'#a5845a')}else if(L.crop){p(-3,-31,7,3,L.hair);p(-4,-30,1,4,L.hair);p(1,-28,3,1,'#cfae7c');p(-2,-32,5,1,'#cfae7c');p(1,-30,4,1,'#1d2126');p(4,-29,1,1,'#1d2126')}else if(L.curl){p(-4,-31,8,4,L.hair);p(-5,-29,4,6,L.hair);p(-3,-32,6,1,L.hair);p(-4,-28,8,1,L.band)}else if(L.hat){p(-3,-31,8,3,L.hat);L.back?p(-6,-29,3,1,L.hat2):p(4,-29,3,1,L.hat2)}else p(-3,-31,7,3,L.hair);
  if(L.tail){p(-5,-28,3,3,L.hair);p(-6,-26,3,7,L.hair);p(-5,-19,1,2,L.hair)}
  if(L.you&&s&&s.helped){p(-4,-32,9,4,'#ffd23f');p(-2,-34,6,2,'#ffd23f');p(-5,-29,12,1,'#d9a51c')}
  const bd=L.you&&L.beard?(s&&s.hikeDays>90?2:s&&s.hikeDays>25?1:0):L.beard||0;if(bd){p(0,-24,4,2,L.hair);if(bd>1)p(0,-23,5,3,L.hair)}
