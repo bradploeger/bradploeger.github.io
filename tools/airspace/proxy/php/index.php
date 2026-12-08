@@ -19,7 +19,7 @@ declare(strict_types=1);
 
 // Sites allowed to call the relay from a browser. Native apps (SkyTag) send no Origin header.
 const ALLOWED_ORIGINS = [
-    'https://bradploeger.github.io',
+    'https://bradploeger.com',
     'http://localhost:8000',
     'http://127.0.0.1:8000',
 ];

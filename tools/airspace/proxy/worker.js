@@ -14,7 +14,7 @@
 
 // Sites allowed to use this relay. Add your own if you host a copy of the viewer elsewhere.
 const ALLOWED_ORIGINS = [
-  'https://bradploeger.github.io',
+  'https://bradploeger.com',
   'http://localhost:8000',
   'http://127.0.0.1:8000',
 ];
@@ -88,7 +88,7 @@ export default {
       const host = new URL(url).host;
       try {
         const res = await fetch(url, {
-          headers: { 'Accept': 'application/json', 'User-Agent': 'Airspace3D-relay (+https://bradploeger.github.io/tools/airspace/)' },
+          headers: { 'Accept': 'application/json', 'User-Agent': 'Airspace3D-relay (+https://bradploeger.com/tools/airspace/)' },
           signal: AbortSignal.timeout(8000),
         });
         if (!res.ok) {

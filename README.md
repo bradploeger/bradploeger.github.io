@@ -1,15 +1,15 @@
 # Brad's Projects
 
 Free tools and games that run entirely in the browser, plus description pages for upcoming apps and games, hosted on GitHub Pages at
-**https://bradploeger.github.io**.
+**https://bradploeger.com**.
 
 ## Tools
 
 | Tool | Path | What it does |
 | --- | --- | --- |
-| Plotline Grapher | [`/tools/grapher/`](https://bradploeger.github.io/tools/grapher/) | Graphing calculator: functions, implicit equations (e.g. elliptic curves `y^2 = x^3 + ax + b`), modular equations (`... (mod p)`), parameter sliders, roots, intersections, table of values |
-| NEXRAD Volume Viewer | [`/tools/nexrad/`](https://bradploeger.github.io/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
-| Airspace 3D | [`/tools/airspace/`](https://bradploeger.github.io/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
+| Plotline Grapher | [`/tools/grapher/`](https://bradploeger.com/tools/grapher/) | Graphing calculator: functions, implicit equations (e.g. elliptic curves `y^2 = x^3 + ax + b`), modular equations (`... (mod p)`), parameter sliders, roots, intersections, table of values |
+| NEXRAD Volume Viewer | [`/tools/nexrad/`](https://bradploeger.com/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
+| Airspace 3D | [`/tools/airspace/`](https://bradploeger.com/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
 
 ## Apps
 
@@ -17,15 +17,15 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 
 | App | Path | What it is |
 | --- | --- | --- |
-| SkyTag | [`/apps/skytag/`](https://bradploeger.github.io/apps/skytag/) | Labels live aircraft in the phone's camera view |
-| BP-83 | [`/apps/bp83/`](https://bradploeger.github.io/apps/bp83/) | Graphing calculator with a TI-83 style keypad. The playable web version that used to be at `/tools/bp83/` is in git history (last in commit `54f2cfe`); that address now redirects here |
+| SkyTag | [`/apps/skytag/`](https://bradploeger.com/apps/skytag/) | Labels live aircraft in the phone's camera view |
+| BP-83 | [`/apps/bp83/`](https://bradploeger.com/apps/bp83/) | Graphing calculator with a TI-83 style keypad. The playable web version that used to be at `/tools/bp83/` is in git history (last in commit `54f2cfe`); that address now redirects here |
 
 ## Games
 
 | Game | Path | What it does |
 | --- | --- | --- |
-| Fourteen States | [`/games/fourteen-states/`](https://bradploeger.github.io/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage. Hikes dated 2023 to now use the actual daily weather, requested by the player's browser from [NASA POWER](https://power.larc.nasa.gov) (CC BY 4.0, commercial use allowed). Paid sponsor listings go in the `BIZ` list near the top of the page's first script; the comment above it explains each field |
-| The Long Roll | [`/games/the-long-roll/`](https://bradploeger.github.io/games/the-long-roll/) | Description page for the Civil War real-time strategy game, coming soon to Steam |
+| Fourteen States | [`/games/fourteen-states/`](https://bradploeger.com/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage. Hikes dated 2023 to now use the actual daily weather, requested by the player's browser from [NASA POWER](https://power.larc.nasa.gov) (CC BY 4.0, commercial use allowed). Paid sponsor listings go in the `BIZ` list near the top of the page's first script; the comment above it explains each field |
+| The Long Roll | [`/games/the-long-roll/`](https://bradploeger.com/games/the-long-roll/) | Description page for the Civil War real-time strategy game, coming soon to Steam |
 
 ### Airspace 3D data
 
