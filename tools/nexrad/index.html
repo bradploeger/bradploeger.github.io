@@ -269,13 +269,16 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
       </div>
       <label class="field">Ground map
         <select id="ground">
-          <option value="none">Plain (map lines only)</option>
-          <option value="osm">OpenStreetMap</option>
           <option value="sat">Satellite (USGS imagery)</option>
+          <option value="osm">OpenStreetMap</option>
+          <option value="none">Plain (map lines only)</option>
         </select>
       </label>
       <div class="slider" id="groundb-wrap" hidden><span>Ground brightness</span><output id="groundb-out"></output><input type="range" id="groundb" min="0.15" max="1" step="0.01" value="0.5"></div>
+      <label class="check" id="autob-wrap" hidden><input type="checkbox" id="autob">Match day and night at the scan time</label>
       <p class="hint" id="ground-note"></p>
+      <label class="check"><input type="checkbox" id="terrain">3D terrain</label>
+      <p class="hint" id="terr-note"></p>
       <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="map-states" checked>State lines</label><label class="check"><input type="checkbox" id="map-counties" checked>County lines</label><label class="check"><input type="checkbox" id="map-roads" checked>Interstates</label><label class="check"><input type="checkbox" id="map-cities" checked>Cities</label></div>
       <label class="check"><input type="checkbox" id="spin">Slow spin</label>
     </section>
@@ -294,6 +297,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
       <div class="row" id="install-row" hidden><button class="btn primary grow" id="btn-install">Install as an app</button></div>
       <p class="note" id="install-ios" hidden>To install on iPhone or iPad: tap Share, then <b>Add to Home Screen</b>.</p>
       <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
+      <p class="note">Terrain is drawn relative to the radar antenna at the same vertical stretch as the echoes; narrow peaks are smoothed. With auto brightness, the ground is lit for the sun at the radar when the scan was taken. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
     </section>
   </div>
 </aside>
@@ -1053,7 +1057,7 @@ const S = {
   dens: 0.35, gamma: 1.4, gridW: 120, gridCenter: null,
   clip: { on: false, angle: 90, d: 0 }, spin: false,
   units: { dist: 'km', height: 'km', vel: 'ms' },
-  ground: 'none', groundB: { osm: 0.5, sat: 0.7 },
+  ground: 'sat', groundB: { osm: 0.5, sat: 0.7 }, terrain: true, autoB: true,
   source: null, // what to reopen next visit: { type: 'sample' } | { type: 'key', key }
   meta: null, label: null, key: null, scans: [], loading: false,
   pointsCache: {}, gridCache: {},
@@ -1103,7 +1107,10 @@ function applyPrefsToState(p) {
   S.gamma = clampNum(p.gamma, 0.3, 3, S.gamma);
   if (p.clip) S.clip = { on: !!p.clip.on, angle: clampNum(p.clip.angle, 0, 359, 90), d: clampNum(p.clip.d, -200, 200, 0) };
   S.spin = !!p.spin;
-  if (['none', 'osm', 'sat'].includes(p.ground)) S.ground = p.ground;
+  // settings saved before satellite became the default (no gv) still hold the old 'none' default: give them the new one
+  if (['none', 'osm', 'sat'].includes(p.ground) && (p.gv >= 2 || p.ground !== 'none')) S.ground = p.ground;
+  if (typeof p.terrain === 'boolean') S.terrain = p.terrain;
+  if (typeof p.autoB === 'boolean') S.autoB = p.autoB;
   if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
   if (p.filt) for (const k of Object.keys(DEFAULTS)) {
     const src = p.filt[k], dst = S.filt[k], m = META[k]; if (!src || !m) continue;
@@ -1124,7 +1131,7 @@ function savePrefsNow() {
   const p = {
     units: S.units, product: S.product, mode: S.mode, density: S.density, gridW: S.gridW,
     exag: S.exag, psize: S.psize, refMask: S.refMask, dens: S.dens, gamma: S.gamma,
-    clip: S.clip, spin: S.spin, ground: S.ground, groundB: S.groundB, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
+    clip: S.clip, spin: S.spin, ground: S.ground, groundB: S.groundB, terrain: S.terrain, autoB: S.autoB, gv: 2, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
     map: Object.fromEntries(['states', 'counties', 'roads', 'cities'].map(n => [n, $('map-' + n).checked])),
   };
   if (S.meta && S.gridCenter) {
@@ -1149,8 +1156,12 @@ controls.enableDamping = true; controls.dampingFactor = 0.08; controls.maxPolarA
 controls.minDistance = 3; controls.maxDistance = 1500;
 controls.autoRotateSpeed = 0.6;
 
-// ground: range rings, spokes, labels
+// ground: range rings, spokes, labels. Lines go in groups stretched with the echoes (y in km above the antenna, scaled by
+// the vertical stretch); labels stay unstretched and are lifted to the ground under them by layoutPins().
 const ground = new THREE.Group(); scene.add(ground);
+const groundLines = new THREE.Group(); scene.add(groundLines);
+const mapLines = new THREE.Group(); scene.add(mapLines);
+function pin(obj, x, z, off) { obj.userData.pin = { x, z, off }; obj.position.set(x, off, z); return obj; }
 function makeLabel(text, color, px) {
   const c = document.createElement('canvas'), g = c.getContext('2d');
   const fs = 44; g.font = `600 ${fs}px "Barlow Semi Condensed", Arial, sans-serif`;
@@ -1168,7 +1179,7 @@ function clearGroup(g) {
   }
 }
 function buildGround() {
-  clearGroup(ground);
+  clearGroup(ground); clearGroup(groundLines);
   const ringMat = new THREE.LineBasicMaterial({ color: 0x23364a, transparent: true, opacity: 0.9 });
   const ringMatMajor = new THREE.LineBasicMaterial({ color: 0x35506b });
   // rings every 25 display units (km or nmi), majors every 100, labels every 50, out to ~465 km
@@ -1176,17 +1187,54 @@ function buildGround() {
   let rMax = 0;
   for (let u = 25; u * k <= 465; u += 25) {
     const r = u * k; rMax = r;
-    const pts = []; for (let i = 0; i <= 256; i++) { const a = (i / 256) * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(a) * r, 0, -Math.cos(a) * r)); }
-    ground.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), u % 100 === 0 ? ringMatMajor : ringMat));
-    if (u % 50 === 0) { const l = makeLabel(u + ' ' + unit, '#4c6680', 3.2); l.position.set(r * 0.7071 + 2, 0.5, r * 0.7071 + 2); ground.add(l); }
+    const segs = []; for (let i = 0; i < 256; i++) { const a = (i / 256) * Math.PI * 2, b = ((i + 1) / 256) * Math.PI * 2; segs.push(Math.sin(a) * r, 0, -Math.cos(a) * r, Math.sin(b) * r, 0, -Math.cos(b) * r); }
+    groundLines.add(lineSegs(drape(segs), u % 100 === 0 ? ringMatMajor : ringMat, 0.01));
+    if (u % 50 === 0) ground.add(pin(makeLabel(u + ' ' + unit, '#4c6680', 3.2), r * 0.7071 + 2, r * 0.7071 + 2, 0.5));
   }
-  const sp = [], sr = Math.max(460, rMax + 10);
-  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; sp.push(new THREE.Vector3(Math.sin(t) * 5, 0, -Math.cos(t) * 5), new THREE.Vector3(Math.sin(t) * sr, 0, -Math.cos(t) * sr)); }
-  ground.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(sp), new THREE.LineBasicMaterial({ color: 0x1a2838 })));
+  const sp = [], sr = Math.min(GROUND_R, Math.max(460, rMax + 10));
+  for (let a = 0; a < 360; a += 30) { const t = a * Math.PI / 180; sp.push(Math.sin(t) * 5, 0, -Math.cos(t) * 5, Math.sin(t) * sr, 0, -Math.cos(t) * sr); }
+  groundLines.add(lineSegs(drape(sp), new THREE.LineBasicMaterial({ color: 0x1a2838 }), 0.01));
   for (const [t, a] of [['N', 0], ['E', 90], ['S', 180], ['W', 270]]) {
-    const l = makeLabel(t, '#7f93a8', 12); const r = sr + 20, ra = a * Math.PI / 180;
-    l.position.set(Math.sin(ra) * r, 4, -Math.cos(ra) * r); ground.add(l);
+    const r = Math.max(460, rMax + 10) + 20, ra = a * Math.PI / 180;
+    ground.add(pin(makeLabel(t, '#7f93a8', 12), Math.sin(ra) * r, -Math.cos(ra) * r, 4));
   }
+  layoutPins();
+}
+function lineSegs(flat, mat, lift) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
+  const ls = new THREE.LineSegments(g, mat); ls.position.y = lift; return ls;
+}
+
+// ---- terrain: heights in km relative to the radar antenna on an n x n grid around the radar (null while the ground is flat)
+const GROUND_R = 480;   // km, a little past the farthest range ring: ground map and terrain both cover this disc
+const TERR = { seq: 0, h: null, n: 0, R: 0, cell: 1, min: 0, max: 0 };
+// Ground height at a point, on the same triangles as the ground mesh so things placed on it sit exactly on it.
+function groundY(x, z) {
+  if (!TERR.h) return 0;
+  const d = Math.hypot(x, z), k = d > TERR.R ? TERR.R / d : 1, n = TERR.n;
+  const u = (x * k + TERR.R) / TERR.cell, v = (z * k + TERR.R) / TERR.cell;
+  const i = Math.min(n - 2, Math.max(0, Math.floor(u))), j = Math.min(n - 2, Math.max(0, Math.floor(v))), fu = u - i, fv = v - j, h = TERR.h, o = j * n + i;
+  return fu + fv <= 1 ? h[o] + (h[o + 1] - h[o]) * fu + (h[o + n] - h[o]) * fv : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - fu) + (h[o + 1] - h[o + n + 1]) * (1 - fv);
+}
+// Flat line segments [x, y, z, x, y, z, ...] -> segments that follow the ground
+function drape(segs) {
+  const T = TERR.h; if (!T) return segs;
+  const out = [];
+  for (let i = 0; i < segs.length; i += 6) {
+    const ax = segs[i], az = segs[i + 2], bx = segs[i + 3], bz = segs[i + 5];
+    if (Math.hypot(ax, az) > TERR.R && Math.hypot(bx, bz) > TERR.R) continue;
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / TERR.cell));
+    for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = ax + (bx - ax) * f, z = az + (bz - az) * f; out.push(x, groundY(x, z), z); }
+  }
+  return out;
+}
+// Labels, shields and the "You" marker sit on the ground at the current vertical stretch
+let pinsReady = false;   // the city/shield groups and the marker are created further down
+function layoutPins() {
+  for (const g of pinsReady ? [ground, overlay.roadSigns, overlay.cities] : [ground]) for (const o of g.children) {
+    const p = o.userData.pin; if (p) o.position.y = groundY(p.x, p.z) * S.exag + p.off;
+  }
+  if (pinsReady && youMarker.userData.site) youMarker.position.y = groundY(youMarker.position.x, youMarker.position.z) * S.exag;
 }
 buildGround();
 
@@ -1210,6 +1258,7 @@ const mapMats = {
 };
 const mapLayers = {};
 let mapFor = '';
+const mapFlat = { states: [], counties: [], roads: [] };   // flat segments for the current radar, draped by layMapLines()
 function buildMap() {
   const site = S.meta && S.meta.site; if (!site || site.lat == null) return;
   const key = site.lat.toFixed(4) + ',' + site.lon.toFixed(4); if (key === mapFor) return; mapFor = key;
@@ -1229,15 +1278,12 @@ function buildMap() {
         px = x; pz = z; pin = inside;
       }
     }
-    if (mapLayers[name]) { mapGroup.remove(mapLayers[name]); mapLayers[name].geometry.dispose(); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
-    const ls = new THREE.LineSegments(g, mapMats[name]);
-    ls.position.y = name === 'states' ? 0.06 : 0.03; ls.renderOrder = name === 'states' ? 1 : 0;
-    ls.visible = $('map-' + name).checked;
-    mapLayers[name] = ls; mapGroup.add(ls);
+    mapFlat[name] = segs;
   }
+  TERR.seq++; TERR.h = null;   // new radar: flat until its terrain arrives
   buildRoadsAndCities(project, MAXD);
-  buildGroundMap();
+  layMapLines(); buildGround();
+  buildGroundMap(); loadTerrain();
   requestRender();
   function project(lat, lon) {
     const p2 = lat * d2r, dl = lon * d2r - l1, sp2 = Math.sin(p2), cp2 = Math.cos(p2), cdl = Math.cos(dl);
@@ -1258,12 +1304,28 @@ const BASEMAPS = {
          credit: ['USGS The National Map, USDA NAIP', 'https://www.usgs.gov/programs/national-geospatial-program/national-map'],
          note: ' Imagery covers the US; open water shows dark.' },
 };
-const GROUND_R = 480;   // km, a little past the farthest range ring
 const groundGroup = new THREE.Group(); scene.add(groundGroup);
-const GM = { seq: 0, mesh: null, tex: null };
+const GM = { seq: 0, mesh: null, skirt: null, tex: null, uv: null };
 const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
-const groundShade = () => Math.pow(S.groundB[S.ground] ?? 0.6, 2.2);   // slider is perceptual; the material color is linear
+// Height of the sun above the horizon in degrees (good to a fraction of a degree).
+function sunElevation(lat, lon, ms) {
+  const D2R = Math.PI / 180, d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
+  const q = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, e = 23.439 * D2R;
+  const ra = Math.atan2(Math.cos(e) * Math.sin(q), Math.cos(q)), dec = Math.asin(Math.sin(e) * Math.sin(q));
+  const ha = (280.46062 + 360.98564737 * d + lon) * D2R - ra;
+  return Math.asin(Math.sin(lat * D2R) * Math.sin(dec) + Math.cos(lat * D2R) * Math.cos(dec) * Math.cos(ha)) / D2R;
+}
+// Automatic ground brightness (same curve as Airspace 3D): full by day, dim at night, easing through twilight
+// (sun from 8 degrees up to 10 below). Uses the sun at the radar at the scan's time, so archived scans look as they did.
+const DAY_B = { osm: 0.8, sat: 1 }, NIGHT_B = { osm: 0.32, sat: 0.45 };
+function groundBright() {
+  const site = S.meta && S.meta.site;
+  if (!S.autoB || !BASEMAPS[S.ground] || !site || site.lat == null) return S.groundB[S.ground] ?? 0.6;
+  const t = Math.max(0, Math.min(1, (sunElevation(site.lat, site.lon, S.meta.time) + 10) / 18)), k = t * t * (3 - 2 * t);
+  return NIGHT_B[S.ground] + (DAY_B[S.ground] - NIGHT_B[S.ground]) * k;
+}
+const groundShade = () => Math.pow(groundBright(), 2.2);   // slider is perceptual; the material color is linear
 // inverse of the radar-centered azimuthal equidistant projection used for the map lines
 function sceneToLatLon(site, x, z) {
   const R = 6371, d2r = Math.PI / 180, c = Math.hypot(x, z) / R, az = Math.atan2(x, -z);
@@ -1272,10 +1334,62 @@ function sceneToLatLon(site, x, z) {
   const l2 = l1 + Math.atan2(Math.sin(az) * Math.sin(c) * Math.cos(p1), Math.cos(c) - Math.sin(p1) * Math.sin(p2));
   return { lat: p2 / d2r, lon: l2 / d2r };
 }
+function disposeGroundMesh() {
+  for (const m of [GM.mesh, GM.skirt]) if (m) { groundGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  GM.mesh = GM.skirt = null;
+}
 function disposeGroundMap() {
-  if (GM.mesh) { groundGroup.remove(GM.mesh); GM.mesh.geometry.dispose(); GM.mesh.material.dispose(); }
+  disposeGroundMesh();
   if (GM.tex) GM.tex.dispose();
-  GM.mesh = GM.tex = null;
+  GM.tex = GM.uv = null;
+}
+// The ground itself: the terrain grid cut to a disc (or a flat disc), wearing the ground map if there is one.
+function buildGroundMesh() {
+  disposeGroundMesh();
+  const site = S.meta && S.meta.site;
+  if ((!GM.tex && !TERR.h) || !site) { requestRender(); return; }
+  const R = GROUND_R, T = TERR.h, n = TERR.n;
+  let geo;
+  if (T) {
+    const c = TERR.cell, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), inside = new Uint8Array(n * n), idx = [];
+    const L = [-0.5, 0.707, -0.5];   // light from the northwest, 45 degrees up
+    for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+      let x = i * c - R, z = j * c - R; const d = Math.hypot(x, z);
+      if (d <= R) inside[o] = 1; else { x *= R / d; z *= R / d; }   // pull the outer corners of edge cells in to the rim
+      pos[o * 3] = x; pos[o * 3 + 1] = inside[o] ? T[o] : groundY(x, z); pos[o * 3 + 2] = z;
+      // relief shading, with slopes exaggerated a little so the shape reads from straight above; level ground keeps its color
+      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
+      const sx = (T[j * n + i1] - T[j * n + i0]) / ((i1 - i0) * c) * 3 * S.exag, sz = (T[j1 * n + i] - T[j0 * n + i]) / ((j1 - j0) * c) * 3 * S.exag;
+      const lit = (-sx * L[0] + L[1] - sz * L[2]) / Math.sqrt(1 + sx * sx + sz * sz) / L[1];
+      col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = Math.max(0.3, Math.min(1.35, 1 + (lit - 1) * 0.8));
+    }
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
+      if (inside[a] || inside[b] || inside[d] || inside[e]) idx.push(a, d, b, b, d, e);
+    }
+    geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+    // cut edge around the rim, so the terrain reads as a solid block
+    const K = 720, sk = [], base = Math.min(0, TERR.minY) - 0.15;
+    for (let k = 0; k <= K; k++) { const a = k / K * 2 * Math.PI, x = Math.sin(a) * R, z = -Math.cos(a) * R; sk.push(x, groundY(x, z), z, x, base, z); }
+    const si = []; for (let k = 0; k < K; k++) { const a = k * 2; si.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sk, 3)); sg.setIndex(si);
+    GM.skirt = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x0f1a26, side: THREE.DoubleSide })); GM.skirt.renderOrder = -1; groundGroup.add(GM.skirt);
+  } else {
+    geo = new THREE.RingGeometry(0.01, R, 180, 72); geo.rotateX(-Math.PI / 2); geo.translate(0, -0.02, 0);
+  }
+  if (GM.uv) {   // texture coordinates from each vertex's own lat/lon
+    const pos = geo.attributes.position, uv = geo.attributes.uv, { z, x0, y0, W, H } = GM.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const ll = sceneToLatLon(site, pos.getX(i), pos.getZ(i));
+      uv.setXY(i, (lonPx(ll.lon, z) - x0) / W, 1 - (latPx(ll.lat, z) - y0) / H);
+    }
+    uv.needsUpdate = true;
+  }
+  const mat = new THREE.MeshBasicMaterial({ map: GM.tex, vertexColors: !!T, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
+  GM.mesh = new THREE.Mesh(geo, mat); GM.mesh.renderOrder = -1; groundGroup.add(GM.mesh);
+  applyGroundBrightness();
 }
 function groundNote(t) { $('ground-note').textContent = t; }
 function showGroundCredit() {
@@ -1289,7 +1403,7 @@ function buildGroundMap() {
   const seq = ++GM.seq;
   disposeGroundMap(); showGroundCredit();
   const B = BASEMAPS[S.ground], site = S.meta && S.meta.site;
-  if (!B) { groundNote(''); requestRender(); return; }
+  if (!B) { groundNote(''); buildGroundMesh(); return; }
   if (!site || site.lat == null) { groundNote('The ground map appears once a scan is loaded.'); return; }
   // bounding box of the disc
   const dLat = GROUND_R / 111.2, dLon = GROUND_R / (111.2 * Math.max(0.2, Math.cos(site.lat * Math.PI / 180)));
@@ -1313,16 +1427,8 @@ function buildGroundMap() {
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  const geo = new THREE.RingGeometry(0.01, GROUND_R, 180, 72); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const ll = sceneToLatLon(site, pos.getX(i), pos.getZ(i));
-    uv.setXY(i, (lonPx(ll.lon, z) - tx0 * 256) / W, 1 - (latPx(ll.lat, z) - ty0 * 256) / H);
-  }
-  uv.needsUpdate = true;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color().setScalar(groundShade()), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
-  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -1; mesh.position.y = -0.02;
-  groundGroup.add(mesh); GM.mesh = mesh; GM.tex = tex;
+  GM.tex = tex; GM.uv = { z, x0: tx0 * 256, y0: ty0 * 256, W, H };
+  buildGroundMesh();
   // load tiles nearest the radar first, a few at a time
   const cx = lonPx(site.lon, z) / 256, cy = latPx(site.lat, z) / 256, tiles = [];
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
@@ -1349,7 +1455,64 @@ function buildGroundMap() {
   groundNote(`Loading ${B.name}…`);
   for (let i = 0; i < B.conns; i++) worker();
 }
-function applyGroundBrightness() { if (GM.mesh) GM.mesh.material.color.setScalar(groundShade()); requestRender(); }
+function applyGroundBrightness() {
+  if (GM.mesh) { if (GM.tex) GM.mesh.material.color.setScalar(groundShade()); else GM.mesh.material.color.set(0x1d2c3a); }
+  requestRender();
+}
+
+// ---- terrain: elevation tiles (height in meters packed into red, green and blue), resampled to a grid around the radar
+const TERRAIN_TILES = (z, y, x) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// Sea floor is in the data too. Below zero counts as water (sea level) except in the desert basins that really are below it.
+const BASINS = [[32.5, 34.1, -116.5, -115.1], [35.5, 37, -117.4, -116.4]];   // Salton Sea / Imperial Valley, Death Valley
+const belowSeaLand = (lat, lon) => BASINS.some((b) => lat > b[0] && lat < b[1] && lon > b[2] && lon < b[3]);
+const fmtElev = (m) => S.units.height === 'kft' ? Math.round(m / 0.3048).toLocaleString() + ' ft' : Math.round(m).toLocaleString() + ' m';
+function terrNote(t) { $('terr-note').textContent = t; }
+async function loadTerrain() {
+  const seq = ++TERR.seq, had = !!TERR.h, site = S.meta && S.meta.site;
+  TERR.h = null;
+  if (!S.terrain || !site || site.lat == null) { terrNote(''); if (had) terrainChanged(); return; }
+  if (had) terrainChanged();
+  terrNote('Loading terrain…');
+  const R = GROUND_R * 1.02, ant = (site.height || 0);   // antenna height, m above sea level
+  const dLat = R / 111.2, dLon = R / (111.2 * Math.max(0.2, Math.cos(site.lat * Math.PI / 180)));
+  const bb = { xmin: site.lon - dLon, xmax: site.lon + dLon, ymin: site.lat - dLat, ymax: site.lat + dLat };
+  let z = 12;
+  for (; z > 5; z--) if (Math.max(lonPx(bb.xmax, z) - lonPx(bb.xmin, z), latPx(bb.ymin, z) - latPx(bb.ymax, z)) <= 1100) break;
+  const tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256), ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256, dem = new Float32Array(W * H).fill(NaN);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true });
+  let bad = 0, total = 0;
+  const one = async (x, y) => {
+    for (let t = 0; t < 2; t++) try {
+      const r = await fetch(TERRAIN_TILES(z, y, x)); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, 256, 256).data, o = (y - ty0) * 256 * W + (x - tx0) * 256;
+      for (let k = 0; k < 65536; k++) dem[o + (k >> 8) * W + (k & 255)] = d[k * 4] * 256 + d[k * 4 + 1] + d[k * 4 + 2] / 256 - 32768;
+      return;
+    } catch (e) { if (t) bad++; }
+  };
+  const jobs = []; for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { total++; jobs.push(one(x, y)); }
+  await Promise.all(jobs);
+  if (seq !== TERR.seq) return;
+  if (bad > total / 4) { terrNote('Couldn’t load terrain, so the ground is flat. Turn it off and on to try again.'); return; }
+  const small = window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+  const Rg = GROUND_R, n = small ? 256 : 512, c = 2 * Rg / (n - 1), h = new Float32Array(n * n);
+  let min = Infinity, max = -Infinity;
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+    const ll = sceneToLatLon(site, i * c - Rg, j * c - Rg);
+    const u = Math.max(0, Math.min(W - 1.001, lonPx(ll.lon, z) - tx0 * 256 - 0.5)), v = Math.max(0, Math.min(H - 1.001, latPx(ll.lat, z) - ty0 * 256 - 0.5));
+    const a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b, k = b * W + a;
+    let e = (dem[k] * (1 - fu) + dem[k + 1] * fu) * (1 - fv) + (dem[k + W] * (1 - fu) + dem[k + W + 1] * fu) * fv;
+    if (!(e > -2000) && !(e < 0)) e = ant;   // missing tile: level with the antenna
+    if (e < 0 && !belowSeaLand(ll.lat, ll.lon)) e = 0;
+    h[o] = (e - ant) / 1000;
+    if (Math.hypot(i * c - Rg, j * c - Rg) <= Rg) { min = Math.min(min, e); max = Math.max(max, e); }
+  }
+  Object.assign(TERR, { h, n, R: Rg, cell: c, min, max, minY: (min - ant) / 1000 });
+  terrNote(`Ground from ${fmtElev(min)} to ${fmtElev(max)} above sea level; the antenna is at ${fmtElev(ant)}.`);
+  terrainChanged();
+}
+function terrainChanged() { layMapLines(); buildGround(); buildGroundMesh(); layoutPins(); requestRender(); }
 
 // ---- interstates and city labels
 const ROADS = (() => {
@@ -1422,17 +1585,14 @@ function buildRoadsAndCities(project, MAXD) {
       prev = q;
     }
   }
-  if (overlay.roads) { mapGroup.remove(overlay.roads); overlay.roads.geometry.dispose(); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(segs, 3));
-  overlay.roads = new THREE.LineSegments(g, roadMat); overlay.roads.position.y = 0.09; overlay.roads.renderOrder = 2;
-  mapGroup.add(overlay.roads);
+  mapFlat.roads = segs;
   // route shields: spread out, at most one per route every ~110 km
   clearSprites(overlay.roadSigns);
   const placed = [];
   for (const c of cand) {
     if (placed.some(p => (p.num === c.num && Math.hypot(p.x - c.x, p.z - c.z) < 110) || Math.hypot(p.x - c.x, p.z - c.z) < 28)) continue;
     placed.push(c); if (placed.length > 45) break;
-    const sp = shield(c.num); sp.position.set(c.x, 0.4, c.z); overlay.roadSigns.add(sp);
+    overlay.roadSigns.add(pin(shield(c.num), c.x, c.z, 0.4));
   }
   // cities: biggest first, skipping ones crowded by a larger neighbour
   clearSprites(overlay.cities);
@@ -1442,11 +1602,24 @@ function buildRoadsAndCities(project, MAXD) {
     const sep = c[3] >= 1000000 ? 20 : c[3] >= 250000 ? 32 : 45;
     if (kept.some(k => Math.hypot(k.x - q.x, k.z - q.z) < sep)) continue;
     kept.push(q); if (kept.length > 48) break;
-    const sp = cityLabel(c[0], c[3] >= 500000, c[4] === 1); sp.position.set(q.x, 0.5, q.z); overlay.cities.add(sp);
+    overlay.cities.add(pin(cityLabel(c[0], c[3] >= 500000, c[4] === 1), q.x, q.z, 0.5));
   }
-  overlay.roads.visible = overlay.roadSigns.visible = $('map-roads').checked;
+  overlay.roadSigns.visible = $('map-roads').checked;
   overlay.cities.visible = $('map-cities').checked;
   sizeScreenSprites();
+}
+// state, county and interstate lines, following the terrain when there is some
+function layMapLines() {
+  for (const name of ['counties', 'states']) {
+    if (mapLayers[name]) { mapLines.remove(mapLayers[name]); mapLayers[name].geometry.dispose(); }
+    const ls = lineSegs(drape(mapFlat[name]), mapMats[name], name === 'states' ? 0.02 : 0.01);
+    ls.renderOrder = name === 'states' ? 1 : 0; ls.visible = $('map-' + name).checked;
+    mapLayers[name] = ls; mapLines.add(ls);
+  }
+  if (overlay.roads) { mapLines.remove(overlay.roads); overlay.roads.geometry.dispose(); }
+  overlay.roads = lineSegs(drape(mapFlat.roads), roadMat, 0.03); overlay.roads.renderOrder = 2;
+  overlay.roads.visible = $('map-roads').checked; mapLines.add(overlay.roads);
+  layoutPins();
 }
 // radar mast with height ticks (km: every 5 km to 20; k ft: every 10k ft to 60k)
 const mast = new THREE.Group(); scene.add(mast);
@@ -1465,6 +1638,9 @@ buildMast();
 function applyExag() {
   mast.children.forEach(c => { if (c.isLineSegments) c.scale.y = S.exag; if (c.userData.h) c.position.y = c.userData.h * S.exag; });
   pointsMat.uniforms.exag.value = S.exag;
+  groundGroup.scale.y = groundLines.scale.y = mapLines.scale.y = S.exag;
+  layoutPins();
+  if (TERR.h) { clearTimeout(applyExag.t); applyExag.t = setTimeout(buildGroundMesh, 150); }   // relief shading depends on the stretch
   layoutVolume();
   requestRender();
 }
@@ -1839,7 +2015,7 @@ async function loadBuffer(buf, label) {
     if (uc) S.gridCenter = { x: uc.x, z: uc.z };
     else if (gc && isNum(gc.x) && isNum(gc.z)) S.gridCenter = { x: gc.x, z: gc.z };
     else if (!sameSite || !S.gridCenter || label) S.gridCenter = { x: meta.focus.x, z: meta.focus.z };
-    buildMap(); updateReadout(); buildProductButtons();
+    buildMap(); updateReadout(); buildProductButtons(); applyGroundBrightness(); syncUnitsUI();
     await refresh();
     if (uc) viewStorm();
     else if (rv && rv.cam.every(isNum) && rv.target.every(isNum)) { camera.position.fromArray(rv.cam); controls.target.fromArray(rv.target); controls.update(); requestRender(); }
@@ -1947,6 +2123,7 @@ function applyUniforms() {
 // The position is used only for this view; it isn't stored (the saved view keeps the box/camera like any other view).
 let userCenter = null;   // { site, lat, lon } waiting for the nearest radar's scan to load
 const youMarker = new THREE.Group(); youMarker.visible = false; youMarker.userData.site = null; scene.add(youMarker);
+pinsReady = true;
 function projectFrom(site, lat, lon) {
   const R = 6371, d2r = Math.PI / 180, p1 = site.lat * d2r, p2 = lat * d2r, dl = (lon - site.lon) * d2r;
   const c = Math.acos(Math.min(1, Math.max(-1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl))));
@@ -1963,7 +2140,7 @@ function placeYouMarker(icao, x, z) {
   const l = makeLabel('You', '#ffffff', 3); l.position.set(0, 8.5, 0); youMarker.add(l);
   // drawn over the radar points so it stays visible inside heavy echoes
   youMarker.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; o.renderOrder = 10; } });
-  youMarker.position.set(x, 0, z); youMarker.userData.site = icao; youMarker.visible = true;
+  youMarker.position.set(x, groundY(x, z) * S.exag, z); youMarker.userData.site = icao; youMarker.visible = true;
 }
 
 function viewStorm() {
@@ -2164,8 +2341,9 @@ $('toggle-panel').onclick = () => {
 // units
 const GRID_TAGS = { 60: ' (sharpest)', 480: ' (whole range)' };
 function syncUnitsUI() {
-  $('ground').value = S.ground; $('groundb-wrap').hidden = !BASEMAPS[S.ground];
-  if (BASEMAPS[S.ground]) { $('groundb').value = S.groundB[S.ground]; $('groundb-out').textContent = Math.round(S.groundB[S.ground] * 100) + '%'; }
+  $('ground').value = S.ground; $('groundb-wrap').hidden = $('autob-wrap').hidden = !BASEMAPS[S.ground];
+  $('autob').checked = S.autoB; $('terrain').checked = S.terrain;
+  if (BASEMAPS[S.ground]) { const b = groundBright(); $('groundb').value = b; $('groundb-out').textContent = Math.round(b * 100) + '%' + (S.autoB ? ' auto' : ''); }
   document.querySelectorAll('#u-dist button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.dist)));
   document.querySelectorAll('#u-height button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.height)));
   document.querySelectorAll('#u-vel button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.u === S.units.vel)));
@@ -2181,7 +2359,10 @@ document.querySelectorAll('#u-dist button').forEach(b => b.onclick = () => setUn
 document.querySelectorAll('#u-height button').forEach(b => b.onclick = () => setUnits('height', b.dataset.u));
 document.querySelectorAll('#u-vel button').forEach(b => b.onclick = () => setUnits('vel', b.dataset.u));
 $('ground').onchange = (e) => { S.ground = e.target.value; syncUnitsUI(); savePrefs(); buildGroundMap(); };
-$('groundb').addEventListener('input', (e) => { if (BASEMAPS[S.ground]) { S.groundB[S.ground] = +e.target.value; $('groundb-out').textContent = Math.round(S.groundB[S.ground] * 100) + '%'; } applyGroundBrightness(); savePrefs(); });
+// moving the slider takes over from the automatic day/night brightness
+$('groundb').addEventListener('input', (e) => { if (BASEMAPS[S.ground]) { S.autoB = false; S.groundB[S.ground] = +e.target.value; syncUnitsUI(); } applyGroundBrightness(); savePrefs(); });
+$('autob').addEventListener('change', (e) => { S.autoB = e.target.checked; syncUnitsUI(); applyGroundBrightness(); savePrefs(); });
+$('terrain').addEventListener('change', (e) => { S.terrain = e.target.checked; savePrefs(); loadTerrain(); });
 // nearest radar from the device's location (asked only when the button is tapped; the position stays on the device)
 function nearestSite(lat, lon) {
   const d2r = Math.PI / 180; let best = null;
