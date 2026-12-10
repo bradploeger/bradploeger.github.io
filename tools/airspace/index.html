@@ -314,7 +314,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
     <details class="sec" id="g-about">
       <summary><h2>About</h2></summary>
       <div class="body">
-        <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
+        <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft with FAA flight-plan data shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others. Aircraft without one are shown where they were last reported; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
         <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
         <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
       </div>
@@ -1832,16 +1832,14 @@ function alongPath(pts, t, out) {
   for (let k = 0; k < 3; k++) out[k] = a[k + 1] + (b[k + 1] - a[k + 1]) * f;
   return out;
 }
-// Current display position: along the forecast path if there is one, otherwise dead-reckoned (live data only).
+// Current display position: along the forecast path when the feed sends one (it does only for aircraft
+// with FAA flight-plan route data), otherwise exactly where the aircraft was last reported. No dead reckoning.
 function acPos(o, now, out) {
-  const s = Math.max(0, (now - o.t0) / 1000);
-  if (AC.live && o.path) return alongPath(o.path, Math.min(s, 60), out);
-  let x = o.x, z = o.z, ft = o.ft;
-  if (AC.live && !o.ground && o.gs > 0 && o.dir != null) {
-    const dt = Math.min(s, 40), km = o.gs * KM_PER_NMI / 3600 * dt;
-    x += Math.sin(o.dir) * km; z -= Math.cos(o.dir) * km; ft += o.vs / 60 * dt;
+  if (AC.live && o.path) {
+    const s = Math.max(0, (now - o.t0) / 1000);
+    return alongPath(o.path, Math.min(s, o.path[o.path.length - 1][0]), out);
   }
-  out[0] = x; out[1] = ft; out[2] = z; return out;
+  out[0] = o.x; out[1] = o.ft; out[2] = o.z; return out;
 }
 // Which way the model points: along the way it is moving in the scene (a turn is spread over a few seconds), else the reported track.
 // Pitch follows the climb as drawn, including the height stretch, so the nose lines up with the trail and the forecast path.
@@ -1849,7 +1847,7 @@ const pa = [0, 0, 0], pb = [0, 0, 0];
 function acAttitude(o, now, out) {
   let hdg = o.dir, pitch = 0;
   if (AC.live && o.path) {
-    const s = Math.min(60, Math.max(0, (now - o.t0) / 1000));
+    const s = Math.min(o.path[o.path.length - 1][0], Math.max(0, (now - o.t0) / 1000));
     alongPath(o.path, s - 8, pa); alongPath(o.path, s + 8, pb);
     const dx = pb[0] - pa[0], dz = pb[2] - pa[2], d = Math.hypot(dx, dz);
     if (d > 0.1) { hdg = Math.atan2(dx, -dz); pitch = Math.atan2((pb[1] - pa[1]) * KM_PER_FT * S.exag, d); }
@@ -1880,24 +1878,13 @@ FC.bits = Array.from({ length: PATH_BITS }, () => [[5, 0x050a12, 0.7], [2.4, 0xf
 // The path ahead from now: the feed's forecast, then a straight line out to 30 minutes unless the aircraft lands first.
 // Returns { pts: [[seconds from now, x, ft, z, expected error in km or NaN], ...], how, until, solid, lands } or null for an aircraft that isn't going anywhere.
 function forecastOf(o, now) {
-  if (o.ground) return null;
+  // Forecasts come only from FAA flight-plan route data, which the feed sends as a path; no path, no forecast.
+  if (o.ground || !AC.live || !o.path) return null;
   const s = AC.live ? Math.max(0, (now - o.t0) / 1000) : 0, start = acPos(o, now, [0, 0, 0]), pts = [[0, ...start, 0]], fa = o.a.forecast || {};
-  let how = 'straight', solid = 0;
-  if (AC.live && o.path) {
-    how = fa.route ? 'route' : 'track';
-    for (const p of o.path) if (p[0] > s + 1) pts.push([p[0] - s, p[1], p[2], p[3], p[4]]);
-    solid = pts[pts.length - 1][0];
-  }
-  const down = AC.live && isNum(fa.arrive_s) ? Math.max(1, fa.arrive_s - s) : Infinity;   // expected landing
-  if (solid < PATH_S - 60 && down > solid + 60) {
-    const e = pts[pts.length - 1], n = o.path && o.path.length, u = n ? o.path[n - 2] : null, v = n ? o.path[n - 1] : null, rest = PATH_S - e[0];
-    let hdg = o.dir, kms = o.gs * KM_PER_NMI / 3600, fps = o.vs / 60;
-    if (AC.live && u) { hdg = Math.atan2(v[1] - u[1], u[3] - v[3]); kms = Math.hypot(v[1] - u[1], v[3] - u[3]) / (v[0] - u[0]); fps = 0; }
-    if (hdg != null && kms > 0.008) {
-      const climb = Math.min(120, rest);   // hold the climb or descent for 2 minutes, then level
-      for (const t of [climb, rest]) pts.push([e[0] + t, e[1] + Math.sin(hdg) * kms * t, Math.min(TOP_FT, Math.max(0, e[2] + fps * climb)), e[3] - Math.cos(hdg) * kms * t, NaN]);
-    }
-  }
+  const how = fa.route === false ? 'track' : 'route';
+  for (const p of o.path) if (p[0] > s + 1) pts.push([p[0] - s, p[1], p[2], p[3], p[4]]);
+  const solid = pts[pts.length - 1][0];
+  const down = isNum(fa.arrive_s) ? Math.max(1, fa.arrive_s - s) : Infinity;   // expected landing
   const q = pts.filter((p, i) => !i || p[0] > pts[i - 1][0]);
   const cut = (i, k) => { const a = q[i - 1], b = q[i]; q.length = i; q.push(a.map((v, n) => v + (b[n] - v) * k)); };
   let lands = false;
