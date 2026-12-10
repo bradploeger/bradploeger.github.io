@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grand ATLien Voices</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Record a set of sentences in your own voice to build a text-to-speech voice for the rafting game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly field kit, calm and clear, like a trip leader's clipboard
+   IDEA: a river log; each sentence is a mile marker on the way downstream
+   PICTURE: the prompt card itself, big type, with a live level meter as a canyon river line
+   COLOUR and TYPE: Redwall red, schist dark, Colorado green; Barlow Semi Condensed + Barlow
+   LAYOUT: one calm column; setup, then the recording deck, then export */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe6,#17120f);--card:light-dark(#fffaf4,#231b16);--ink:light-dark(#2a1d16,#f3e9df);--mute:light-dark(#7a6457,#b29d8f);--red:#b4472a;--green:#2f8f7b;--line:light-dark(#e4d4c4,#3a2e26);--warn:#d48a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;text-wrap:balance}
+h2{font-size:24px;margin:0 0 10px}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.go{background:var(--green);border-color:var(--green);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+input,select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.mute{color:var(--mute)}.small{font-size:14px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:linear-gradient(180deg,#7c2f1c 0%,#b4472a 55%,#c9693f 100%);color:#fff6ee;position:relative;overflow:hidden}
+header .wrap{position:relative;z-index:1;padding-top:36px;padding-bottom:110px}
+header h1{font-size:clamp(34px,6vw,52px);margin:0 0 8px}
+header p{max-width:60ch;margin:0;font-size:17px;color:#ffe9da}
+header svg{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:120px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Grand ATLien Voices</h1>
+    <p>Read some sentences out loud and you'll get a voice for the rafting game. You'll also get your own voice file to keep. It takes about 5 minutes for a quick clone, or around 30 minutes for a full voice. You can stop at any point and come back later.</p>
+  </div>
+  <svg viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 40 L120 52 L180 30 L300 48 L380 22 L470 44 L560 26 L650 50 L760 20 L860 46 L960 28 L1060 48 L1200 30 L1200 120 L0 120Z" fill="#5a2416" opacity=".55"/>
+    <path d="M0 70 L90 62 L200 80 L320 60 L430 78 L540 58 L660 82 L780 62 L900 80 L1010 64 L1120 78 L1200 66 L1200 120 L0 120Z" fill="#3b1a12" opacity=".8"/>
+    <path id="river" d="M0 104 C150 94 300 112 450 102 S750 92 900 104 S1100 110 1200 100 L1200 120 L0 120Z" fill="#2f8f7b"/>
+  </svg>
+</header>
+
+<main class="wrap">
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:-58px;position:relative;z-index:2}
+.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.step b{display:block;font-family:"Barlow Semi Condensed";font-size:18px}
+.step span{font-size:14px;color:var(--mute)}
+.step.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+@media(max-width:600px){.steps{grid-template-columns:1fr}}
+</style>
+<div class="steps" id="steps">
+  <div class="step on" data-s="setup"><b>1 · Put in</b><span>Name, mic, room check</span></div>
+  <div class="step" data-s="rec"><b>2 · Run the river</b><span>Read the sentences</span></div>
+  <div class="step" data-s="out"><b>3 · Take out</b><span>Download and send</span></div>
+</div>
+
+<section id="setup" class="panel">
+  <h2>Put in</h2>
+  <p class="mute small" style="margin-top:0">Find a quiet room with soft stuff around, like a couch, a bed or a closet full of clothes. Bathrooms and kitchens echo. Sit about a hand's width from the mic. A headset or USB mic beats a laptop mic, but any mic works.</p>
+  <label for="name"><b>Your name</b></label>
+  <input id="name" autocomplete="name" placeholder="First and last name">
+  <div style="height:12px"></div>
+  <div class="row">
+    <button id="micBtn" class="primary">Turn on microphone</button>
+    <select id="micSel" class="hidden" style="flex:1 1 220px;width:auto" aria-label="Microphone"></select>
+  </div>
+  <p id="micMsg" class="small mute"></p>
+  <div id="checkBox" class="hidden">
+    <div class="meter"><i id="lvl"></i></div>
+    <p class="small mute">Say something and watch the bar. Normal talking should land in the green and never hit the red end.</p>
+    <div class="row"><button id="roomBtn">Check room noise (3 seconds of quiet)</button><span id="roomMsg" class="small"></span></div>
+  </div>
+</section>
+
+<style>
+.meter{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line) 0 60%,color-mix(in srgb,var(--green) 25%,var(--line)) 60% 88%,color-mix(in srgb,var(--red) 30%,var(--line)) 88%);overflow:hidden;margin:14px 0 6px}
+.meter i{display:block;height:100%;width:0;background:var(--green);transition:width .06s linear}
+.meter i.hot{background:var(--red)}
+</style>
+
+<section id="consent" class="panel hidden">
+  <h2>Your OK, in your voice</h2>
+  <p class="small mute" style="margin-top:0">This recording is only kept as a record that you agreed. It isn't used to train the voice. Read this once:</p>
+  <p class="big" id="consentText" style="font-size:22px"></p>
+  <div class="row"><button id="cRec" class="primary">Record</button><button id="cPlay" disabled>Play back</button><span id="cMsg" class="small"></span></div>
+</section>
+
+<style>
+.deck .meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.prompt{font-family:"Barlow Semi Condensed";font-size:clamp(26px,4.4vw,38px);line-height:1.2;margin:14px 0 6px;min-height:3.6em}
+.prog{height:8px;border-radius:4px;background:var(--line);position:relative;margin:10px 0 4px}
+.prog i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--green)}
+.prog .mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.status{min-height:24px;font-size:15px}
+.status.bad{color:var(--red)}.status.ok{color:var(--green)}.status.warn{color:var(--warn)}
+.rec{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--red) 25%,transparent)}}
+.keys{font-size:13px;color:var(--mute);margin-top:12px}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:inherit}
+</style>
+<section id="deck" class="panel deck hidden">
+  <div class="meta"><span id="pos"></span><span id="setLbl"></span></div>
+  <div class="prog" id="prog"><i id="progBar"></i><span class="mark" id="mark" title="Quick clone is done here"></span></div>
+  <div class="meta"><span id="doneLbl"></span><span>Red line: enough for a quick clone</span></div>
+  <p class="prompt" id="prompt" aria-live="polite"></p>
+  <div class="meter"><i id="lvl2"></i></div>
+  <p class="status" id="status"></p>
+  <div class="row">
+    <button id="recBtn" class="primary">Record</button>
+    <button id="playBtn" disabled>Play</button>
+    <button id="prevBtn">Back</button>
+    <button id="nextBtn" class="go">Next</button>
+    <button id="skipBtn" title="Jump to the next sentence you haven't recorded">Next unrecorded</button>
+  </div>
+  <p class="keys"><kbd>Space</kbd> record or stop · <kbd>Enter</kbd> next · <kbd>←</kbd> back · <kbd>P</kbd> play. Read it the way you'd say it on the river, not like a news anchor. If you stumble, just record it again.</p>
+</section>
+
+<section id="out" class="panel hidden">
+  <h2>Take out</h2>
+  <p id="outMsg" style="margin-top:0"></p>
+  <div class="row"><button id="zipBtn" class="go">Download my voice pack (.zip)</button><span id="zipMsg" class="small mute"></span></div>
+  <p class="small mute">Send the zip to Brad by email, Google Drive or Dropbox, whatever works. Everything stays on this computer until you send it. Nothing gets uploaded. Your recordings are saved in this browser, so you can come back on this same computer to add more and download again.</p>
+  <details class="small"><summary>What's in the zip</summary>
+    <p class="mute"><code>wavs/</code> one clean 22,050 Hz mono WAV per sentence · <code>metadata.csv</code> the text for each clip (the LJSpeech layout that Piper training uses) · <code>reference.wav</code> about 15 seconds of your best clips, for instant cloning tools such as Chatterbox · <code>consent.wav</code> and <code>info.json</code> your agreement and recording details.</p>
+  </details>
+  <details class="small"><summary>Start over</summary>
+    <p class="mute">This deletes every recording for this name in this browser.</p>
+    <button id="wipeBtn">Delete my recordings</button> <span id="wipeMsg"></span>
+  </details>
+</section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const SR_OUT = 22050, QUICK = 30;
+const CONSENT = n => `My name is ${n || "(your name)"}. I'm recording my voice so a voice model can be made from it and used for a character in Brad Ploeger's rafting game, and I'm keeping a copy of that voice for myself.`;
+
+// Original sentences: the first 30 give broad sound coverage for a quick clone; the rest round out a full voice.
+const P = [
+"The quick brown fox jumped over the lazy dog sleeping by the warm fire.",
+"Forward two! Dig in, everybody, dig in hard!",
+"She asked whether the bridge would still be open on Thursday morning.",
+"Lava Falls is the rapid everybody talks about the whole way down the canyon.",
+"How much does a gallon of fresh milk cost these days?",
+"Get down! Hold onto the perimeter line and keep your feet up!",
+"My uncle measured the shadow of the giant oak at exactly noon.",
+"We camped below the Little Colorado, where the water runs a pale turquoise blue.",
+"Please put your thumb over the T grip, not wrapped around the shaft.",
+"Judge Vaughn rejected the zealous lawyer's sixth request without a word.",
+"Back paddle! Back paddle! Okay, everybody stop.",
+"Children giggled as the puppy chased bubbles across the yellow kitchen floor.",
+"If you fall out, float on your back with your toes pointed downstream.",
+"Three hundred and sixty-five days a year, the river keeps on rolling.",
+"Is this your first time on white water, or have you done this before?",
+"The thick fog rolled through the valley and hid the church steeple.",
+"High side! Everybody to the left tube, right now!",
+"Measure twice and cut once, my grandfather always said.",
+"Crystal Rapid changed overnight after a flash flood back in nineteen sixty-six.",
+"Would you rather hike out at Bright Angel or stay for the whole trip?",
+"The shrewd merchant charged a small fortune for the shiny brass watch.",
+"Left side back, right side forward. Nice, now all forward.",
+"Thank you so much for coming out with us today. You did great.",
+"A gentle breeze pushed the sailboat past the jagged, rocky shore.",
+"Who wants to hear the story about the time the cooler floated away?",
+"Drink some water, put on sunscreen, and keep your hat tied down.",
+"The orchestra played Beethoven while the audience held its breath.",
+"Okay, that one was big. Is everybody all right? Count off for me.",
+"Exactly eighty-eight pounds of jerky went missing from the pantry.",
+"Hermit has a fifth wave that will stand you straight up if you hit it wrong.",
+"The ancient map showed a hidden path through the purple mountains.",
+"Hold on! Hold on! Okay, we're through. Way to go, team!",
+"He couldn't decide between the blue shirt and the green jacket.",
+"We'll eddy out on river left and scout the rapid from the rocks.",
+"Squirrels bury thousands of nuts each fall and forget where most of them are.",
+"Paddles up! Give me a high five with those paddles.",
+"Grab the strap on her life jacket and pull her in with your whole body.",
+"Why does the moon look so much bigger when it's sitting low on the horizon?",
+"The Redwall limestone glowed orange in the last light of the evening.",
+"Stop, everybody stop paddling and let the current do the work.",
+"Quiet voices carried across the frozen lake in the early winter dawn.",
+"Did you remember to pack the dry bag with your phone and your keys?",
+"Granite and Hance will both test you, but Sockdolager is pure fun.",
+"Rachel judged the pie contest and gave first prize to the cherry pie.",
+"Swimmer! Throw bag! Get the rope to him, now!",
+"A tremendous thunderstorm knocked the power out for half the county.",
+"On the count of three, we lift the boat and carry it to the trailer.",
+"The vivid paintings in the museum show farm life from long ago.",
+"Bedrock splits the river in two, and you really want to go right.",
+"Have you ever seen a bighorn sheep up close? They're amazing climbers.",
+"I'll bet you a cold drink that the next rapid soaks every one of us.",
+"The young pilot checked the gauges twice before takeoff.",
+"Lean in! Lean in, all the way into the boat!",
+"Owls hunt at night, gliding silently above the dark meadow.",
+"Nantahala Falls is the big one at the end of the day on the Nantahala.",
+"What time did you say the shuttle bus leaves the take out?",
+"Thousands of stars shimmered above the canyon walls after midnight.",
+"Keep your elbows in and your helmet strap snug under your chin.",
+"Joyce enjoyed the outdoor concert despite the noisy crowd.",
+"There's no such thing as a dry trip, so you might as well enjoy it.",
+"Wow, look at that waterfall coming off the cliff on river right!",
+"The judge's verdict surprised everyone in the crowded courtroom.",
+"Upper Ocoee was built for the Olympics, and the water still feels like it.",
+"Maybe we should wait for the other boats before we run this one.",
+"The zebra galloped past the giraffe at the edge of the watering hole.",
+"Feet up, butt down, and look downstream for where you want to go.",
+"Each autumn the maple trees turn brilliant shades of red and gold.",
+"Broken Nose has a ledge you have to hit square, or it'll spin you.",
+"Could you hand me that bowline and the carabiner by your foot?",
+"Pleasure and treasure both rhyme with measure, but not with sure.",
+"Sit on the outside of the boat, not on the floor. That's the rule.",
+"The clock in the hallway chimed twelve times and then went silent.",
+"All right folks, this is the last rapid before lunch.",
+"Our neighbor's dog barks at every truck that rumbles down the road.",
+"Pattons Run is short, but plenty of people end up swimming there.",
+"Hey, do you know why they call that one Double Trouble?",
+"A ripe peach tastes best when it's still warm from the summer sun.",
+"Tablesaw is right there, so let's line up left and punch it.",
+"The engineer explained how the bridge flexes slightly in strong winds.",
+"Hard forward! Harder! Don't stop paddling until I tell you!",
+"She whispered the secret, and he promised never to repeat it.",
+"In Santa Elena Canyon the walls go straight up fifteen hundred feet.",
+"Who's ready for a swim? This next stretch is calm enough to float.",
+"A flock of geese flew south in a long, wavering line.",
+"Okay team, we're going to run the tongue and then cut hard right.",
+"My grandmother's quilt has a patch from every dress she ever made.",
+"Rockslide is a maze of boulders as big as houses.",
+"The judge, the jury, and the jester all joined the jolly parade.",
+"Watch out for that rock! Right turn, right turn!",
+"Fresh bread and strong coffee make the best breakfast on the beach.",
+"Don't worry about it. Everybody swims eventually, even the guides.",
+"The fisherman cast his line into the swirling, muddy water.",
+"Deubendorff is long and rocky, so stay with me through the whole thing.",
+"Is anybody cold? Raise your hand if you want a splash jacket.",
+"Bright lights flickered in the window of the old general store.",
+"Let's take a quick break. Go ahead and stretch your legs.",
+"The squeaky wheel on the shopping cart drove everyone crazy.",
+"Upset Rapid got its name from a boat that flipped there long ago.",
+"Look at me, not at the rapid. Trust me, I've done this a thousand times.",
+"Every evening the bats came out to hunt above the river.",
+"Hey, nice paddling. You all are the best crew I've had all week.",
+"The heavy truck groaned as it climbed the steep mountain road.",
+"Hell Hole will grab you if you're sideways, so keep us straight.",
+"Should we put the ice in the blue cooler or the white one?",
+"Jim's yellow kayak was wedged between two boulders after the flood.",
+"Ready? Here we go. Forward three and then we'll see what happens.",
+"Butterflies drifted lazily over the wildflowers in the meadow.",
+"Look upstream for the other boats before you peel out of the eddy.",
+"I had no idea how loud a rapid sounds until I was standing next to it.",
+"The vintage car show drew thousands of visitors to the old fairgrounds.",
+"Grapevine and Horn Creek come up quick after Sockdolager, so stay sharp.",
+"Rain hammered the tin roof all night long, and nobody slept.",
+"Turn around and face downstream. We're going backwards into this one.",
+"The scientist peered through her microscope at the tiny organisms.",
+"Badger Creek is the first real rapid, and it's a wake up call.",
+"Would anybody like to try guiding for a while on the flat water?",
+"A thin layer of frost covered the windshield before sunrise.",
+"Easy, easy. Just a little forward, and then we hold right here.",
+"The museum's dinosaur skeleton towers over the visitors below.",
+"What's the best thing you've ever eaten on a camping trip?",
+"House Rock Rapid has a hole on the left that you don't want any part of.",
+"The children built a fort out of blankets, chairs, and couch cushions.",
+"Let go of the rope! Let it go and swim to the boat!",
+"Thunder echoed off the cliffs long after the lightning had faded.",
+"Powerhouse is the last one, so give it everything you've got left.",
+"Okay, raise your paddle if you want to go again tomorrow.",
+"The wise old tortoise crossed the road one slow step at a time.",
+"I've been guiding since two thousand and one, and I still love it.",
+"Soap Creek gets your attention early, so tighten up those life jackets.",
+"A cool mist drifted up from the falls and soaked our shirts.",
+"Brace! Brace! Okay, we're good. Everybody's still in the boat.",
+"Cut Bait isn't hard, but it'll surprise you if you aren't paying attention.",
+"The marching band practiced every afternoon on the dusty field.",
+"Here's the thing about rivers: they never run the same way twice.",
+"Is that a heron over there, standing perfectly still in the shallows?",
+"Welcome to the river. I'm your guide, and I'll be with you all day.",
+"See you downstream, and thanks for paddling with me."
+];
+
+const $ = id => document.getElementById(id);
+const st = {stream:null, ctx:null, src:null, an:null, proc:null, chunks:null, recording:null, noise:0.002, i:0, name:"", done:new Set(), consent:false};
+
+// ---- storage (IndexedDB, best effort) ----
+let dbp = null;
+function db(){ if(!dbp) dbp = new Promise((res,rej)=>{ try{ const r=indexedDB.open("grand-atlien-voices",1); r.onupgradeneeded=()=>r.result.createObjectStore("clips"); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);}catch(e){rej(e)} }); return dbp; }
+async function put(k,v){ try{ const d=await db(); await new Promise((res,rej)=>{const t=d.transaction("clips","readwrite");t.objectStore("clips").put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);}); return true;}catch(e){ return false; } }
+async function get(k){ try{ const d=await db(); return await new Promise((res,rej)=>{const r=d.transaction("clips").objectStore("clips").get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); }catch(e){ return undefined; } }
+async function keys(){ try{ const d=await db(); return await new Promise((res,rej)=>{const r=d.transaction("clips").objectStore("clips").getAllKeys();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); }catch(e){ return []; } }
+async function del(k){ try{ const d=await db(); await new Promise(res=>{const t=d.transaction("clips","readwrite");t.objectStore("clips").delete(k);t.oncomplete=res;t.onerror=res;}); }catch(e){} }
+const ls = { get:k=>{try{return localStorage.getItem(k)}catch(e){return null}}, set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}} };
+const slug = n => (n||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "speaker";
+const key = id => slug(st.name)+":"+id;
+const pid = i => "cv_"+String(i+1).padStart(4,"0");
+
+// ---- audio ----
+async function openMic(deviceId){
+  if(st.stream) st.stream.getTracks().forEach(t=>t.stop());
+  const audio = {echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1};
+  if(deviceId) audio.deviceId = {exact:deviceId};
+  st.stream = await navigator.mediaDevices.getUserMedia({audio});
+  if(!st.ctx) st.ctx = new (window.AudioContext||window.webkitAudioContext)();
+  if(st.ctx.state==="suspended") await st.ctx.resume();
+  if(st.src) st.src.disconnect();
+  st.src = st.ctx.createMediaStreamSource(st.stream);
+  st.an = st.ctx.createAnalyser(); st.an.fftSize = 1024;
+  st.proc = st.ctx.createScriptProcessor(4096,1,1);
+  st.proc.onaudioprocess = e => { if(st.chunks) st.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  const mute = st.ctx.createGain(); mute.gain.value = 0;
+  st.src.connect(st.an); st.src.connect(st.proc); st.proc.connect(mute); mute.connect(st.ctx.destination);
+  meterLoop();
+}
+let raf = 0;
+function meterLoop(){
+  cancelAnimationFrame(raf);
+  const buf = new Float32Array(st.an.fftSize);
+  const tick = () => {
+    st.an.getFloatTimeDomainData(buf);
+    let pk=0; for(const v of buf){ const a=Math.abs(v); if(a>pk) pk=a; }
+    const db = 20*Math.log10(pk+1e-9), w = Math.max(0,Math.min(100,(db+60)/60*100));
+    for(const el of [$("lvl"),$("lvl2")]){ el.style.width=w+"%"; el.classList.toggle("hot", pk>0.95); }
+    raf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+function startCapture(){ st.chunks = []; }
+function stopCapture(){
+  const c = st.chunks || []; st.chunks = null;
+  const n = c.reduce((s,a)=>s+a.length,0), out = new Float32Array(n);
+  let o=0; for(const a of c){ out.set(a,o); o+=a.length; }
+  return out;
+}
+function rms(a,s,e){ let t=0; for(let i=s;i<e;i++) t+=a[i]*a[i]; return Math.sqrt(t/Math.max(1,e-s)); }
+function analyze(x, sr){
+  let pk=0; for(const v of x){ const a=Math.abs(v); if(a>pk) pk=a; }
+  const win = Math.round(sr*0.02), thr = Math.max(st.noise*4, 0.008);
+  let a=-1,b=-1;
+  for(let i=0;i+win<=x.length;i+=win){ if(rms(x,i,i+win)>thr){ if(a<0) a=i; b=i+win; } }
+  if(a<0) return {empty:true, pk};
+  const pad = Math.round(sr*0.15);
+  const s = Math.max(0,a-pad), e = Math.min(x.length,b+pad);
+  return {empty:false, pk, clip:x.slice(s,e), dur:(e-s)/sr};
+}
+async function resample(x, sr){
+  if(sr===SR_OUT) return x;
+  const len = Math.ceil(x.length*SR_OUT/sr);
+  const off = new OfflineAudioContext(1,len,SR_OUT);
+  const b = off.createBuffer(1,x.length,sr); b.copyToChannel(x,0);
+  const s = off.createBufferSource(); s.buffer=b; s.connect(off.destination); s.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+function wav(x, sr){
+  const b = new ArrayBuffer(44+x.length*2), v = new DataView(b);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,"RIFF"); v.setUint32(4,36+x.length*2,true); w(8,"WAVE"); w(12,"fmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,"data"); v.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++){ const s=Math.max(-1,Math.min(1,x[i])); v.setInt16(44+i*2, s<0?s*0x8000:s*0x7fff, true); }
+  return new Blob([b],{type:"audio/wav"});
+}
+let player = null;
+function play(blob){
+  try{ if(player){ player.pause(); URL.revokeObjectURL(player.src); } player = new Audio(URL.createObjectURL(blob)); player.play().catch(()=>{}); }catch(e){}
+}
+
+// ---- setup ----
+$("name").value = ls.get("cv-name") || "";
+$("name").addEventListener("input", ()=>{ st.name=$("name").value.trim(); ls.set("cv-name",st.name); $("consentText").textContent=CONSENT(st.name); });
+st.name = $("name").value.trim(); $("consentText").textContent = CONSENT(st.name);
+
+$("micBtn").addEventListener("click", async ()=>{
+  if(!st.name){ $("micMsg").textContent="Type your name first, so your recordings get saved under it."; $("name").focus(); return; }
+  if(!navigator.mediaDevices?.getUserMedia){ $("micMsg").textContent="This browser can't use the microphone here. Open this page in Chrome, Edge, Firefox or Safari from a normal file or https:// address."; return; }
+  try{
+    await openMic(ls.get("cv-mic")||undefined);
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    const cur = st.stream.getAudioTracks()[0].getSettings().deviceId;
+    const sel = $("micSel"); sel.innerHTML="";
+    devs.forEach((d,i)=>{ const o=document.createElement("option"); o.value=d.deviceId; o.textContent=d.label||("Microphone "+(i+1)); if(d.deviceId===cur) o.selected=true; sel.appendChild(o); });
+    sel.classList.remove("hidden"); $("micBtn").textContent="Microphone on"; $("micBtn").disabled=true;
+    $("micMsg").textContent = "Microphone is on. Recording at "+st.ctx.sampleRate+" Hz, saved as "+SR_OUT+" Hz.";
+    $("checkBox").classList.remove("hidden");
+    await loadProgress();
+    showRecording();
+  }catch(e){
+    $("micMsg").textContent = "Couldn't turn on the microphone ("+(e.name||"error")+"). Check that you allowed it in the browser's address bar, then try again.";
+  }
+});
+$("micSel").addEventListener("change", async e=>{ ls.set("cv-mic",e.target.value); try{ await openMic(e.target.value); }catch(err){ $("micMsg").textContent="That microphone didn't start. Pick another."; } });
+
+$("roomBtn").addEventListener("click", ()=>{
+  $("roomBtn").disabled=true; $("roomMsg").className="small"; $("roomMsg").textContent="Stay quiet…";
+  startCapture();
+  setTimeout(()=>{
+    const x = stopCapture(); const r = rms(x,0,x.length); st.noise = r;
+    const db = 20*Math.log10(r+1e-9);
+    let msg, cls;
+    if(db < -60){ msg="Very quiet room, perfect."; cls="ok"; }
+    else if(db < -48){ msg="Quiet enough, good to go."; cls="ok"; }
+    else if(db < -40){ msg="A little noisy. Turn off fans or the AC if you can."; cls="warn"; }
+    else { msg="Too noisy. Try a quieter room or move closer to the mic."; cls="bad"; }
+    $("roomMsg").textContent = msg+" ("+db.toFixed(0)+" dBFS)"; $("roomMsg").className="small status "+cls;
+    $("roomBtn").disabled=false; ls.set("cv-noise:"+slug(st.name), String(r));
+  }, 3000);
+});
+
+async function loadProgress(){
+  const ks = await keys(), pre = slug(st.name)+":";
+  st.done = new Set(ks.filter(k=>k.startsWith(pre)).map(k=>k.slice(pre.length)));
+  st.consent = st.done.has("consent"); st.done.delete("consent");
+  const n = parseFloat(ls.get("cv-noise:"+slug(st.name))); if(n>0) st.noise=n;
+  const saved = parseInt(ls.get("cv-pos:"+slug(st.name))||"0",10);
+  st.i = Math.min(P.length-1, Math.max(0, isNaN(saved)?0:saved));
+}
+
+function showRecording(){
+  $("consent").classList.remove("hidden");
+  if(st.consent){ $("cMsg").textContent="Recorded. Thank you."; $("cMsg").className="small status ok"; $("cPlay").disabled=false; }
+  $("deck").classList.remove("hidden"); $("out").classList.remove("hidden");
+  for(const s of document.querySelectorAll(".step")) s.classList.toggle("on", s.dataset.s!=="setup");
+  render();
+}
+
+// ---- consent ----
+let cRec=false;
+$("cRec").addEventListener("click", async ()=>{
+  if(!cRec){ cRec=true; startCapture(); $("cRec").textContent="Stop"; $("cRec").classList.add("rec"); $("cMsg").textContent="Recording…"; $("cMsg").className="small"; return; }
+  cRec=false; $("cRec").textContent="Record again"; $("cRec").classList.remove("rec");
+  const r = analyze(stopCapture(), st.ctx.sampleRate);
+  if(r.empty || r.dur<3){ $("cMsg").textContent="That was too short. Please read the whole statement."; $("cMsg").className="small status bad"; return; }
+  const blob = wav(await resample(r.clip, st.ctx.sampleRate), SR_OUT);
+  const ok = await put(key("consent"), {blob, text:CONSENT(st.name), at:new Date().toString()});
+  st.consent=true; $("cPlay").disabled=false;
+  $("cMsg").textContent = ok ? "Saved. Thank you." : "Recorded, but this browser can't save it. Download your zip before you close the page.";
+  $("cMsg").className = "small status "+(ok?"ok":"warn");
+  if(!ok) mem.set("consent",{blob,text:CONSENT(st.name),at:new Date().toString()});
+  updateOut();
+});
+$("cPlay").addEventListener("click", async ()=>{ const r = mem.get("consent") || await get(key("consent")); if(r) play(r.blob); });
+
+// ---- recording deck ----
+const mem = new Map(); // fallback when IndexedDB is unavailable
+let recOn=false, lastBlob=null;
+function render(){
+  $("prompt").textContent = P[st.i];
+  $("pos").textContent = "Sentence "+(st.i+1)+" of "+P.length;
+  $("setLbl").textContent = st.i < QUICK ? "Quick clone set" : "Full voice set";
+  const n = st.done.size;
+  $("progBar").style.width = (n/P.length*100)+"%";
+  $("mark").style.left = (QUICK/P.length*100)+"%";
+  $("doneLbl").textContent = n+" recorded";
+  $("prevBtn").disabled = st.i===0; $("nextBtn").disabled = st.i===P.length-1;
+  const has = st.done.has(pid(st.i));
+  $("playBtn").disabled = !has; $("recBtn").textContent = has ? "Record again" : "Record";
+  setStatus(has ? "Recorded. Play it back, record it again, or go to the next one." : "", has?"ok":"");
+  ls.set("cv-pos:"+slug(st.name), String(st.i));
+  updateOut();
+}
+function setStatus(t,c){ $("status").textContent=t; $("status").className="status "+(c||""); }
+async function toggleRec(){
+  if(!st.ctx) return;
+  if(!recOn){ recOn=true; startCapture(); $("recBtn").textContent="Stop"; $("recBtn").classList.add("rec"); setStatus("Recording… read the sentence, then press Stop or Space."); return; }
+  recOn=false; $("recBtn").classList.remove("rec");
+  const r = analyze(stopCapture(), st.ctx.sampleRate);
+  if(r.empty){ $("recBtn").textContent="Record"; setStatus("I didn't hear anything. Check your mic and try again.","bad"); return; }
+  const words = P[st.i].split(/\s+/).length;
+  if(r.dur < words*0.15){ $("recBtn").textContent="Record"; setStatus("That seems too short for this sentence. Try again.","bad"); return; }
+  const blob = wav(await resample(r.clip, st.ctx.sampleRate), SR_OUT);
+  const rec = {blob, text:P[st.i], peak:r.pk, dur:r.dur, at:Date.now()};
+  if(!(await put(key(pid(st.i)), rec))) mem.set(pid(st.i), rec);
+  st.done.add(pid(st.i)); lastBlob = blob;
+  render();
+  if(r.pk > 0.98) setStatus("Saved, but it clipped (too loud). Back off the mic a little and record it again.","warn");
+  else if(r.pk < 0.08) setStatus("Saved, but it's quiet. Move closer to the mic or speak up, and record it again.","warn");
+  else setStatus("Got it ("+r.dur.toFixed(1)+" s). Press Enter for the next one.","ok");
+}
+async function playCur(){ const r = mem.get(pid(st.i)) || await get(key(pid(st.i))); if(r) play(r.blob); }
+function go(d){ if(recOn) return; st.i = Math.max(0,Math.min(P.length-1,st.i+d)); render(); }
+$("recBtn").addEventListener("click", toggleRec);
+$("playBtn").addEventListener("click", playCur);
+$("prevBtn").addEventListener("click", ()=>go(-1));
+$("nextBtn").addEventListener("click", ()=>go(1));
+$("skipBtn").addEventListener("click", ()=>{ if(recOn) return; for(let k=1;k<=P.length;k++){ const j=(st.i+k)%P.length; if(!st.done.has(pid(j))){ st.i=j; render(); return; } } setStatus("Every sentence is recorded. Nice work!","ok"); });
+document.addEventListener("keydown", e=>{
+  if($("deck").classList.contains("hidden") || e.target.matches("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+  if(e.code==="Space"){ e.preventDefault(); toggleRec(); }
+  else if(e.key==="Enter" || e.key==="ArrowRight"){ e.preventDefault(); go(1); }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); go(-1); }
+  else if(e.key==="p"||e.key==="P"){ playCur(); }
+});
+
+// ---- export ----
+function updateOut(){
+  const n = st.done.size;
+  let m;
+  if(n < 10) m = "Record at least 10 sentences to make a voice pack. The first "+QUICK+" give you a quick clone.";
+  else if(n < QUICK) m = n+" sentences recorded. That's enough for a rough clone, and "+QUICK+" makes a good one.";
+  else if(n < P.length) m = n+" sentences recorded. That's enough for a quick clone. Keep going for a full voice, or download now and come back later.";
+  else m = "All "+P.length+" sentences are recorded. That's a full voice. Thank you!";
+  if(!st.consent) m += " Please also record the short consent statement above.";
+  $("outMsg").textContent = m;
+  $("zipBtn").disabled = n < 10 || !st.consent || typeof JSZip==="undefined";
+  if(typeof JSZip==="undefined") $("zipMsg").textContent="The zip tool didn't load. Check your internet connection and reload the page.";
+}
+async function readWav(blob){ const b = await blob.arrayBuffer(); const v = new DataView(b); const n=(b.byteLength-44)/2, x=new Float32Array(n); for(let i=0;i<n;i++) x[i]=v.getInt16(44+i*2,true)/32768; return x; }
+$("zipBtn").addEventListener("click", async ()=>{
+  $("zipBtn").disabled=true; $("zipMsg").textContent="Packing…";
+  try{
+    const z = new JSZip(), wavs = z.folder("wavs"), rows=[], refParts=[]; let refLen=0;
+    const ids = P.map((_,i)=>pid(i)).filter(id=>st.done.has(id));
+    for(const id of ids){
+      const r = mem.get(id) || await get(key(id)); if(!r) continue;
+      wavs.file(id+".wav", r.blob);
+      const t = r.text.replace(/\|/g," ");
+      rows.push(id+"|"+t+"|"+t);
+      if(refLen < SR_OUT*15 && r.peak>0.08 && r.peak<0.98){ const x = await readWav(r.blob); refParts.push(x, new Float32Array(Math.round(SR_OUT*0.3))); refLen += x.length; }
+    }
+    z.file("metadata.csv", rows.join("\n")+"\n");
+    if(refParts.length){ const tot=refParts.reduce((s,a)=>s+a.length,0), ref=new Float32Array(tot); let o=0; for(const a of refParts){ ref.set(a,o); o+=a.length; } z.file("reference.wav", wav(ref,SR_OUT)); }
+    const c = mem.get("consent") || await get(key("consent"));
+    if(c){ z.file("consent.wav", c.blob); z.file("consent.txt", c.text+"\n\nRecorded: "+c.at+"\n"); }
+    const trk = st.stream?.getAudioTracks()[0];
+    z.file("info.json", JSON.stringify({speaker:st.name, clips:rows.length, total_prompts:P.length, sample_rate:SR_OUT, format:"WAV 16-bit PCM mono", capture_rate:st.ctx?.sampleRate, microphone:trk?.label||"", room_noise_dbfs:+(20*Math.log10(st.noise+1e-9)).toFixed(1), exported:new Date().toString(), layout:"LJSpeech (metadata.csv: id|text|normalized text)", tool:"Grand ATLien Voices recorder"}, null, 2));
+    z.file("README.txt", "Grand ATLien Voices pack for "+st.name+"\n\nwavs/ + metadata.csv: training data for a Piper voice (LJSpeech layout, 22050 Hz mono).\nreference.wav: about 15 seconds of clean speech for zero-shot cloning tools such as Chatterbox.\nconsent.wav / consent.txt: the speaker's recorded agreement.\n\nThis is your voice. Keep it safe and only share it with people you trust.\n");
+    const out = await z.generateAsync({type:"blob", compression:"STORE"}, m=>{ $("zipMsg").textContent="Packing… "+Math.round(m.percent)+"%"; });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(out); a.download = "grand-atlien-voices-"+slug(st.name)+".zip";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+    $("zipMsg").textContent = "Downloaded "+rows.length+" clips ("+(out.size/1048576).toFixed(1)+" MB). Send this file to Brad.";
+  }catch(e){ $("zipMsg").textContent = "Something went wrong while packing: "+(e.message||e); }
+  $("zipBtn").disabled=false;
+});
+$("wipeBtn").addEventListener("click", async ()=>{
+  if($("wipeBtn").dataset.arm!=="1"){ $("wipeBtn").dataset.arm="1"; $("wipeBtn").textContent="Click again to delete everything"; return; }
+  const pre = slug(st.name)+":"; for(const k of await keys()) if(k.startsWith(pre)) await del(k);
+  mem.clear(); st.done.clear(); st.consent=false; st.i=0; $("wipeBtn").dataset.arm=""; $("wipeBtn").textContent="Delete my recordings";
+  $("wipeMsg").textContent="Deleted."; $("cPlay").disabled=true; $("cMsg").textContent=""; render();
+});
+updateOut();
+}
+</script>
+</body>
+</html>
