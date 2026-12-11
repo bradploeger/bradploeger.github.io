@@ -27,6 +27,12 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 | Fourteen States | [`/games/fourteen-states/`](https://bradploeger.com/games/fourteen-states/) | Appalachian Trail thru-hike survival game in the spirit of The Oregon Trail: age, direction, start date and gear, then food, fuel, phone, money, health, morale and pace. One self-contained page (engine, interface, pixel art and fonts inlined); saves to the browser's local storage. Hikes dated 2023 to now use the actual daily weather, requested by the player's browser from [NASA POWER](https://power.larc.nasa.gov) (CC BY 4.0, commercial use allowed). Paid sponsor listings go in the `BIZ` list near the top of the page's first script; the comment above it explains each field |
 | The Long Roll | [`/games/the-long-roll/`](https://bradploeger.com/games/the-long-roll/) | Description page for the Civil War real-time strategy game, coming soon to Steam |
 
+## Automation
+
+| Project | Link | What it is |
+| --- | --- | --- |
+| LCARS Lights | [github.com/bradploeger/LCARS-lights](https://github.com/bradploeger/LCARS-lights) | MicroPython firmware for a Raspberry Pi Pico W driving a WS2812B LED strip: LCARS-style web control page, 61 patterns, physical on/off switch, local Alexa support, and a Home Assistant integration (installable through HACS). The card links straight to the repository; keep the trademark note under it on the home page |
+
 ## Unlisted
 
 Not linked from the home page and marked `noindex`. Share the address directly.
