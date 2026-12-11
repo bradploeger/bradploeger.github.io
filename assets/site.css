@@ -58,6 +58,7 @@ h1 { margin: 0; font: 700 clamp(40px, 8vw, 68px)/1 var(--font-display); letter-s
 .tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .tags li { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
 .more { margin: 20px 0 0; color: var(--muted); font-size: 15px; }
+.fine { margin: 10px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 
 .body .soon { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--c2); }
 
