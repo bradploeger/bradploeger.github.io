@@ -1,11 +1,10 @@
 name: Refresh TFRs
 
-# tfr.faa.gov sends no CORS headers, so the airspace viewer can't read it from the browser.
-# This job copies the current TFRs into tools/airspace/data/tfr.json, which the page loads
-# from this repo instead. It commits only when the TFR set changed.
+# The airspace viewer gets its TFRs from the TFR relay (tools/airspace/proxy/tfr-worker/).
+# This job only refreshes the fallback copy in tools/airspace/data/tfr.json, which the page uses
+# when the relay can't be reached. Run it by hand from the Actions tab. It commits only when the
+# TFR set changed. (It used to run on a schedule, which GitHub kept skipping.)
 on:
-  schedule:
-    - cron: '7,37 * * * *'   # twice an hour
   workflow_dispatch:
 
 permissions:

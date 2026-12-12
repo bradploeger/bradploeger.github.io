@@ -32,21 +32,9 @@ To check it by hand, open
 `https://airspace-relay.yourname.workers.dev/v2/point/40.64/-73.78/30` in a browser. You
 should see JSON with an `ac` list of aircraft near JFK.
 
-## Optional: keep the TFR list fresh
+## TFRs
 
-The TFR copy in this repo is refreshed by the "Refresh TFRs" GitHub workflow. GitHub runs its
-schedule on a best-effort basis and can skip hours, so the worker can start the workflow on a timer instead:
-
-1. On GitHub, create a **fine-grained personal access token** (Settings → Developer settings →
-   Personal access tokens → Fine-grained tokens) with access to only this repository and the
-   permission **Actions: Read and write**. Note its expiry date: the refresh stops when it expires.
-2. In the Cloudflare dashboard, open the worker → **Settings → Variables and Secrets → Add**,
-   type **Secret**, name `GITHUB_TOKEN`, value the token.
-3. **Settings → Trigger Events → Add → Cron Triggers**, schedule `*/30 * * * *`.
-4. Redeploy the worker with the current `worker.js` if you haven't since this section was added.
-
-Each run of the timer makes one request to GitHub. The workflow then fetches the TFRs and
-commits only when they changed. Failed starts show in the worker's logs.
+TFRs come from a separate worker, the TFR relay: see [`tfr-worker/`](tfr-worker/README.md).
 
 ## Privacy settings (required for the SkyTag app)
 
