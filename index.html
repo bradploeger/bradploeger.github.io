@@ -20,15 +20,41 @@
     <canvas class="current" aria-hidden="true"></canvas>
     <nav class="wrap topnav" aria-label="Sections">
       <a class="me" href="/">Brad Ploeger</a>
-      <div class="links"><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#iot">IoT</a><a href="#arkturis">Arkturis</a><a href="#about">About</a></div>
+      <div class="links"><a href="#about">About</a><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#iot">IoT</a><a href="#arkturis">Arkturis</a><a href="#contact">Contact</a></div>
     </nav>
     <div class="wrap hero-body">
-      <h1><span>My</span> <span>Projects</span></h1>
+      <h1 class="tagline"><span>Software</span> <span>that just</span> <span>flows.</span></h1>
       <p class="lede">I've guided white water since 2001, and I'll backpack anywhere with a trail. These days I'm in New York City, riding the 7 train and building software: storms and airspace you can spin around in 3D, an app that names the plane overhead, and games about long walks and the Civil War.</p>
-      <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a></p>
+      <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a> <a class="btn ghost" href="#contact">Contact me</a></p>
     </div>
     <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V34C60 30 96 18 150 22S238 44 300 40 392 12 460 16 560 46 640 42 742 20 812 24 920 50 1000 44 1104 14 1180 20 1300 46 1360 40 1420 30 1440 32V60Z"/></svg>
   </header>
+
+  <section class="about wrap" id="about" aria-labelledby="about-h">
+    <h2 id="about-h">About me</h2>
+    <div class="about-text">
+      <p class="big">I'm Brad Ploeger: river guide, backpacker, and the kind of guy who'd walk 500 miles to build your app.</p>
+      <p>I grew up in the Atlanta area and learned to guide on the Nantahala, my first river, and I'm checked out on the Ocoee and on the urban white water of the Chattahoochee in Columbus, Georgia. I've taken boats through Santa Elena Canyon on the Rio Grande and guided a private Grand Canyon trip from Lees Ferry to Diamond Creek. When I'm not guiding, I'm usually paddling freestyle in an open canoe.</p>
+      <p>On foot, I've walked more than 1,000 miles of the Appalachian Trail, from Springer Mountain in Georgia to the Pennsylvania line, and I'm going back for the rest. So 500 miles for the right app? That's only <em>half</em> a hike.</p>
+      <p>Off the A.T., I've hiked on top of active volcanoes, Mauna Loa and Kilauea, walked into the backcountry geyser basin at Shoshone in Yellowstone, and stood on the granite domes of Yosemite and the cliffs of the Napali Coast on Kauai. I've also paddled the Ten Thousand Islands of the Everglades.</p>
+      <p>For 13 years I was COO of Whitewater Express, until October 2025. I've run for statewide office in Georgia, I co-wrote a book on the history of Columbus, Georgia, and I went to Vanderbilt.</p>
+      <p>These days I'm based in New York City. You'll find me riding the 7 train.</p>
+      <p>Most of what's on this site started as something I wanted to exist: a way to see inside a thunderstorm, to know what just flew over, to put the places I love into a game.</p>
+    </div>
+    <aside class="side">
+      <img class="portrait" src="/assets/brad.webp" width="960" height="1200" alt="Brad Ploeger smiling on a misty forest trail, wearing a backpack">
+    <dl class="log">
+      <div><dt>Based in</dt><dd>New York City</dd></div>
+      <div><dt>Grew up</dt><dd>Atlanta area</dd></div>
+      <div><dt>Guiding since</dt><dd>2001</dd></div>
+      <div><dt>Home rivers</dt><dd>Nantahala, Ocoee, Chattahoochee</dd></div>
+      <div><dt>Big trips</dt><dd>Grand Canyon, Santa Elena Canyon</dd></div>
+      <div><dt>Appalachian Trail</dt><dd>1,000+ miles, Georgia to Pennsylvania</dd></div>
+      <div><dt>Trail name</dt><dd>Number One</dd></div>
+      <div><dt>Also explored</dt><dd>Mauna Loa, Kilauea, Yellowstone, Yosemite, Kauai, the Everglades</dd></div>
+    </dl>
+    </aside>
+  </section>
 
   <main class="wrap">
     <section class="shelf" id="tools" aria-labelledby="tools-h">
@@ -37,6 +63,41 @@
         <p>Free, in your browser. No sign-up and nothing to install.</p>
       </header>
       <ul class="tools">
+      <li>
+        <a class="tool" href="/tools/airspace/">
+          <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
+            <defs>
+              <pattern id="g3" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>
+            </defs>
+            <rect width="320" height="160" fill="url(#g3)"/>
+            <g fill="none" stroke="var(--axis)" stroke-width="1.25">
+              <ellipse cx="150" cy="128" rx="128" ry="22"/>
+              <path d="M22 128H278"/>
+            </g>
+            <g stroke="var(--c1)" stroke-width="2" stroke-linejoin="round">
+              <path d="M58 104 v-12 a92 16 0 0 1 184 0 v12 a92 16 0 0 1 -184 0 Z" fill="var(--accent-soft)" fill-opacity="0.7"/>
+              <path d="M58 92 a92 16 0 0 0 184 0" fill="none"/>
+              <path d="M96 84 v-14 a54 10 0 0 1 108 0 v14 a54 10 0 0 1 -108 0 Z" fill="var(--accent-soft)"/>
+              <path d="M96 70 a54 10 0 0 0 108 0" fill="none"/>
+              <path d="M128 64 v-30 a22 5 0 0 1 44 0 v30 a22 5 0 0 1 -44 0 Z" fill="var(--accent-soft)"/>
+              <path d="M128 34 a22 5 0 0 0 44 0" fill="none"/>
+            </g>
+            <path d="M262 46 h34 v46 h-34 Z" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="5 3"/>
+            <g fill="var(--c2)">
+              <path d="M222 30 l14 4 -14 4 3 -4 Z"/>
+              <path d="M44 56 l-13 -5 13 -3 -3 4 Z"/>
+            </g>
+            <path d="M190 36 L 214 34" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+            <path d="M46 52 L 70 58" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
+            <circle cx="150" cy="128" r="4.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.75"/><circle cx="150" cy="128" r="2" fill="var(--ink)"/>
+          </svg>
+          <div class="body">
+            <h3>Airspace 3D</h3>
+            <p>See the airspace around any US airport as 3D volumes, from Class B shelves to restricted areas and current TFRs, with aircraft flying through it at their real altitudes.</p>
+            <ul class="tags"><li>Class B–E</li><li>Special use airspace</li><li>TFRs</li><li>Live traffic</li></ul>
+          </div>
+        </a>
+      </li>
       <li>
         <a class="tool" href="/tools/grapher/">
           <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
@@ -82,41 +143,6 @@
             <h3>NEXRAD Volume Viewer</h3>
             <p>Turns a NEXRAD weather radar volume scan into a 3D model you can spin around. Pick any US radar and load the latest scan or one from the archive.</p>
             <ul class="tags"><li>Points</li><li>Volume</li><li>Reflectivity shells</li><li>Velocity &amp; dual-pol</li></ul>
-          </div>
-        </a>
-      </li>
-      <li>
-        <a class="tool" href="/tools/airspace/">
-          <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
-            <defs>
-              <pattern id="g3" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern>
-            </defs>
-            <rect width="320" height="160" fill="url(#g3)"/>
-            <g fill="none" stroke="var(--axis)" stroke-width="1.25">
-              <ellipse cx="150" cy="128" rx="128" ry="22"/>
-              <path d="M22 128H278"/>
-            </g>
-            <g stroke="var(--c1)" stroke-width="2" stroke-linejoin="round">
-              <path d="M58 104 v-12 a92 16 0 0 1 184 0 v12 a92 16 0 0 1 -184 0 Z" fill="var(--accent-soft)" fill-opacity="0.7"/>
-              <path d="M58 92 a92 16 0 0 0 184 0" fill="none"/>
-              <path d="M96 84 v-14 a54 10 0 0 1 108 0 v14 a54 10 0 0 1 -108 0 Z" fill="var(--accent-soft)"/>
-              <path d="M96 70 a54 10 0 0 0 108 0" fill="none"/>
-              <path d="M128 64 v-30 a22 5 0 0 1 44 0 v30 a22 5 0 0 1 -44 0 Z" fill="var(--accent-soft)"/>
-              <path d="M128 34 a22 5 0 0 0 44 0" fill="none"/>
-            </g>
-            <path d="M262 46 h34 v46 h-34 Z" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="5 3"/>
-            <g fill="var(--c2)">
-              <path d="M222 30 l14 4 -14 4 3 -4 Z"/>
-              <path d="M44 56 l-13 -5 13 -3 -3 4 Z"/>
-            </g>
-            <path d="M190 36 L 214 34" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
-            <path d="M46 52 L 70 58" stroke="var(--c2)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>
-            <circle cx="150" cy="128" r="4.5" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.75"/><circle cx="150" cy="128" r="2" fill="var(--ink)"/>
-          </svg>
-          <div class="body">
-            <h3>Airspace 3D</h3>
-            <p>See the airspace around any US airport as 3D volumes, from Class B shelves to restricted areas and current TFRs, with aircraft flying through it at their real altitudes.</p>
-            <ul class="tags"><li>Class B–E</li><li>Special use airspace</li><li>TFRs</li><li>Live traffic</li></ul>
           </div>
         </a>
       </li>
@@ -289,30 +315,17 @@
     </div>
   </section>
 
-  <section class="about wrap" id="about" aria-labelledby="about-h">
-    <h2 id="about-h">About me</h2>
-    <div class="about-text">
-      <p class="big">I'm Brad Ploeger: river guide, backpacker, and the kind of guy who'd walk 500 miles to build your app.</p>
-      <p>I grew up in the Atlanta area and learned to guide on the Nantahala, my first river, and I'm checked out on the Ocoee and on the urban white water of the Chattahoochee in Columbus, Georgia. I've taken boats through Santa Elena Canyon on the Rio Grande and guided a private Grand Canyon trip from Lees Ferry to Diamond Creek. When I'm not guiding, I'm usually paddling freestyle in an open canoe.</p>
-      <p>On foot, I've walked more than 1,000 miles of the Appalachian Trail, from Springer Mountain in Georgia to the Pennsylvania line, and I'm going back for the rest. So 500 miles for the right app? That's only <em>half</em> a hike.</p>
-      <p>Off the A.T., I've hiked on top of active volcanoes, Mauna Loa and Kilauea, walked into the backcountry geyser basin at Shoshone in Yellowstone, and stood on the granite domes of Yosemite and the cliffs of the Napali Coast on Kauai. I've also paddled the Ten Thousand Islands of the Everglades.</p>
-      <p>For 13 years I was COO of Whitewater Express, until October 2025. I've run for statewide office in Georgia, I co-wrote a book on the history of Columbus, Georgia, and I went to Vanderbilt.</p>
-      <p>These days I'm based in New York City. You'll find me riding the 7 train.</p>
-      <p>Most of what's on this site started as something I wanted to exist: a way to see inside a thunderstorm, to know what just flew over, to put the places I love into a game.</p>
+  <section class="contact" id="contact" aria-labelledby="contact-h">
+    <div class="wrap">
+      <h2 id="contact-h">Contact me</h2>
+      <p>Have an idea, a question about one of these projects, or a good river story? Send me a note.</p>
+      <p class="cta">
+        <a class="btn mail" href="#contact" data-u="hello" data-d="bradploeger.com">Email me</a>
+        <a class="btn ghost" href="https://github.com/bradploeger">GitHub</a>
+        <a class="btn ghost" href="https://www.linkedin.com/in/brad-ploeger-8690681">LinkedIn</a>
+      </p>
+      <p class="addr"><span class="mail-text">hello at bradploeger dot com</span></p>
     </div>
-    <aside class="side">
-      <img class="portrait" src="/assets/brad.webp" width="960" height="1200" alt="Brad Ploeger smiling on a misty forest trail, wearing a backpack">
-    <dl class="log">
-      <div><dt>Based in</dt><dd>New York City</dd></div>
-      <div><dt>Grew up</dt><dd>Atlanta area</dd></div>
-      <div><dt>Guiding since</dt><dd>2001</dd></div>
-      <div><dt>Home rivers</dt><dd>Nantahala, Ocoee, Chattahoochee</dd></div>
-      <div><dt>Big trips</dt><dd>Grand Canyon, Santa Elena Canyon</dd></div>
-      <div><dt>Appalachian Trail</dt><dd>1,000+ miles, Georgia to Pennsylvania</dd></div>
-      <div><dt>Trail name</dt><dd>Number One</dd></div>
-      <div><dt>Also explored</dt><dd>Mauna Loa, Kilauea, Yellowstone, Yosemite, Kauai, the Everglades</dd></div>
-    </dl>
-    </aside>
   </section>
 
   <footer class="foot">
@@ -355,6 +368,8 @@
     for (const p of P) {
       const [u, v] = flow(p.x, p.y);
       g.moveTo(p.x, p.y); p.x += u; p.y += v; g.lineTo(p.x, p.y);
+      const ox = p.x - W * .78, oy = p.y - H * .62, rr = Math.min(W, H) * .11;
+      if (ox * ox + oy * oy < rr * rr * 1.1 || Math.abs(u) + Math.abs(v) < .35) { seed(p); continue; }
       if (--p.l < 0 || p.x > W + 4 || p.y < -4 || p.y > H + 4) { seed(p); if (Math.random() < .5) p.x = -2; }
     }
     g.stroke(); t++;
@@ -368,6 +383,14 @@
   }
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (hero.clientWidth !== W) { size(); if (still) for (let i = 0; i < 260; i++) step(); } }, 150); });
 })();
+</script>
+<script>
+/* Contact: build the address in the browser so simple scrapers don't find it in the page source. */
+document.querySelectorAll('[data-u]').forEach(a => {
+  const e = a.dataset.u + '@' + a.dataset.d;
+  a.href = 'mailto:' + e;
+  const t = document.querySelector('.mail-text'); if (t) t.textContent = e;
+});
 </script>
 </body>
 </html>
