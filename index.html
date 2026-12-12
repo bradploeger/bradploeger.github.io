@@ -4,27 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Brad's Projects</title>
-<meta name="description" content="Free tools and games that run in your browser, plus apps, games and automation projects.">
+<meta name="description" content="River guide since 2001, backpacker and builder of software. Free tools and games that run in your browser, plus apps, games and hardware on the way.">
 <meta property="og:title" content="Brad's Projects">
-<meta property="og:description" content="Free tools and games that run in your browser, plus apps, games and automation projects.">
+<meta property="og:description" content="River guide since 2001, backpacker and builder of software. Free tools and games that run in your browser, plus apps, games and hardware on the way.">
+<meta name="theme-color" content="#0b3634">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
 </head>
-<body>
-  <header class="band">
-    <div class="wrap">
-      <p class="eyebrow">bradploeger.com</p>
-      <h1>Brad's Projects</h1>
-      <p class="lede">Free tools and games that run in your browser, with no sign-up and nothing to install. Plus apps and bigger games on their way to the stores.</p>
+<body class="home">
+  <header class="hero">
+    <canvas class="current" aria-hidden="true"></canvas>
+    <nav class="wrap topnav" aria-label="Sections">
+      <a class="me" href="/">Brad Ploeger</a>
+      <div class="links"><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#automation">Automation</a><a href="#arkturis">Arkturis</a><a href="#about">About</a></div>
+    </nav>
+    <div class="wrap hero-body">
+      <h1><span>Brad’s</span> <span>Projects</span></h1>
+      <p class="lede">I've guided white water since 2001, and I'll backpack anywhere with a trail. These days I also build software: storms and airspace you can spin around in 3D, an app that names the plane overhead, and games about long walks and the Civil War.</p>
+      <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a></p>
     </div>
+    <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V34C60 30 96 18 150 22S238 44 300 40 392 12 460 16 560 46 640 42 742 20 812 24 920 50 1000 44 1104 14 1180 20 1300 46 1360 40 1420 30 1440 32V60Z"/></svg>
   </header>
 
   <main class="wrap">
-    <h2 class="section">Tools</h2>
-    <ul class="tools">
-      <!-- To add a tool: copy this <li>, point it at /tools/<name>/ and swap the preview. -->
+    <section class="shelf" id="tools" aria-labelledby="tools-h">
+      <header class="shelf-head">
+        <h2 id="tools-h">Tools</h2>
+        <p>Free, in your browser. No sign-up and nothing to install.</p>
+      </header>
+      <ul class="tools">
       <li>
         <a class="tool" href="/tools/grapher/">
           <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
@@ -108,11 +119,14 @@
           </div>
         </a>
       </li>
-    </ul>
-
-    <h2 class="section">Apps</h2>
-    <ul class="tools">
-      <!-- To add an app: copy this <li>, point it at /apps/<name>/ and swap the preview. -->
+      </ul>
+    </section>
+    <section class="shelf" id="apps" aria-labelledby="apps-h">
+      <header class="shelf-head">
+        <h2 id="apps-h">Apps</h2>
+        <p>Phone apps on their way to the App Store and Google Play.</p>
+      </header>
+      <ul class="tools">
       <li>
         <a class="tool" href="/apps/skytag/">
           <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
@@ -153,11 +167,14 @@
           </div>
         </a>
       </li>
-    </ul>
-
-    <h2 class="section">Games</h2>
-    <ul class="tools">
-      <!-- To add a game: copy this <li>, point it at /games/<name>/ and swap the preview. -->
+      </ul>
+    </section>
+    <section class="shelf" id="games" aria-labelledby="games-h">
+      <header class="shelf-head">
+        <h2 id="games-h">Games</h2>
+        <p>One you can play right now, and one headed to Steam.</p>
+      </header>
+      <ul class="tools">
       <li>
         <a class="tool" href="/games/fourteen-states/">
           <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
@@ -195,10 +212,14 @@
           </div>
         </a>
       </li>
-    </ul>
-    <h2 class="section">Automation</h2>
-    <ul class="tools">
-      <!-- To add an automation project: copy this <li> and point it at the project's page or repository. -->
+      </ul>
+    </section>
+    <section class="shelf" id="automation" aria-labelledby="automation-h">
+      <header class="shelf-head">
+        <h2 id="automation-h">Automation</h2>
+        <p>Hardware for around the house. Open source, so you can build your own.</p>
+      </header>
+      <ul class="tools">
       <li>
         <a class="tool" href="https://github.com/bradploeger/LCARS-lights">
           <svg class="preview" viewBox="0 0 320 160" aria-hidden="true">
@@ -238,13 +259,106 @@
           </div>
         </a>
       </li>
-    </ul>
-    <p class="fine">STAR TREK&reg; and related marks are trademarks of CBS Studios Inc. All rights reserved. LCARS-lights is in no way affiliated with CBS Studios Inc. LCARS was designed by graphic artist Michael Okuda.</p>
+      </ul>
+      <p class="fine">STAR TREK&reg; and related marks are trademarks of CBS Studios Inc. All rights reserved. LCARS-lights is in no way affiliated with CBS Studios Inc. LCARS was designed by graphic artist Michael Okuda.</p>
+    </section>
     <p class="more">More on the way.</p>
   </main>
 
-  <footer class="wrap foot">
-    <p>Made by Brad Ploeger. Source on <a href="https://github.com/bradploeger/bradploeger.github.io">GitHub</a>.</p>
+  <section class="ark" id="arkturis" aria-labelledby="arkturis-h">
+    <div class="wrap ark-grid">
+      <header>
+        <h2 id="arkturis-h">Arkturis</h2>
+        <p class="ark-tag">Software for records that have to hold up.</p>
+        <p>Arkturis is my software company. It's where the business products live, and it also co-develops BP-83 and runs the live traffic feed behind Airspace 3D.</p>
+        <p class="cta"><a class="btn light" href="https://arkturis.com">Visit arkturis.com</a> <a class="btn ghost light" href="https://arkturis.com/contact.html">Contact Arkturis</a></p>
+      </header>
+      <ul class="ark-list">
+        <li>
+          <p class="stage">In development</p>
+          <h3>POLARYS</h3>
+          <p>A tamper-evident archive for logs and business records. Every entry is signed and sealed, so anyone can check later that nothing was changed or removed.</p>
+        </li>
+        <li>
+          <p class="stage">In planning</p>
+          <h3>LDAP directory for Windows</h3>
+          <p>A directory service that runs natively on Windows Server and gives your users, groups and applications standard LDAP. Name to come.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="about wrap" id="about" aria-labelledby="about-h">
+    <h2 id="about-h">About me</h2>
+    <div class="about-text">
+      <p class="big">I'm Brad Ploeger: river guide, backpacker, and the kind of guy who'd walk 500 miles to build your app.</p>
+      <p>I learned to guide on the Nantahala, my first river, and I'm checked out on the Ocoee and on the urban white water of the Chattahoochee in Columbus, Georgia. I've taken boats through Santa Elena Canyon on the Rio Grande and guided a private Grand Canyon trip from Lees Ferry to Diamond Creek. When I'm not guiding, I'm usually paddling freestyle in an open canoe.</p>
+      <p>On foot, I've walked more than 1,000 miles of the Appalachian Trail, from Springer Mountain in Georgia to the Pennsylvania line, and I'm going back for the rest. So 500 miles for the right app? That's half a hike.</p>
+      <p>For 13 years I was COO of Whitewater Express, until October 2025. I co-wrote a book on the history of Columbus, Georgia, and I went to Vanderbilt.</p>
+      <p>Most of what's on this site started as something I wanted to exist: a way to see inside a thunderstorm, to know what just flew over, to put the places I love into a game.</p>
+    </div>
+    <dl class="log">
+      <div><dt>Guiding since</dt><dd>2001</dd></div>
+      <div><dt>Home rivers</dt><dd>Nantahala, Ocoee, Chattahoochee</dd></div>
+      <div><dt>Big trips</dt><dd>Grand Canyon, Santa Elena Canyon</dd></div>
+      <div><dt>Appalachian Trail</dt><dd>1,000+ miles, Georgia to Pennsylvania</dd></div>
+      <div><dt>Trail name</dt><dd>Number One</dd></div>
+    </dl>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p>Made by Brad Ploeger. Source on <a href="https://github.com/bradploeger/bradploeger.github.io">GitHub</a>. Business software at <a href="https://arkturis.com">Arkturis</a>.</p>
+    </div>
   </footer>
+
+<script>
+/* Hero: river current. Particles follow a smooth flow field and leave short trails. */
+(() => {
+  const cv = document.querySelector('.current'), hero = cv.parentElement, g = cv.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W, H, P = [], run = true, raf = 0, t = 0;
+  const bg = 'rgb(11,54,52)';
+  // Mostly downstream (left to right) with slow meanders, plus a pillow and eddy around one rock.
+  function flow(x, y) {
+    let a = Math.sin(x * .0028 + y * .0011 + t * .0005) * .28 + Math.sin(y * .011 - x * .0016 - t * .0004) * .2;
+    let s = 1.9 + Math.sin(y * .005 + x * .0012) * .7;
+    let u = Math.cos(a) * s, v = Math.sin(a) * s;
+    const rx = W * .78, ry = H * .62, dx = x - rx, dy = y - ry, r2 = dx * dx + dy * dy, R = Math.min(W, H) * .11;
+    if (r2 < R * R * 9) {            // potential flow around a cylinder, so the lines split and rejoin
+      const k = R * R / Math.max(r2, R * R * .6);
+      const th = Math.atan2(dy, dx);
+      u -= s * k * Math.cos(2 * th); v -= s * k * Math.sin(2 * th);
+    }
+    return [u, v];
+  }
+  function seed(p) { p.x = Math.random() * W; p.y = Math.random() * H; p.l = 90 + Math.random() * 220; return p; }
+  function size() {
+    const d = Math.min(devicePixelRatio || 1, 2);
+    W = hero.clientWidth; H = hero.clientHeight;
+    cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    P = Array.from({ length: Math.round(W * H / 2600) }, () => seed({}));
+  }
+  function step() {
+    g.fillStyle = 'rgba(11,54,52,.045)'; g.fillRect(0, 0, W, H);
+    g.lineWidth = 1.25; g.strokeStyle = 'rgba(226,244,236,.30)'; g.beginPath();
+    for (const p of P) {
+      const [u, v] = flow(p.x, p.y);
+      g.moveTo(p.x, p.y); p.x += u; p.y += v; g.lineTo(p.x, p.y);
+      if (--p.l < 0 || p.x > W + 4 || p.y < -4 || p.y > H + 4) { seed(p); if (Math.random() < .5) p.x = -2; }
+    }
+    g.stroke(); t++;
+  }
+  function loop() { step(); if (run) raf = requestAnimationFrame(loop); }
+  size();
+  if (still) { for (let i = 0; i < 260; i++) step(); }
+  else {
+    new IntersectionObserver(([e]) => { run = e.isIntersecting && !document.hidden; cancelAnimationFrame(raf); if (run) loop(); }).observe(hero);
+    document.addEventListener('visibilitychange', () => { cancelAnimationFrame(raf); run = !document.hidden; if (run) loop(); });
+  }
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (hero.clientWidth !== W) { size(); if (still) for (let i = 0; i < 260; i++) step(); } }, 150); });
+})();
+</script>
 </body>
 </html>
