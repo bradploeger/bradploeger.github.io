@@ -82,7 +82,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 
 /* Project shelves */
 .shelf { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 24px 48px; padding-block: 72px 8px; }
-.shelf + .shelf { border-top: 2px solid var(--rule); margin-top: 64px; }
+.shelf + .shelf, .about + main > .shelf:first-child { border-top: 2px solid var(--rule); margin-top: 64px; }
 .shelf-head { align-self: start; position: sticky; top: 24px; }
 .shelf-head h2 { margin: 0; font: 800 clamp(38px, 3.9vw, 50px)/.95 var(--font-display); font-stretch: 108%; letter-spacing: -.03em; }
 .shelf-head p { margin: 14px 0 0; color: var(--muted); }
