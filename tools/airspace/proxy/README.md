@@ -1,8 +1,9 @@
 # Live-traffic relay for Airspace 3D
 
-Brad's Projects runs its own copy at `https://ads-b.arkturis.com`, and the viewer uses it by
-default. You only need these steps to run a relay of your own, for example for a copy of the
-viewer hosted elsewhere.
+The viewer's default live-traffic source, `https://ads-b.arkturis.com`, is the feed server of the
+ADS-B position forecaster ([bradploeger/aircraft-position-forecaster](https://github.com/bradploeger/aircraft-position-forecaster)),
+which answers the same `/v2/point/{lat}/{lon}/{radius_nm}` requests. The Cloudflare Worker here is a
+simpler relay you can run yourself, for example for a copy of the viewer hosted elsewhere.
 
 The free community ADS-B feeds the viewer uses ([adsb.lol](https://adsb.lol) and
 [airplanes.live](https://airplanes.live)) don't allow requests from web pages on other sites
@@ -13,9 +14,8 @@ Cloudflare's free plan allows 100,000 requests a day. One open viewer polling ev
 uses about 8,600 a day, and the worker caches each answer for 5 seconds so tabs looking at the
 same area share calls.
 
-> **Running the relay on your own server instead:** see [`php/`](php/README.md). The free feeds
-> rate-limit by IP address, and Cloudflare Workers share their outgoing addresses, so the Worker version
-> can be refused (`429`) for traffic it didn't cause. The PHP version has the same API and privacy rules.
+The free feeds rate-limit by IP address, and Cloudflare Workers share their outgoing addresses, so a
+Worker relay can sometimes be refused (`429`) for traffic it didn't cause.
 
 ## Set it up (about 5 minutes)
 
@@ -38,15 +38,15 @@ TFRs come from a separate worker, the TFR relay: see [`tfr-worker/`](tfr-worker/
 
 ## Privacy settings (required for the SkyTag app)
 
-The relay also serves the SkyTag mobile app, which promises users that no location more
-precise than 0.1 degree, and no personal or device data, is ever saved or logged. The worker code
-keeps that promise (it rounds every location to 0.1 degree and logs nothing about requests), but
-Cloudflare can also record requests on its side if logging is switched on. In the dashboard, open the
+If your relay serves anything that promises users their location isn't kept (as SkyTag does),
+note that the worker code saves and logs nothing finer than 0.1 degree (it rounds every location
+and logs nothing about requests), but Cloudflare can also record requests on its side if logging is
+switched on. In the dashboard, open the
 worker and check:
 
 - **Settings → Observability**: Workers Logs **off**, Traces **off**. (In `wrangler.toml`, the
   equivalent is `[observability] enabled = false`.)
-- **Analytics & Logs → Logpush** (account and zone): no jobs that include this worker or `ads-b.arkturis.com`.
+- **Analytics & Logs → Logpush** (account and zone): no jobs that include this worker or its address.
 - Don't attach Tail Workers or use `wrangler tail` against production; both stream full requests.
 
 Cloudflare necessarily sees each visitor's IP address in order to answer the request. It does not

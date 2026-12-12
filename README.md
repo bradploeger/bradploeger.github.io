@@ -49,9 +49,11 @@ Not linked from the home page and marked `noindex`. Share the address directly.
   [`tools/airspace/proxy/tfr-worker/`](tools/airspace/proxy/tfr-worker/README.md)). If the relay can't
   be reached, the viewer uses `tools/airspace/data/tfr.json`, a fallback copy refreshed by hand with
   `node tools/airspace/scripts/build-tfr.js` or the "Refresh TFRs" workflow (Actions tab → Run workflow).
-- **Live traffic**: the free ADS-B feeds don't allow browser requests either, so live traffic goes
-  through a small Cloudflare Worker, deployed at `https://ads-b.arkturis.com` (code and setup in
-  [`tools/airspace/proxy/`](tools/airspace/proxy/README.md)). A bundled snapshot of New York traffic
+- **Live traffic**: the free ADS-B feeds don't allow browser requests either, so live traffic comes
+  from `https://ads-b.arkturis.com`, the feed server of the ADS-B position forecaster
+  ([bradploeger/aircraft-position-forecaster](https://github.com/bradploeger/aircraft-position-forecaster)).
+  To run a relay of your own, use the Cloudflare Worker in
+  [`tools/airspace/proxy/`](tools/airspace/proxy/README.md). A bundled snapshot of New York traffic
   (`tools/airspace/data/sample-traffic-nyc.json`) is the "Demo snapshot" option.
 
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
