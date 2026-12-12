@@ -391,7 +391,8 @@ const TFR_URLS = [
 const TYPES_URL = 'data/aircraft-types.json';   // ICAO type code -> [name, icon shape, kind] (scripts/build-types.js)
 const AIRLINES_URL = 'data/airlines.json';     // ICAO airline code -> [name, 1 for an airline or 0 for private-jet operators]
 const DEMO_URL = 'data/sample-traffic-nyc.json';
-// Live traffic relay for this site (Cloudflare Worker, see proxy/). A relay address typed in the panel overrides it.
+// Live traffic for this site: the ADS-B position forecaster's feed server (bradploeger/aircraft-position-forecaster).
+// A relay address typed in the panel overrides it (proxy/ has a Cloudflare Worker relay you can run yourself).
 const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
 const KM_PER_FT = 0.0003048, KM_PER_NMI = 1.852, KM_PER_MI = 1.609344;
 const CLASS_A_FT = 18000, TOP_FT = 60000;
