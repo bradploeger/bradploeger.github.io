@@ -20,12 +20,12 @@
     <canvas class="current" aria-hidden="true"></canvas>
     <nav class="wrap topnav" aria-label="Sections">
       <a class="me" href="/">Brad Ploeger</a>
-      <div class="links"><a href="#about">About</a><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#iot">IoT</a><a href="#arkturis">Arkturis</a></div>
+      <div class="links"><a href="#about">About</a><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#iot">IoT</a><a href="#arkturis">Arkturis</a><a href="#contact">Contact</a></div>
     </nav>
     <div class="wrap hero-body">
       <h1 class="tagline"><span>Software</span> <span>that just</span> <span>flows.</span></h1>
       <p class="lede">I've guided white water since 2001, and I'll backpack anywhere with a trail. These days I'm in New York City, riding the 7 train and building software: storms and airspace you can spin around in 3D, an app that names the plane overhead, and games about long walks and the Civil War.</p>
-      <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a></p>
+      <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a> <a class="btn ghost" href="#contact">Contact me</a></p>
     </div>
     <svg class="edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V34C60 30 96 18 150 22S238 44 300 40 392 12 460 16 560 46 640 42 742 20 812 24 920 50 1000 44 1104 14 1180 20 1300 46 1360 40 1420 30 1440 32V60Z"/></svg>
   </header>
@@ -315,6 +315,18 @@
     </div>
   </section>
 
+  <section class="contact" id="contact" aria-labelledby="contact-h">
+    <div class="wrap">
+      <h2 id="contact-h">Contact me</h2>
+      <p>Have an idea, a question about one of these projects, or a good river story? Send me a note.</p>
+      <p class="cta">
+        <a class="btn mail" href="#contact" data-u="hello" data-d="bradploeger.com">Email me</a>
+        <a class="btn ghost" href="https://github.com/bradploeger">GitHub</a>
+      </p>
+      <p class="addr"><span class="mail-text">hello at bradploeger dot com</span></p>
+    </div>
+  </section>
+
   <footer class="foot">
     <div class="wrap">
       <p>Made by Brad Ploeger. Source on <a href="https://github.com/bradploeger/bradploeger.github.io">GitHub</a>. Business software at <a href="https://arkturis.com">Arkturis</a>.</p>
@@ -370,6 +382,14 @@
   }
   let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (hero.clientWidth !== W) { size(); if (still) for (let i = 0; i < 260; i++) step(); } }, 150); });
 })();
+</script>
+<script>
+/* Contact: build the address in the browser so simple scrapers don't find it in the page source. */
+document.querySelectorAll('[data-u]').forEach(a => {
+  const e = a.dataset.u + '@' + a.dataset.d;
+  a.href = 'mailto:' + e;
+  const t = document.querySelector('.mail-text'); if (t) t.textContent = e;
+});
 </script>
 </body>
 </html>

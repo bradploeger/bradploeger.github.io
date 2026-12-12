@@ -133,8 +133,16 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .log dt { font-size: 14px; color: #9fc3b7; }
 .log dd { margin: 2px 0 0; font: 700 20px/1.2 var(--font-display); font-stretch: 110%; }
 
+/* Contact */
+.contact { background: var(--river); color: #f2f8f4; padding-block: 88px; }
+.contact h2 { margin: 0; font: 900 clamp(48px, 7vw, 88px)/.9 var(--font-display); font-stretch: 130%; letter-spacing: -.035em; }
+.contact p { max-width: 34em; margin: 18px 0 0; font-size: clamp(18px, 2vw, 21px); color: #d6e8e0; }
+.contact .cta { margin-top: 32px; }
+.contact .addr { font-size: 16px; color: #9fc3b7; }
+.ark + .contact { border-top: 0; }
+
 /* Footer */
-.foot { margin-top: 72px; padding-block: 28px calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 2px solid var(--rule); color: var(--muted); font-size: 15px; }
+.foot { margin-top: 0; padding-block: 28px calc(28px + env(safe-area-inset-bottom, 0px)); border-top: 2px solid var(--rule); color: var(--muted); font-size: 15px; }
 .foot p { margin: 0; }
 
 /* Inner pages and 404: same river band, no animation */
