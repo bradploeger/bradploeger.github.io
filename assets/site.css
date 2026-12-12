@@ -122,6 +122,8 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .about h2 { margin: 0; font: 800 clamp(38px, 3.9vw, 50px)/.95 var(--font-display); font-stretch: 108%; letter-spacing: -.03em; }
 .about-text p { margin: 0 0 18px; max-width: 36em; }
 .about-text .big { font: 700 clamp(24px, 2.6vw, 32px)/1.2 var(--font-display); font-stretch: 105%; letter-spacing: -.015em; margin-bottom: 24px; }
+.side { display: grid; gap: 20px; }
+.portrait { display: block; width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 18px; box-shadow: 8px 8px 0 var(--rope); }
 .log { margin: 0; padding: 26px; border-radius: 18px; background: var(--river); color: #e2f1ea; display: grid; gap: 18px; }
 .log dt { font-size: 14px; color: #9fc3b7; }
 .log dd { margin: 2px 0 0; font: 700 20px/1.2 var(--font-display); font-stretch: 110%; }
@@ -172,7 +174,9 @@ a { color: var(--accent); text-underline-offset: .18em; }
   .shelf, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 56px; }
   .shelf-head { position: static; }
   .shelf > .fine { grid-column: 1; }
-  .about .log { max-width: 460px; }
+  .about .side { max-width: 420px; order: 1; }
+  .about .about-text { order: 2; }
+  .about .portrait { max-width: 280px; }
   .ark-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
