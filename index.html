@@ -23,7 +23,7 @@
       <div class="links"><a href="#tools">Tools</a><a href="#apps">Apps</a><a href="#games">Games</a><a href="#iot">IoT</a><a href="#arkturis">Arkturis</a><a href="#about">About</a></div>
     </nav>
     <div class="wrap hero-body">
-      <h1><span>My</span> <span>Projects</span></h1>
+      <h1 class="tagline"><span>Software</span> <span>that just</span> <span>flows.</span></h1>
       <p class="lede">I've guided white water since 2001, and I'll backpack anywhere with a trail. These days I'm in New York City, riding the 7 train and building software: storms and airspace you can spin around in 3D, an app that names the plane overhead, and games about long walks and the Civil War.</p>
       <p class="cta"><a class="btn" href="#tools">See the projects</a> <a class="btn ghost" href="#about">About me</a></p>
     </div>
@@ -355,6 +355,8 @@
     for (const p of P) {
       const [u, v] = flow(p.x, p.y);
       g.moveTo(p.x, p.y); p.x += u; p.y += v; g.lineTo(p.x, p.y);
+      const ox = p.x - W * .78, oy = p.y - H * .62, rr = Math.min(W, H) * .11;
+      if (ox * ox + oy * oy < rr * rr * 1.1 || Math.abs(u) + Math.abs(v) < .35) { seed(p); continue; }
       if (--p.l < 0 || p.x > W + 4 || p.y < -4 || p.y > H + 4) { seed(p); if (Math.random() < .5) p.x = -2; }
     }
     g.stroke(); t++;
