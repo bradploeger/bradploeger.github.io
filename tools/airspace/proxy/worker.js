@@ -30,27 +30,8 @@ const CACHE_SECONDS = 5;
 // The response carries an Age header so clients can account for it.
 const STALE_SECONDS = 20;
 
-// Optional: start the "Refresh TFRs" GitHub workflow on a timer. GitHub's own schedule for it is best-effort and
-// often skips hours. Does nothing unless the worker has a GITHUB_TOKEN secret and a Cron Trigger (see README.md).
-const TFR_WORKFLOW = 'https://api.github.com/repos/bradploeger/bradploeger.github.io/actions/workflows/tfr.yml/dispatches';
 
 export default {
-  async scheduled(event, env, ctx) {
-    if (!env.GITHUB_TOKEN) return;
-    const res = await fetch(TFR_WORKFLOW, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${env.GITHUB_TOKEN}`,
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'Airspace3D-relay',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ ref: 'main' }),
-    });
-    if (res.status !== 204) console.log('TFR workflow dispatch failed: HTTP ' + res.status + ' ' + (await res.text()).slice(0, 300));
-  },
-
   async fetch(request, env, ctx) {
     const origin = request.headers.get('Origin') || '';
     const allowed = ALLOWED_ORIGINS.includes(origin);

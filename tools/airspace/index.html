@@ -380,7 +380,11 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 const $ = (id) => document.getElementById(id);
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
+// TFRs: the TFR relay (Cloudflare Worker, proxy/tfr-worker/) builds them from tfr.faa.gov and keeps them for up to
+// 30 minutes. The copy in this repo is only a fallback for when the relay can't be reached.
+const TFR_RELAY = 'https://tfr.arkturis.com/tfr';
 const TFR_URLS = [
+  TFR_RELAY,
   'https://raw.githubusercontent.com/bradploeger/bradploeger.github.io/main/tools/airspace/data/tfr.json',
   'data/tfr.json',
 ];

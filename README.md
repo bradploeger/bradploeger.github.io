@@ -44,14 +44,14 @@ Not linked from the home page and marked `noindex`. Share the address directly.
 ### Airspace 3D data
 
 - **Airspace** comes straight from the FAA AIS ArcGIS services, which allow browser requests.
-- **TFRs**: tfr.faa.gov doesn't, so `.github/workflows/tfr.yml` runs
-  `tools/airspace/scripts/build-tfr.js` twice an hour and commits `tools/airspace/data/tfr.json`
-  when the set of TFRs changes. Run it by hand with `node tools/airspace/scripts/build-tfr.js`,
-  or from the Actions tab ("Refresh TFRs" → Run workflow).
+- **TFRs**: tfr.faa.gov doesn't, so a Cloudflare Worker, the TFR relay at `https://tfr.arkturis.com/tfr`,
+  builds the TFR list and keeps it for up to 30 minutes (code and setup in
+  [`tools/airspace/proxy/tfr-worker/`](tools/airspace/proxy/tfr-worker/README.md)). If the relay can't
+  be reached, the viewer uses `tools/airspace/data/tfr.json`, a fallback copy refreshed by hand with
+  `node tools/airspace/scripts/build-tfr.js` or the "Refresh TFRs" workflow (Actions tab → Run workflow).
 - **Live traffic**: the free ADS-B feeds don't allow browser requests either, so live traffic goes
   through a small Cloudflare Worker, deployed at `https://ads-b.arkturis.com` (code and setup in
-  [`tools/airspace/proxy/`](tools/airspace/proxy/README.md)). The same worker can start the TFR
-  workflow on a timer, since GitHub's schedule is unreliable. A bundled snapshot of New York traffic
+  [`tools/airspace/proxy/`](tools/airspace/proxy/README.md)). A bundled snapshot of New York traffic
   (`tools/airspace/data/sample-traffic-nyc.json`) is the "Demo snapshot" option.
 
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
@@ -72,7 +72,7 @@ assets/favicon.svg    Site icon
 tools/<name>/index.html   One folder per tool, each a self-contained page
 apps/<name>/index.html    One folder per app: a description page using site.css
 games/<name>/index.html   One folder per game, same rules
-.github/workflows/    Scheduled jobs (TFR refresh for Airspace 3D)
+.github/workflows/    Manual job: refresh the fallback TFR copy for Airspace 3D
 .nojekyll             Serve files as-is (skip Jekyll processing)
 ```
 
@@ -80,7 +80,7 @@ Every tool is a single static HTML file. There is no build step and no server co
 External libraries load from public CDNs (the grapher uses math.js 11.8.0 from cdnjs).
 The NEXRAD viewer has its scripts (Three.js, the Level II decoder) inlined in its page.
 Airspace 3D loads Three.js 0.170.0 from jsDelivr and reuses the NEXRAD viewer's map data; its
-only moving parts outside the page are the TFR job and the optional relay described above.
+only moving parts outside the page are the TFR and traffic relays described above.
 
 ## Adding a tool or game
 
