@@ -65,7 +65,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 }
 .hero h1 span { display: block; }
 .hero h1 span + span { padding-left: .55em; color: transparent; -webkit-text-stroke: 2px #f2f8f4; }
-.hero h1.tagline { font-size: clamp(54px, 10.6vw, 150px); line-height: .88; }
+.hero h1.tagline { font-size: clamp(50px, 7.4vw, 108px); line-height: .9; }
 .hero h1.tagline span + span { padding-left: 0; color: inherit; -webkit-text-stroke: 0; }
 .hero h1.tagline span:nth-child(2) { padding-left: .5em; }
 .hero h1.tagline span:last-child { padding-left: 1em; color: transparent; -webkit-text-stroke: 2px #f2f8f4; }
