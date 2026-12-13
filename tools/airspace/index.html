@@ -170,7 +170,20 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .more { margin-top: 8px; font-size: 12px; color: var(--faint); }
 #info .diag { display: block; width: 100%; height: auto; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(4, 10, 16, 0.6); }
 #info h4 { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-#info h4 .age { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--faint); }
+#info h4 .age, #info .asec > summary .age { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--faint); }
+#info .asec > summary .cat + .age { margin-left: 6px; }
+#info .asec > summary .cat { margin-left: auto; }
+#info details.asec { border-top: 1px solid var(--line); margin-top: 8px; }
+#info details.asec > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 8px 0 4px; cursor: pointer; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#info details.asec > summary::-webkit-details-marker { display: none; }
+#info details.asec > summary::before { content: '▸'; font-size: 10px; color: var(--faint); transition: transform 0.15s; }
+#info details.asec[open] > summary::before { transform: rotate(90deg); }
+#info details.asec > summary:hover .t { color: var(--fg); }
+#info .abody { padding: 2px 0 4px; }
+#info .rwy { padding: 4px 0; }
+#info .rwy + .rwy { border-top: 1px solid rgba(255, 255, 255, 0.04); }
+#info .rwy b { font: 600 13px var(--f-mono); color: var(--fg); letter-spacing: 0.02em; }
+#info .rwy div { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
 #info .metar { font: 11.5px/1.45 var(--f-mono); color: var(--fg); white-space: pre-wrap; word-break: break-word; }
 #info .metar.old { color: var(--muted); }
 #info .wx.old dd { color: var(--muted); }
@@ -2580,71 +2593,97 @@ function airportDiagram(a, area) {
   const st = mk('text', { x: (len + 5).toFixed(1), y: 0, 'font-size': 9, fill: '#9fb2c4', stroke: 'none', 'font-family': 'JetBrains Mono, ui-monospace, monospace' }); st.textContent = fmtInt(step) + ' ft'; g.append(st); svg.append(g);
   return svg;
 }
+// A collapsible card section; closed by default, and remembered per airport while the page is open.
+function aptSection(card, akey, id, title) {
+  const d = el('details', { class: 'asec' }), sum = el('summary'), body = el('div', { class: 'abody' }), k = akey + '|sec|' + id;
+  sum.append(el('span', { class: 't' }, title)); d.append(sum, body); card.append(d);
+  if (APTX_OPEN.has(k)) d.open = true;
+  d.addEventListener('toggle', () => { if (d.open) APTX_OPEN.add(k); else APTX_OPEN.delete(k); });
+  return { d, sum, body };
+}
+// A "Show …" toggle inside a section, remembered the same way.
+function rawToggle(akey, id, label, content) {
+  const r = el('details', { class: 'raw' }), k = akey + '|raw|' + id, set = () => { r.firstChild.textContent = (r.open ? 'Hide ' : 'Show ') + label; };
+  r.append(el('summary', {}, 'Show ' + label), content);
+  if (APTX_OPEN.has(k)) r.open = true;
+  set(); r.addEventListener('toggle', () => { if (r.open) APTX_OPEN.add(k); else APTX_OPEN.delete(k); set(); });
+  return r;
+}
+const fmtLen = (ft) => fmtInt(altVal(ft));
 function aptCard(card, a) {
-  const x = aptLookups(a), live = () => SEL.type === 'apt' && SEL.apt === a;
+  const x = aptLookups(a), live = () => SEL.type === 'apt' && SEL.apt === a, akey = a.GLOBAL_ID || a.IDENT;
   const diagBox = el('div'); diagBox.append(airportDiagram(a, null) || '');
   card.append(diagBox);
   x.area.then((area) => { if (live() && (area.twy.length || area.apron.length)) { const d = airportDiagram(a, area); if (d) diagBox.replaceChildren(d); } });
+  // general information
+  infoRows(card, [['Control tower', a.towered == null ? null : a.towered ? 'Yes' : 'No'], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No']]);
+
   // weather
-  const wh = el('h4', {}, 'Weather'), wb = el('div', { class: 'wait' }, 'Loading the latest report…');
-  card.append(wh, wb);
+  const W = aptSection(card, akey, 'wx', 'Weather');
+  W.body.append(el('div', { class: 'wait' }, 'Loading the latest report…'));
   x.metar.then((m) => {
     if (!live()) return;
-    if (m.none) { wb.replaceChildren(el('div', { class: 'wait' }, 'No weather report from this airport.')); return; }
-    if (m.cat && CAT_COLOR[m.cat]) { const c = el('span', { class: 'cat' }, m.cat); c.style.background = CAT_COLOR[m.cat]; wh.append(c); }
+    if (m.none) { W.body.replaceChildren(el('div', { class: 'wait' }, 'No weather report from this airport.')); W.sum.append(el('span', { class: 'age' }, 'none')); return; }
+    if (m.cat && CAT_COLOR[m.cat]) { const c = el('span', { class: 'cat' }, m.cat); c.style.background = CAT_COLOR[m.cat]; W.sum.append(c); }
     const mins = isNum(m.t) ? Math.round((Date.now() - m.t) / 60000) : null, old = mins != null && mins > 120;
-    if (mins != null) wh.append(el('span', { class: 'age' }, mins < 1 ? 'just now' : mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'));
+    if (mins != null) W.sum.append(el('span', { class: 'age' }, mins < 1 ? 'just now' : mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'));
     const box = el('div', { class: 'wx' + (old ? ' old' : '') });
-    let d = m.raw ? decodeMetar(m.raw) : decodedFromObs(m.obs);
+    const d = m.raw ? decodeMetar(m.raw) : decodedFromObs(m.obs);
     if (m.raw && m.obs) {   // fill anything the decoder couldn't read from the report's own fields
-      const o = m.obs, alt = decodedFromObs(o);
+      const alt = decodedFromObs(m.obs);
       for (const k of ['wind', 'visMi', 'tempC', 'dewC', 'hpa']) if (d[k] == null && alt[k] != null) { d[k] = alt[k]; if (k === 'visMi') d.visPlus = alt.visPlus; }
       if (!d.clouds.length && alt.clouds.length) d.clouds = alt.clouds;
     }
     infoRows(box, decodedRows(d, m.t));
-    if (m.raw) {
-      const raw = el('details', { class: 'raw' });
-      raw.append(el('summary', {}, 'Show raw METAR'), el('div', { class: 'metar' }, m.raw));
-      raw.addEventListener('toggle', () => { APTX.rawOpen = raw.open; raw.firstChild.textContent = raw.open ? 'Hide raw METAR' : 'Show raw METAR'; });
-      if (APTX.rawOpen) { raw.open = true; raw.firstChild.textContent = 'Hide raw METAR'; }
-      box.append(raw);
-    } else box.append(el('div', { class: 'src' }, 'From weather.gov’s latest observation (raw METAR not available).'));
-    wb.replaceWith(box);
+    if (m.raw) box.append(rawToggle(akey, 'metar', 'raw METAR', el('div', { class: 'metar' }, m.raw)));
+    else box.append(el('div', { class: 'src' }, 'From weather.gov’s latest observation (raw METAR not available).'));
+    W.body.replaceChildren(box);
   });
-  // D-ATIS at airports that publish it: decoded, collapsed until opened; open sections stay open across rebuilds
-  const ab = el('div'), akey = a.GLOBAL_ID || a.IDENT;
-  card.append(ab);
+
+  // D-ATIS, at airports that publish it
+  const T = aptSection(card, akey, 'atis', 'Terminal Information');
+  T.d.hidden = true;
   x.datis.then((list) => {
     if (!live() || !list.length) return;
-    ab.append(el('h4', {}, 'Terminal Information'));
+    T.d.hidden = false;
+    T.sum.append(el('span', { class: 'age' }, list.map((t) => t.code || decodeAtis(t.datis).letter).filter(Boolean).join(' / ')));
     for (const t of list) {
-      const dec = decodeAtis(t.datis), letter = t.code || dec.letter, okey = akey + '|atis|' + (t.type || ''), rkey = okey + '|raw';
+      const dec = decodeAtis(t.datis), letter = t.code || dec.letter, okey = akey + '|atis|' + (t.type || '');
       const d = el('details', { class: 'datis' });
       d.append(el('summary', {}, (t.type === 'arr' ? 'Arrival information' : t.type === 'dep' ? 'Departure information' : 'Information') + (letter ? ' ' + letter : '') + (dec.time ? ' · ' + dec.time : '')));
       const body = el('div', { class: 'wx' }), rows = [];
       if (dec.wx) rows.push(...decodedRows({ ...dec.wx, sensor: null, maint: false }, null));
       for (const g of dec.groups) g.lines.forEach((ln, i) => rows.push([i ? '' : g.label, ln]));
       infoRows(body, rows);
-      const raw = el('details', { class: 'raw' });
-      raw.append(el('summary', {}, 'Show raw ATIS'), el('pre', {}, String(t.datis).slice(0, 2400)));
-      d.append(body, raw);
-      const keep = (det, k, label) => det.addEventListener('toggle', () => { if (det.open) APTX_OPEN.add(k); else APTX_OPEN.delete(k); if (label) det.firstChild.textContent = (det.open ? 'Hide ' : 'Show ') + label; });
-      keep(d, okey); keep(raw, rkey, 'raw ATIS');
+      d.append(body, rawToggle(akey, 'atis|' + (t.type || ''), 'raw ATIS', el('pre', {}, String(t.datis).slice(0, 2400))));
       if (APTX_OPEN.has(okey)) d.open = true;
-      if (APTX_OPEN.has(rkey)) { raw.open = true; raw.firstChild.textContent = 'Hide raw ATIS'; }
-      ab.append(d);
+      d.addEventListener('toggle', () => { if (d.open) APTX_OPEN.add(okey); else APTX_OPEN.delete(okey); });
+      T.body.append(d);
     }
   });
+
   // frequencies
-  const fh = el('h4', {}, 'Frequencies'), fb = el('div', { class: 'wait' }, 'Loading…');
-  card.append(fh, fb);
+  const Fq = aptSection(card, akey, 'freq', 'Frequencies');
+  Fq.body.append(el('div', { class: 'wait' }, 'Loading…'));
   x.freq.then((f) => {
     if (!live()) return;
     const box = el('div');
-    if (f.rows.length) { infoRows(box, f.rows); } else box.append(el('div', { class: 'wait' }, f.oaFailed ? 'Frequencies couldn’t be loaded.' : 'No frequencies listed.'));
+    if (f.rows.length) infoRows(box, f.rows); else box.append(el('div', { class: 'wait' }, f.oaFailed ? 'Frequencies couldn’t be loaded.' : 'No frequencies listed.'));
     box.append(el('div', { class: 'src' }, [f.faa ? 'ATIS: FAA' : null, f.oa ? (f.faa ? 'others' : 'Frequencies') + ': OurAirports' : null].filter(Boolean).join(' · ') + (f.rows.length ? '. Check the Chart Supplement before use.' : '')));
-    fb.replaceWith(box);
+    Fq.body.replaceChildren(box);
   });
+
+  // runways: designator, then size and surface on a full-width line
+  const rws = (a.runways || []).slice().sort((p, q) => (q.len || 0) - (p.len || 0));
+  if (rws.length) {
+    const R = aptSection(card, akey, 'rwy', 'Runways');
+    R.sum.append(el('span', { class: 'age' }, String(rws.length)));
+    for (const r of rws) {
+      const row = el('div', { class: 'rwy' });
+      row.append(el('b', {}, r.id), el('div', {}, `${fmtLen(r.len)} × ${fmtLen(r.wid)} ${altUnit()} · ${cap(surfName(r.surf))}`));
+      R.body.append(row);
+    }
+  }
 }
 function updateInfo() {
   const card = $('info'), keepScroll = card.scrollTop, keepKey = card.dataset.key; card.innerHTML = '';
@@ -2711,9 +2750,6 @@ function updateInfo() {
     infoHeader(card, a.ICAO_ID || a.IDENT, titleCase(a.NAME || ''));
     card.append(el('div', { class: 'sub' }, [[a.SERVCITY && titleCase(a.SERVCITY), a.STATE].filter(Boolean).join(', '), isNum(a.ELEVATION) ? 'elevation ' + fmtAlt(a.ELEVATION, false) : null].filter(Boolean).join(' · ')));
     aptCard(card, a);
-    const rws = (a.runways || []).slice().sort((x, y) => (y.len || 0) - (x.len || 0));
-    infoRows(card, [['Control tower', a.towered == null ? null : a.towered ? 'Yes' : 'No'], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No'],
-      ...rws.map((r, i) => [i ? '' : 'Runways', `${r.id}  ${fmtInt(r.len)} × ${fmtInt(r.wid)} ft ${surfName(r.surf)}`])]);
     const b = el('button', { class: 'btn primary', style: 'margin-top:10px;width:100%' }, 'Center the area here');
     b.addEventListener('click', () => { clearSelection(); setCenter(airportCenter(a)); });
     card.append(b);
