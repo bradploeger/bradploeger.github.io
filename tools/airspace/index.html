@@ -2217,8 +2217,8 @@ function updateAircraft(now) {
     if (TERR.h) tmp3[1] = o.ground ? gft : Math.max(tmp3[1], gft + 30);   // reported altitudes are approximate: never draw one underground
     o.cur = [tmp3[0], tmp3[1], tmp3[2]];
     const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o;
-    // farther from the camera than the point it looks at: dimmer and more see-through (to 30% at three times that distance)
-    const kd = Math.hypot(tmp3[0] - cp.x, y * S.exag - cp.y, tmp3[2] - cp.z) / camD, fade = sel ? 1 : 1 - 0.7 * smooth01((kd - 1) / 2);
+    // farther from the camera than about the point it looks at: dimmer and more see-through (to ~30% at 2¼ times that distance)
+    const kd = Math.hypot(tmp3[0] - cp.x, y * S.exag - cp.y, tmp3[2] - cp.z) / camD, fade = sel ? 1 : 1 - 0.72 * smooth01((kd - 0.75) / 1.5);
     const alpha = (dim && !sel ? DIM : 1) * (0.35 + 0.65 * fade);
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
     if (fade < 1 && !o.emerg) { const b = 0.4 + 0.6 * fade; tmpC[0] *= b; tmpC[1] *= b; tmpC[2] *= b; }
