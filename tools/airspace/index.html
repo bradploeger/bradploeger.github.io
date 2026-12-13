@@ -838,7 +838,17 @@ const BASEMAPS = {
 };
 const GROUND_R = 1.12;   // detailed ground disc radius relative to the area radius
 // The ground carries on past the area, at lower resolution, out to here: it fades into the fog.
-const outerR = () => Math.min(1000, Math.max(radiusKm() * 4, radiusKm() + 150));
+// It also stops where the surroundings' map image ends (a big area at a chart's coarsest zoom can outgrow one texture).
+const outerTex = (O) => Math.min(O.tex || (smallDevice() ? 2048 : 4096), renderer.capabilities.maxTextureSize);
+function outerR() {
+  const R = radiusKm(), B = BASEMAPS[S.chart];
+  let r = Math.min(1000, Math.max(R * 4, R + 150));
+  if (B) {
+    const O = B.outer || B, pxPerKm = 256 * 2 ** O.z[0] / (40075 * Math.cos(S.center.lat * D2R));
+    r = Math.min(r, Math.max(R * GROUND_R * 1.3, (outerTex(O) - 512) / 2 / pxPerKm * 0.97));
+  }
+  return r;
+}
 // Height of the sun above the horizon in degrees (good to a fraction of a degree).
 function sunElevation(lat, lon, ms) {
   const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
@@ -961,7 +971,7 @@ function buildChart() {
   if (!B) { chartNote(''); buildGroundMesh(); return; }
   const small = smallDevice(), cap = renderer.capabilities.maxTextureSize, O = B.outer || B;
   const inner = tilePlan(B.z, radiusKm() * GROUND_R, Math.min(small ? 2048 : B.tex, cap));
-  const outer = tilePlan(O.z, outerR(), Math.min(O.tex || (small ? 1024 : 2048), cap));
+  const outer = tilePlan(O.z, outerR(), outerTex(O));
   CH.tex = inner.tex; CH.uv = inner.uv; CH.texO = outer.tex; CH.uvO = outer.uv; CH.gainO = [1, 1, 1];
   buildGroundMesh();
   // the detailed disc's tiles first, then the surroundings (minus tiles the disc already covers)
@@ -2284,15 +2294,15 @@ function updateAircraft(now) {
   updateForecast(now);
 }
 // Aircraft labels never overlap: they're placed in priority order (selected, emergencies, then nearest the middle
-// of the screen) and any that would cover one already placed is hidden. Zoomed out, at most ~30 show.
-let lblAt = 0, lblKey = '';
+// of the screen) and any that would cover one already placed is hidden. Fully zoomed out, at most a dozen show.
+let lblAt = 0, lblKey = '', tagFade = '';
 const lblV = new THREE.Vector3();
 function declutterLabels(q) {
   const now = performance.now(), cp = camera.position, key = [cp.x, cp.y, cp.z, controls.target.x, controls.target.z].map((v) => v.toFixed(2)).join() + S.labels + S.acsize;
   if (key === lblKey && now - lblAt < 400) return;   // re-place a few times a second as traffic moves, and on every camera move
   lblAt = now; lblKey = key;
   if (S.labels === 'off' || !S.declutter) { for (const o of AC.list) o.lblOK = true; return; }
-  const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, max = Math.round(400 - 370 * q), cand = [];
+  const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, max = Math.round(400 - 388 * q), cand = [];
   for (const o of AC.list) {
     o.lblOK = false;
     if (!o.vis || !o.label || !o.cur) continue;
@@ -3218,6 +3228,11 @@ function frame(now) {
     scene.fog.near = D + RO * 0.5; scene.fog.far = D + RO * 1.25;
   }
   fadeAirports();
+  { // zoomed out, the airspace floor/ceiling tags fade away too
+    const q = declutterQ(), t = 1 - smooth01((q - 0.15) / 0.45);
+    const tk = t.toFixed(3) + '/' + tagGroup.children.length;   // re-apply when the tags are rebuilt
+    if (tk !== tagFade) { tagFade = tk; tagGroup.visible = t > 0.02; for (const c of tagGroup.children) c.material.opacity = t; }
+  }
   if (pulse) { const k = 0.55 + 0.45 * Math.sin(now / 420); const m = MATS.TFR; if (m) m.edge.opacity = 0.45 + 0.55 * k; }
   updateAircraft(Date.now());
   if (S.labels === 'full' && AC.live && now - lastLabelRefresh > 15000) { lastLabelRefresh = now; rebuildLabels(false); }
