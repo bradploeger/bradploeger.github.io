@@ -98,7 +98,7 @@ header svg{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:120px}
 
 <section id="consent" class="panel hidden">
   <h2>Your OK, in your voice</h2>
-  <p class="small mute" style="margin-top:0">This recording is only kept as a record that you agreed. It isn't used to train the voice. Read this once:</p>
+  <p class="small mute" style="margin-top:0">I keep this recording only as a record that you agreed. I don't use it to train the voice. Read this once:</p>
   <p class="big" id="consentText" style="font-size:22px"></p>
   <div class="row"><button id="cRec" class="primary">Record</button><button id="cPlay" disabled>Play back</button><span id="cMsg" class="small"></span></div>
 </section>
@@ -137,7 +137,7 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font:inherit}
   <h2>Take out</h2>
   <p id="outMsg" style="margin-top:0"></p>
   <div class="row"><button id="zipBtn" class="go">Download my voice pack (.zip)</button><span id="zipMsg" class="small mute"></span></div>
-  <p class="small mute">Send the zip to Brad by email, Google Drive or Dropbox, whatever works. Everything stays on this computer until you send it. Nothing gets uploaded. Your recordings are saved in this browser, so you can come back on this same computer to add more and download again.</p>
+  <p class="small mute">Send the zip to Brad by email, Google Drive or Dropbox, whatever works. Everything stays on this computer until you send it. This page uploads nothing. This browser saves your recordings, so you can come back on this same computer to add more and download again.</p>
   <details class="small"><summary>What's in the zip</summary>
     <p class="mute"><code>wavs/</code> one clean 22,050 Hz mono WAV per sentence · <code>metadata.csv</code> the text for each clip (the LJSpeech layout that Piper training uses) · <code>reference.wav</code> about 15 seconds of your best clips, for instant cloning tools such as Chatterbox · <code>consent.wav</code> and <code>info.json</code> your agreement and recording details.</p>
   </details>
