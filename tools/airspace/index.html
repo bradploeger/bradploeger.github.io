@@ -377,6 +377,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 const $ = (id) => document.getElementById(id);
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
@@ -957,7 +959,7 @@ async function loadTerrain() {
   note('Ground from ' + fmtAlt(min, false) + ' to ' + fmtAlt(max, false) + ' MSL, at the same vertical stretch as the airspace.');
   terrainChanged();
 }
-function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); rebuildVolumes(); applyExag(); FC.at = 0; if (SEL.type) updateInfo(); }
+function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); drawAirports(); rebuildVolumes(); applyExag(); FC.at = 0; if (SEL.type) updateInfo(); }
 
 // ---- altitude mast at the area center
 const mast = new THREE.Group(); scene.add(mast);
@@ -1454,47 +1456,134 @@ function deg(v) {
   return /[SW]/i.test(m[4]) ? -d : d;
 }
 const withLL = (a) => ({ ...a, LATITUDE: deg(a.LATITUDE), LONGITUDE: deg(a.LONGITUDE) });
-const APTS = { list: [] };
-function airportMarker(id, big) {
-  const fs = big ? 12.5 : 11, font = `${big ? 700 : 600} ${fs}px ${FONT}`; measure.font = font;
-  const w = Math.ceil(measure.measureText(id).width) + 22, h = fs + 8;
+// Airports drawn as on sectional charts: blue if the airport has a control tower, magenta if not.
+// Hard-surfaced runways 1,500 to 8,069 ft: the runway pattern inside a circle. Longer: the runway outlines, no circle.
+// Only softer runways (turf, gravel, ...): an open circle. Runways come from the FAA's runway polygons, to scale.
+const APTS = { list: [], shapes: [] };
+const APT_COLOR = { twr: '#5aa2ff', ctaf: '#e066e4' };
+const APT_LABEL = { twr: '#bfdcff', ctaf: '#f0c2f2' };
+const APT_MATS = {};
+function aptMat(kind, style) {
+  const k = kind + style;
+  if (!APT_MATS[k]) APT_MATS[k] = new LineMaterial({ color: APT_COLOR[kind], linewidth: { ring: 2.2, strip: 3.4, outline: 1.6 }[style], transparent: true, opacity: 0.95, depthWrite: false, fog: true });
+  return APT_MATS[k];
+}
+const HARD_SURFACE = /^(ASPH|ASP|CONC|BRICK|PEM|COMP|MATS|PSP|METAL|DECK|WOOD|BITU)/;
+function airportLabel(id, kind) {
+  const fs = 12, font = `700 ${fs}px ${FONT}`; measure.font = font;
+  const w = Math.ceil(measure.measureText(id).width) + 10, h = fs + 8;
   return canvasSprite((g) => {
-    g.translate(6, h / 2); g.rotate(Math.PI / 4);
-    g.fillStyle = big ? '#66b6e0' : '#7f93a8'; g.strokeStyle = 'rgba(4,8,14,0.9)'; g.lineWidth = 1.5;
-    const s = big ? 4.2 : 3.4; g.fillRect(-s, -s, 2 * s, 2 * s); g.strokeRect(-s, -s, 2 * s, 2 * s);
-    g.setTransform(2, 0, 0, 2, 0, 0);
     g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(4,8,14,0.88)';
-    g.strokeText(id, 15, h / 2 + 0.5); g.fillStyle = big ? '#bfe1f5' : '#93a6b9'; g.fillText(id, 15, h / 2 + 0.5);
-  }, w, h, h, [6 / w, 0.5], 3);
+    g.strokeText(id, 5, h / 2 + 0.5); g.fillStyle = APT_LABEL[kind]; g.fillText(id, 5, h / 2 + 0.5);
+  }, w, h, h, [0, 0.5], 3);
+}
+// Runway polygon (lon/lat ring) -> centerline ends and width in scene km, from its principal axis.
+function runwayAxis(ring) {
+  const pts = ring.map(([lo, la]) => { const q = P.fwd(la, lo); return [q.x, q.z]; });
+  if (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+  if (pts.length < 3) return null;
+  let cx = 0, cz = 0; for (const [x, z] of pts) { cx += x; cz += z; } cx /= pts.length; cz /= pts.length;
+  let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of pts) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); }
+  const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz), ux = Math.cos(ang), uz = Math.sin(ang);
+  let a0 = Infinity, a1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+  for (const [x, z] of pts) { const a = (x - cx) * ux + (z - cz) * uz, w = -(x - cx) * uz + (z - cz) * ux; a0 = Math.min(a0, a); a1 = Math.max(a1, a); w0 = Math.min(w0, w); w1 = Math.max(w1, w); }
+  return { ax: cx + ux * a0, az: cz + uz * a0, bx: cx + ux * a1, bz: cz + uz * a1, cx, cz, ux, uz, half: (w1 - w0) / 2, mid: (w0 + w1) / 2 };
+}
+// All pages of an ArcGIS query, geometry unsimplified (runway polygons are only a few dozen metres wide).
+async function arcAll(layer, where, bbox, fields, geometry = true) {
+  const out = [];
+  for (let off = 0, page = 0; page < 20; page++) {
+    const q = new URLSearchParams({
+      where, outFields: fields, returnGeometry: String(geometry), f: geometry ? 'geojson' : 'json', outSR: '4326',
+      geometry: JSON.stringify({ ...bbox, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
+      resultOffset: String(off), resultRecordCount: '1000',
+    });
+    const j = await getJSON(ARC + layer + '/FeatureServer/0/query?' + q);
+    if (j.error) throw new Error(j.error.message || 'query failed');
+    const f = j.features || []; out.push(...f);
+    const more = geometry ? j.properties && j.properties.exceededTransferLimit : j.exceededTransferLimit;
+    if (!f.length || !more) break;
+    off += f.length;
+  }
+  return out;
 }
 async function loadAirports(seq) {
-  clearSprites(overlay.airports); APTS.list = [];
+  clearGroup(overlay.airports); APTS.list = []; APTS.shapes = [];
   try {
     const bbox = bboxFor(P.lat0, P.lon0, radiusKm());
-    const q = new URLSearchParams({
-      where: "PRIVATEUSE = 0 AND OPERSTATUS = 'OPERATIONAL' AND (TYPE_CODE = 'AD' OR TYPE_CODE IS NULL)", outFields: 'IDENT,ICAO_ID,NAME,ELEVATION,SERVCITY,STATE,IAPEXISTS,LATITUDE,LONGITUDE',
-      geometry: JSON.stringify({ ...bbox, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects',
-      returnGeometry: 'false', f: 'json', resultRecordCount: '1000',
-    });
-    const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q);
-    if (seq !== areaSeq || !j.features) return;
-    const towered = new Set(VOL.list.filter((v) => ['B', 'C', 'D'].includes(v.layer) && v.props && v.props.IDENT).map((v) => v.props.IDENT));
-    const rows = j.features.map((f) => withLL(f.attributes)).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
-    rows.sort((a, b) => (b.IAPEXISTS || 0) - (a.IAPEXISTS || 0));
-    const placed = [], sep = radiusKm() / 40;
+    const [apts, rwys, atis] = await Promise.all([
+      arcAll('US_Airport', "PRIVATEUSE = 0 AND OPERSTATUS = 'OPERATIONAL' AND (TYPE_CODE = 'AD' OR TYPE_CODE IS NULL)",
+        bbox, 'GLOBAL_ID,IDENT,ICAO_ID,NAME,ELEVATION,SERVCITY,STATE,IAPEXISTS,LATITUDE,LONGITUDE', false),
+      arcAll('Runways', "LENGTH >= 500 AND DESIGNATOR NOT LIKE 'H%' AND COMP_CODE <> 'WATER'", bboxFor(P.lat0, P.lon0, radiusKm() + 5),
+        'AIRPORT_ID,DESIGNATOR,LENGTH,WIDTH,COMP_CODE').catch(() => []),
+      // ATIS is broadcast at airports with a control tower: the FAA data has no tower flag of its own
+      arcAll('Services', "TYPE_CODE LIKE 'ATIS%' AND REF_TYPE = 'AIRPORT'", bbox, 'REF_ID', false).catch(() => []),
+    ]);
+    if (seq !== areaSeq) return;
+    const towered = new Set(atis.map((f) => f.attributes.REF_ID));
+    const ownSpace = new Set(VOL.list.filter((v) => ['B', 'C', 'D'].includes(v.layer) && v.props && v.props.IDENT).map((v) => v.props.IDENT));
+    const byApt = new Map();
+    for (const f of rwys) {
+      const p = f.properties || {}, g = f.geometry; if (!g || !p.AIRPORT_ID) continue;
+      const ring = g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null; if (!ring) continue;
+      const ax = runwayAxis(ring); if (!ax) continue;
+      (byApt.get(p.AIRPORT_ID) || byApt.set(p.AIRPORT_ID, []).get(p.AIRPORT_ID)).push({ ...ax, id: p.DESIGNATOR, len: p.LENGTH, wid: p.WIDTH, surf: p.COMP_CODE || '', hard: HARD_SURFACE.test(p.COMP_CODE || '') });
+    }
+    const rows = apts.map((f) => withLL(f.attributes)).filter((a) => isNum(a.LATITUDE) && isNum(a.LONGITUDE));
+    rows.sort((a, b) => (b.IAPEXISTS || 0) - (a.IAPEXISTS || 0) || (byApt.get(b.GLOBAL_ID) || []).length - (byApt.get(a.GLOBAL_ID) || []).length);
+    const labelled = [], sep = radiusKm() / 40;
     for (const a of rows) {
       const q2 = P.fwd(a.LATITUDE, a.LONGITUDE); if (q2.d > radiusKm()) continue;
-      const big = towered.has(a.IDENT) || !!a.ICAO_ID && a.IAPEXISTS === 1 && /INTL|INTERNATIONAL/i.test(a.NAME || '');
-      if (!a.IAPEXISTS && !big) continue;
-      if (placed.some((p) => Math.hypot(p.x - q2.x, p.z - q2.z) < sep)) continue;
-      placed.push(q2);
-      const id = a.ICAO_ID || a.IDENT;
-      const sp = airportMarker(id, big || towered.has(a.IDENT));
-      sp.position.set(q2.x, 0.1, q2.z); sp.userData.apt = a; overlay.airports.add(sp);
-      APTS.list.push({ a, x: q2.x, z: q2.z, sp });
+      const rw = byApt.get(a.GLOBAL_ID) || [];
+      if (!rw.length) continue;                                  // nothing to draw (heliports, seaplane-only bases)
+      const kind = towered.has(a.GLOBAL_ID) || ownSpace.has(a.IDENT) ? 'twr' : 'ctaf';
+      const hard = rw.filter((r) => r.hard && r.len >= 1500);
+      const longest = hard.reduce((m, r) => Math.max(m, r.len), 0);
+      const style = longest > 8069 ? 'outline' : hard.length ? 'circle' : 'open';
+      // symbol center: middle of the runways (closer to the field than the reference point)
+      let cx = 0, cz = 0; for (const r of rw) { cx += r.cx; cz += r.cz; } cx /= rw.length; cz /= rw.length;
+      let reach = 0; for (const r of (hard.length ? hard : rw)) reach = Math.max(reach, Math.hypot(r.ax - cx, r.az - cz), Math.hypot(r.bx - cx, r.bz - cz));
+      const radius = style === 'outline' ? reach : Math.max(0.55, reach * 1.18 + 0.12);
+      const info = { ...a, towered: kind === 'twr', runways: rw.map(({ id, len, wid, surf }) => ({ id, len, wid, surf })) };
+      APTS.shapes.push({ kind, style, cx, cz, radius, hard, rw });
+      APTS.list.push({ a: info, x: cx, z: cz });
+      if (labelled.some((p) => Math.hypot(p.x - cx, p.z - cz) < sep)) continue;
+      labelled.push({ x: cx, z: cz });
+      const sp = airportLabel(a.ICAO_ID || a.IDENT, kind);
+      sp.position.set(cx + radius + 0.15, 0.1, cz); sp.userData.apt = info; overlay.airports.add(sp);
     }
+    drawAirports();
     layoutGround(); sizeScreenSprites(); applyMapVisibility();
   } catch (e) { console.warn('airports', e); }
+}
+// (Re)builds the symbol lines from APTS.shapes; called again when terrain changes, so they follow the ground.
+function drawAirports() {
+  for (const c of [...overlay.airports.children]) if (!c.isSprite) { overlay.airports.remove(c); c.geometry.dispose(); }
+  const segs = {};
+  const add = (kind, style, arr) => { const k = kind + '|' + style; (segs[k] = segs[k] || []).push(...arr); };
+  for (const sh of APTS.shapes) {
+    if (sh.style !== 'outline') {
+      const n = 48, ring = [];
+      for (let i = 0; i < n; i++) {
+        const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+        ring.push(sh.cx + Math.cos(a0) * sh.radius, 0, sh.cz + Math.sin(a0) * sh.radius, sh.cx + Math.cos(a1) * sh.radius, 0, sh.cz + Math.sin(a1) * sh.radius);
+      }
+      add(sh.kind, 'ring', ring);
+    }
+    if (sh.style === 'circle') for (const r of sh.hard) add(sh.kind, 'strip', [r.ax, 0, r.az, r.bx, 0, r.bz]);
+    if (sh.style === 'outline') for (const r of sh.hard) {
+      // the runway's real footprint, as a closed outline
+      const half = Math.max(r.half, 0.012), nx = -r.uz, nz = r.ux, o = r.mid;
+      const c = [[r.ax + nx * (o - half), r.az + nz * (o - half)], [r.bx + nx * (o - half), r.bz + nz * (o - half)], [r.bx + nx * (o + half), r.bz + nz * (o + half)], [r.ax + nx * (o + half), r.az + nz * (o + half)]];
+      for (let i = 0; i < 4; i++) { const p0 = c[i], p1 = c[(i + 1) % 4]; add(sh.kind, 'outline', [p0[0], 0, p0[1], p1[0], 0, p1[1]]); }
+    }
+  }
+  for (const [k, arr] of Object.entries(segs)) {
+    const [kind, style] = k.split('|');
+    const g = new LineSegmentsGeometry(); g.setPositions(drape(arr));
+    const ls = new LineSegments2(g, aptMat(kind, style)); ls.renderOrder = 3; ls.frustumCulled = false;
+    ls.position.y = 0.03; overlay.airports.add(ls);
+  }
 }
 
 // ------------------------------------------------------------ traffic
@@ -2071,6 +2160,8 @@ function selectVolume(v) {
   updateInfo(); rebuildTrails(); requestRender();
 }
 function selectAircraft(o) { clearSelection(true); SEL.type = 'ac'; SEL.ac = o; FC.at = 0; updateInfo(); rebuildTrails(); requestRender(); }
+const SURF = { ASPH: 'asphalt', ASP: 'asphalt', CONC: 'concrete', TURF: 'turf', GRASS: 'grass', GRVL: 'gravel', GRAVE: 'gravel', DIRT: 'dirt', SAND: 'sand', BRICK: 'brick', PEM: 'pavement', MATS: 'mats', PSP: 'steel planking', WATER: 'water' };
+function surfName(c) { return String(c || '').split('+').map((p) => SURF[p] || p.toLowerCase()).join(' / '); }
 function selectAirport(a) { clearSelection(true); SEL.type = 'apt'; SEL.apt = a; updateInfo(); rebuildTrails(); requestRender(); }
 
 function el(tag, attrs = {}, text) { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
@@ -2146,7 +2237,10 @@ function updateInfo() {
   } else if (SEL.type === 'apt') {
     const a = SEL.apt;
     infoHeader(card, a.ICAO_ID || a.IDENT, titleCase(a.NAME || ''));
-    infoRows(card, [['City', [a.SERVCITY && titleCase(a.SERVCITY), a.STATE].filter(Boolean).join(', ')], ['Elevation', isNum(a.ELEVATION) ? fmtAlt(a.ELEVATION, false) : null], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No']]);
+    const rws = (a.runways || []).slice().sort((x, y) => (y.len || 0) - (x.len || 0));
+    infoRows(card, [['City', [a.SERVCITY && titleCase(a.SERVCITY), a.STATE].filter(Boolean).join(', ')], ['Elevation', isNum(a.ELEVATION) ? fmtAlt(a.ELEVATION, false) : null],
+      ['Control tower', a.towered == null ? null : a.towered ? 'Yes' : 'No'], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No'],
+      ...rws.map((r, i) => [i ? '' : 'Runways', `${r.id}  ${fmtInt(r.len)} × ${fmtInt(r.wid)} ft ${surfName(r.surf)}`])]);
     const b = el('button', { class: 'btn primary', style: 'margin-top:10px;width:100%' }, 'Center the area here');
     b.addEventListener('click', () => { clearSelection(); setCenter(airportCenter(a)); });
     card.append(b);
