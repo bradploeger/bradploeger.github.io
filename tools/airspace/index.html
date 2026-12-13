@@ -209,6 +209,30 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #ctx button:hover:not(:disabled), #ctx button:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
 #ctx button:disabled { color: var(--faint); cursor: default; }
 #ctx .ll { font-family: var(--f-mono); font-size: 11px; color: var(--muted); padding: 3px 10px 5px; }
+#intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 7, 12, 0.72); backdrop-filter: blur(3px); }
+#intro[hidden] { display: none; }
+#intro .card { width: min(760px, 100%); max-height: min(92vh, 900px); overflow: auto; background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); font-family: var(--f-ui); color: var(--fg); }
+#intro header { padding: 22px 26px 14px; border-bottom: 1px solid var(--line); }
+#intro h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: 0.01em; }
+#intro .lede { margin: 6px 0 0; font-size: 16.5px; line-height: 1.4; color: var(--muted); }
+#intro section { padding: 16px 26px 4px; }
+#intro h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+#intro .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; margin: 0; }
+#intro .feats div { margin: 0; }
+#intro dt { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+#intro dd { margin: 0; font-size: 14px; line-height: 1.42; color: var(--muted); }
+#intro p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+#intro p strong { color: var(--fg); font-weight: 600; }
+#intro a { color: var(--accent); }
+#intro .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+#intro .more a { display: block; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; text-decoration: none; color: var(--fg); }
+#intro .more a:hover, #intro .more a:focus-visible { border-color: var(--accent); background: rgba(102, 182, 224, 0.07); outline: none; }
+#intro .more b { display: block; font-size: 16px; margin-bottom: 3px; }
+#intro .more span { display: block; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+#intro .more em { display: block; margin-top: 6px; font-style: normal; font-size: 12px; letter-spacing: 0.04em; color: var(--accent); }
+#intro footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 26px 22px; }
+#intro footer .fine { flex: 1 1 260px; margin: 0; font-size: 12.5px; color: var(--faint); }
+#intro footer .btn { min-width: 170px; }
 #status {
   position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top, 0px));
   background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 14px; min-width: 240px; max-width: min(460px, calc(100vw - 32px));
@@ -357,6 +381,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
       <summary><h2>About</h2></summary>
       <div class="body">
         <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft with FAA flight-plan data shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others. Aircraft without one are shown where they were last reported; press Esc or click empty space to clear. Your settings and view are saved in this browser.</p>
+        <div class="row"><button class="btn grow" id="btn-intro">About Airspace 3D, privacy and my other projects</button></div>
         <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
         <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; narrow peaks are smoothed, more so in large areas. Not for terrain avoidance. With 3D terrain off, the ground is drawn flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
       </div>
@@ -386,6 +411,45 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 
 <div id="info" hidden></div>
 <div id="legend"><div class="lt"><b>Aircraft altitude</b><span id="lg-unit">ft MSL</span></div><canvas id="lg-canvas" width="600" height="60"></canvas></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
+  <div class="card">
+    <header>
+      <h2 id="intro-title">Airspace 3D</h2>
+      <p class="lede">The US airspace system and live air traffic in three dimensions, around any airport.</p>
+    </header>
+    <section>
+      <h3>What you can do</h3>
+      <dl class="feats">
+        <div><dt>See the airspace</dt><dd>Class B, C, D and E volumes, restricted and prohibited areas, MOAs, warning areas, Mode C veils and current TFRs, at their real floors and ceilings, from the FAA's own data.</dd></div>
+        <div><dt>Watch live traffic</dt><dd>Aircraft at true altitude, colored by height, with trails and drop lines. Click one for its type, operator, speed and squawk, and where an FAA flight plan exists, where it's headed and its path ahead.</dd></div>
+        <div><dt>Fly over real ground</dt><dd>FAA sectional or terminal charts, OpenStreetMap or satellite imagery, draped over 3D terrain that reaches the horizon.</dd></div>
+        <div><dt>Look up airports</dt><dd>Airports are drawn the way sectionals draw them, with their real runways. Click one for a diagram, decoded weather and ATIS, frequencies and runway details.</dd></div>
+        <div><dt>Go anywhere</dt><dd>Search an airport or a latitude and longitude, choose 30 to 150 nm, drag the view to move the area, or right-click a spot and choose Recenter View Here.</dd></div>
+        <div><dt>Your way</dt><dd>Nautical miles, kilometers or miles; feet or meters; knots, mph or km/h; °C or °F; inHg or hPa. Zoom out and the screen declutters itself.</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h3>Where the traffic comes from</h3>
+      <p>The aircraft come from my <strong>ADS-B position forecaster</strong>, which combines community ADS-B feeds with FAA flight data to estimate where every aircraft is right now, and where it's going. It's open source: <a href="https://github.com/bradploeger/aircraft-position-forecaster" target="_blank" rel="noopener">bradploeger/aircraft-position-forecaster on GitHub</a>.</p>
+    </section>
+    <section>
+      <h3>More of my projects</h3>
+      <div class="more">
+        <a href="/tools/nexrad/"><b>NEXRAD 3D</b><span>Weather radar in three dimensions. Load any NEXRAD radar's latest or archived scan as points, a translucent volume or reflectivity shells.</span><em>Free in your browser</em></a>
+        <a href="/apps/skytag/"><b>SkyTag</b><span>Point your phone at the sky and see what's flying there. Built on the same traffic forecaster as Airspace 3D.</span><em>Coming soon to the App Store and Google Play</em></a>
+      </div>
+    </section>
+    <section>
+      <h3>Your privacy</h3>
+      <p>I care a great deal about protecting the privacy of the people who use my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If a project is ever sponsored, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong></p>
+      <p>Airspace 3D has no accounts, cookies, analytics or third-party advertising networks, and it never asks for your location. Your settings are saved only in your own browser. To fetch traffic and weather it sends only the area you're viewing. Like any web page, it loads charts, terrain, fonts and code from public services (the FAA, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
+    </section>
+    <footer>
+      <p class="fine">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
+      <button class="btn primary" id="intro-go">Start exploring</button>
+    </footer>
+  </div>
+</div>
 <div id="ctx" role="menu" hidden><div class="ll" id="ctx-ll"></div><button role="menuitem" id="ctx-here">Recenter View Here</button></div>
 <div id="status" role="status" hidden><span id="st-text"></span><div class="bar"><i id="st-bar"></i></div></div>
 <div id="attrib" hidden></div>
@@ -3325,6 +3389,17 @@ function bindUI() {
   segClick('u-spd', (b) => { S.units.spd = b.dataset.u; unitChange(); });
   segClick('u-temp', (b) => { S.units.temp = b.dataset.u; unitChange(); });
   segClick('u-press', (b) => { S.units.press = b.dataset.u; unitChange(); });
+  // Introduction: shown on the first visit (and again when it gains something new), reopened from About.
+  const INTRO_KEY = 'airspace-viewer:intro', INTRO_V = '1';
+  let introFrom = null;
+  const openIntro = () => { introFrom = document.activeElement; $('intro').hidden = false; $('intro-go').focus({ preventScroll: true }); };
+  const closeIntro = () => { $('intro').hidden = true; try { localStorage.setItem(INTRO_KEY, INTRO_V); } catch (e) {} if (introFrom && introFrom.focus) introFrom.focus({ preventScroll: true }); };
+  $('intro-go').addEventListener('click', closeIntro);
+  $('btn-intro').addEventListener('click', openIntro);
+  $('intro').addEventListener('click', (e) => { if (e.target === $('intro')) closeIntro(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('intro').hidden) closeIntro(); });
+  let seenIntro = null; try { seenIntro = localStorage.getItem(INTRO_KEY); } catch (e) {}
+  if (seenIntro !== INTRO_V) openIntro();
   $('btn-reset-prefs').addEventListener('click', () => { prefsOff = true; try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('airspace-viewer:sections'); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); });
   $('toggle-panel').addEventListener('click', () => {
     const p = $('panel'), c = p.classList.toggle('collapsed');
