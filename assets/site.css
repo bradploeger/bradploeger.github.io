@@ -191,8 +191,10 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .legal h2 { font-size: 28px; margin: 40px 0 10px; }
 .legal p, .legal li, .legal dd { font-size: 18px; line-height: 1.6; }
 .legal ul { margin: 0 0 16px; padding-left: 1.2em; }
+.legal ol { margin: 0 0 16px; padding-left: 1.4em; }
 .legal li { margin: 6px 0; }
 .legal li::marker { color: var(--rope-ink); }
+.manifesto .sig { margin-top: 28px; font: 700 italic 22px/1.2 var(--font-display); font-stretch: 105%; }
 .legal .promise { margin-top: 8px; padding: 28px 32px; border: 2px solid var(--ink); border-radius: 18px; background: var(--panel); box-shadow: 8px 8px 0 var(--rope); }
 .legal .promise h2 { margin-top: 0; }
 .legal .promise p:first-of-type { font: 800 clamp(24px, 3vw, 32px)/1.15 var(--font-display); font-stretch: 110%; letter-spacing: -.015em; margin: 0 0 12px; }

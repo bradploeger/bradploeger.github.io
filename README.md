@@ -33,6 +33,12 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 | --- | --- | --- |
 | LCARS Lights | [github.com/bradploeger/LCARS-lights](https://github.com/bradploeger/LCARS-lights) | MicroPython firmware for a Raspberry Pi Pico W driving a WS2812B LED strip: LCARS-style web control page, 61 patterns, physical on/off switch, local Alexa support, and a Home Assistant integration (installable through HACS). The card links straight to the repository; keep the trademark note under it on the home page |
 
+## Writing
+
+| Page | Path | What it is |
+| --- | --- | --- |
+| A Personal Manifesto | [`/manifesto/`](https://bradploeger.com/manifesto/) | Brad's manifesto on privacy, freedom, transparency and authenticity. Linked from the About section and the home page footer |
+
 ## Unlisted
 
 Not linked from the home page and marked `noindex`. Share the address directly.
