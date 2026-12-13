@@ -3178,9 +3178,9 @@ function frame(now) {
   if (animating || pulse) dirty = true;
   if (!dirty) return;
   dirty = false;
-  { // fog starts beyond the area and ends past the ground's edge, however far out the camera is
-    const R = radiusKm(), D = camera.position.distanceTo(controls.target);
-    scene.fog.near = Math.max(R * 2.2, D * 0.9); scene.fog.far = Math.max(R * 7, D + outerR() * 1.15);
+  { // haze only on the far part of the ground, so the edge fades out without darkening the ground next to the area
+    const D = camera.position.distanceTo(controls.target), RO = outerR();
+    scene.fog.near = D + RO * 0.5; scene.fog.far = D + RO * 1.25;
   }
   fadeAirports();
   if (pulse) { const k = 0.55 + 0.45 * Math.sin(now / 420); const m = MATS.TFR; if (m) m.edge.opacity = 0.45 + 0.55 * k; }
