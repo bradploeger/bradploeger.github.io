@@ -574,13 +574,16 @@ controls.minDistance = 2; controls.maxDistance = 1800; controls.autoRotateSpeed 
 const groundKm = () => ftToY(S.center.elev);
 const R_EARTH = 6371, D2R = Math.PI / 180;
 // Terrain heights (ft MSL) on an n x n grid covering the area, or null while the ground is flat. Filled by loadTerrain().
-const TERR = { seq: 0, h: null, n: 0, R: 0, cell: 1, min: 0, max: 0 };
+const TERR = { seq: 0, h: null, n: 0, R: 0, cell: 1, min: 0, max: 0, o: null, ext: 0 };   // o: the coarser grid of the surroundings
 // Ground height at a point in the scene. Uses the same triangles as the ground mesh, so things placed on it sit exactly on it.
 function groundFt(x, z) {
   if (!TERR.h) return S.center.elev;
-  const d = Math.hypot(x, z), k = d > TERR.R ? TERR.R / d : 1, n = TERR.n;
-  const u = (x * k + TERR.R) / TERR.cell, v = (z * k + TERR.R) / TERR.cell;
-  const i = Math.min(n - 2, Math.max(0, Math.floor(u))), j = Math.min(n - 2, Math.max(0, Math.floor(v))), fu = u - i, fv = v - j, h = TERR.h, o = j * n + i;
+  return TERR.o && Math.hypot(x, z) > TERR.R ? gridFt(TERR.o, x, z) : gridFt(TERR, x, z);
+}
+function gridFt(G, x, z) {
+  const d = Math.hypot(x, z), k = d > G.R ? G.R / d : 1, n = G.n;
+  const u = (x * k + G.R) / G.cell, v = (z * k + G.R) / G.cell;
+  const i = Math.min(n - 2, Math.max(0, Math.floor(u))), j = Math.min(n - 2, Math.max(0, Math.floor(v))), fu = u - i, fv = v - j, h = G.h, o = j * n + i;
   return fu + fv <= 1 ? h[o] + (h[o + 1] - h[o]) * fu + (h[o + n] - h[o]) * fv : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - fu) + (h[o + 1] - h[o + n + 1]) * (1 - fv);
 }
 // Flat line segments [x, y, z, x, y, z, ...] -> segments that follow the ground
@@ -588,8 +591,10 @@ function drape(segs) {
   const out = [], T = TERR.h;
   for (let i = 0; i < segs.length; i += 6) {
     const ax = segs[i], az = segs[i + 2], bx = segs[i + 3], bz = segs[i + 5];
-    if (T && Math.hypot(ax, az) > TERR.R && Math.hypot(bx, bz) > TERR.R) continue;
-    const n = T ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / TERR.cell)) : 1;
+    const da = Math.hypot(ax, az), db = Math.hypot(bx, bz);
+    if (T && da > TERR.ext && db > TERR.ext) continue;
+    const cell = TERR.o && Math.min(da, db) > TERR.R ? TERR.o.cell : TERR.cell;
+    const n = T ? Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / cell)) : 1;
     for (let k = 0; k < n; k++) for (const f of [k / n, (k + 1) / n]) { const x = ax + (bx - ax) * f, z = az + (bz - az) * f; out.push(x, ftToY(groundFt(x, z)), z); }
   }
   return out;
@@ -637,6 +642,7 @@ function clearGroup(g) {
     if (c.isSprite) { disposeSprite(c); continue; }
     if (c.children && c.children.length) clearGroup(c);
     if (c.geometry) c.geometry.dispose();
+    if (c.material && g.userData.aptSym) c.material.dispose();   // airport symbols own their (cloned) materials
   }
 }
 const measure = document.createElement('canvas').getContext('2d');
@@ -731,14 +737,15 @@ function shield(num) {
   }, w, h, h, [0.5, 0.5], 2);
 }
 function buildMap() {
-  const MAXD = radiusKm() * 1.6;
+  const MAXD = radiusKm() * 1.6, FAR = outerR() * 0.99;
   for (const name of ['counties', 'states']) {
+    const lim = name === 'states' ? FAR : Math.min(FAR, radiusKm() * 2.4);
     const segs = [];
     for (const line of MAP_LINES[name]) {
       let prev = null;
       for (let k = 0; k < line.length; k += 2) {
         const q = P.fwd(line[k + 1], line[k]);
-        if (prev && prev.d < MAXD && q.d < MAXD) segs.push(prev.x, 0, prev.z, q.x, 0, q.z);
+        if (prev && prev.d < lim && q.d < lim) segs.push(prev.x, 0, prev.z, q.x, 0, q.z);
         prev = q;
       }
     }
@@ -749,7 +756,7 @@ function buildMap() {
     let prev = null, run = 0, next = 30;
     for (let k = 0; k < r.pts.length; k += 2) {
       const q = P.fwd(r.pts[k + 1], r.pts[k]);
-      if (prev && prev.d < MAXD && q.d < MAXD) {
+      if (prev && prev.d < FAR && q.d < FAR) {
         segs.push(prev.x, 0, prev.z, q.x, 0, q.z);
         run += Math.hypot(q.x - prev.x, q.z - prev.z);
         if (r.num && run >= next && q.d < MAXD * 0.9) { cand.push({ num: r.num, x: q.x, z: q.z }); next = run + 80; }
@@ -774,6 +781,15 @@ function buildMap() {
     kept.push(q); if (kept.length > 40) break;
     const sp = cityLabel(c[0], c[3] >= 500000); sp.position.set(q.x, 0.2, q.z); overlay.cities.add(sp);
   }
+  // the larger cities out in the surroundings
+  let far = 0;
+  for (const c of US_CITIES) {
+    if (c[3] < 250000) continue;
+    const q = P.fwd(c[1], c[2]); if (q.d <= MAXD * 0.95 || q.d > FAR * 0.95) continue;
+    if (kept.some((k) => Math.hypot(k.x - q.x, k.z - q.z) < 45 * sepK)) continue;
+    kept.push(q); if (++far > 30) break;
+    const sp = cityLabel(c[0], c[3] >= 500000); sp.position.set(q.x, 0.2, q.z); overlay.cities.add(sp);
+  }
   applyMapVisibility();
 }
 function setLines(name, segs, y, ro) {
@@ -786,7 +802,7 @@ function setLines(name, segs, y, ro) {
 function layoutGround() {
   const lift = TERR.h ? 0.02 + TERR.cell * 0.1 : 0;
   for (const g of [ground, mapGroup, overlay.roadSigns, overlay.cities, overlay.airports]) for (const c of g.children) {
-    if (c.isGroup) continue;
+    if (c.isGroup && !c.userData.aptSym) continue;
     const u = c.userData; if (u.lift == null) u.lift = c.position.y;
     if (c.isSprite) c.position.y = ftToY(groundFt(c.position.x, c.position.z)) * S.exag + u.lift;
     else { c.scale.y = S.exag; c.position.y = u.lift + lift; }
@@ -809,16 +825,20 @@ const BASEMAPS = {
          credit: ['FAA Aeronautical Information Services', 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/'] },
   // terminal charts come back as blank tiles outside their coverage, so the sectional goes underneath
   tac: { name: 'FAA terminal area chart', z: [10, 12], tex: 4096, tiles: [(z, y, x) => `${FAA_TILES}VFR_Sectional/MapServer/tile/${z}/${y}/${x}`, (z, y, x) => `${FAA_TILES}VFR_Terminal/MapServer/tile/${z}/${y}/${x}`],
+         outer: { z: [8, 12], tiles: [(z, y, x) => `${FAA_TILES}VFR_Sectional/MapServer/tile/${z}/${y}/${x}`] },   // terminal charts don't reach that far
          credit: ['FAA Aeronautical Information Services', 'https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/vfr/'],
          note: ' Terminal charts exist only around Class B airports; the sectional fills in elsewhere.' },
   // OpenStreetMap's volunteer tile servers: keep the request count modest (at most 81 tiles per area)
   osm: { name: 'OpenStreetMap', z: [3, 15], tex: 2048, tiles: [(z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`],
+         outer: { z: [3, 15], tex: 1024, tiles: [(z, y, x) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`] },   // at most 16 more tiles
          credit: ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'] },
   sat: { name: 'USGS satellite imagery', z: [3, 16], tex: 4096, tiles: [(z, y, x) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`],
          credit: ['USGS The National Map, USDA NAIP', 'https://www.usgs.gov/programs/national-geospatial-program/national-map'],
          note: ' Imagery covers the US; open water shows dark.' },
 };
-const GROUND_R = 1.12;   // ground disc radius relative to the area radius
+const GROUND_R = 1.12;   // detailed ground disc radius relative to the area radius
+// The ground carries on past the area, at lower resolution, out to here: it fades into the fog.
+const outerR = () => Math.min(1000, Math.max(radiusKm() * 4, radiusKm() + 150));
 // Height of the sun above the horizon in degrees (good to a fraction of a degree).
 function sunElevation(lat, lon, ms) {
   const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
@@ -839,62 +859,66 @@ setInterval(refreshAutoBright, 60000);
 const groundShade = () => Math.pow(groundBright(), 2.2);   // slider is perceptual; the material color is linear
 const smallDevice = () => window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const chartGroup = new THREE.Group(); scene.add(chartGroup);
-const CH = { seq: 0, mesh: null, skirt: null, tex: null, uv: null };
+const CH = { seq: 0, mesh: null, meshO: null, skirt: null, tex: null, uv: null, texO: null, uvO: null };
 const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * D2R); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
 function disposeChart() {
   disposeGroundMesh();
-  if (CH.tex) CH.tex.dispose();
-  CH.tex = CH.uv = null;
+  for (const t of [CH.tex, CH.texO]) if (t) t.dispose();
+  CH.tex = CH.uv = CH.texO = CH.uvO = null;
 }
 function disposeGroundMesh() {
-  for (const m of [CH.mesh, CH.skirt]) if (m) { chartGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
-  CH.mesh = CH.skirt = null;
+  for (const m of [CH.mesh, CH.meshO, CH.skirt]) if (m) { chartGroup.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  CH.mesh = CH.meshO = CH.skirt = null;
 }
-// The ground itself: the terrain grid cut to a disc (or a flat disc), wearing the ground map if there is one.
+// A terrain grid cut to the ring rIn..rOut: cells crossing either edge have their outside corners pulled onto it.
+function gridGeometry(G, rIn, rOut) {
+  const { h: T, n, R, cell: c } = G, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), keep = new Uint8Array(n * n), idx = [];
+  const L = [-0.5, 0.707, -0.5];   // light from the northwest, 45 degrees up
+  for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
+    let x = i * c - R, z = j * c - R; const d = Math.hypot(x, z);
+    if (d > rOut) { x *= rOut / d; z *= rOut / d; } else if (d < rIn && d > 0) { x *= rIn / d; z *= rIn / d; } else keep[o] = 1;
+    pos[o * 3] = x; pos[o * 3 + 1] = ftToY(keep[o] ? T[o] : groundFt(x, z)); pos[o * 3 + 2] = z;
+    // relief shading, with slopes exaggerated a little so the shape reads from straight above; level ground keeps its color
+    const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
+    const sx = ftToY(T[j * n + i1] - T[j * n + i0]) / ((i1 - i0) * c) * 3, sz = ftToY(T[j1 * n + i] - T[j0 * n + i]) / ((j1 - j0) * c) * 3;
+    const lit = (-sx * L[0] + L[1] - sz * L[2]) / Math.sqrt(1 + sx * sx + sz * sz) / L[1];
+    col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = Math.max(0.3, Math.min(1.35, 1 + (lit - 1) * 0.8));
+  }
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+    const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
+    if (keep[a] || keep[b] || keep[d] || keep[e]) idx.push(a, d, b, b, d, e);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  return geo;
+}
+function flatRing(rIn, rOut, segs) { const g = new THREE.RingGeometry(rIn, rOut, 180, segs); g.rotateX(-Math.PI / 2); g.translate(0, groundKm(), 0); return g; }
+function setGroundUV(geo, U) {   // texture coordinates from each vertex's own lat/lon
+  if (!U) return;
+  const pos = geo.attributes.position, uv = geo.attributes.uv, { z, x0, y0, W, H } = U;
+  for (let i = 0; i < pos.count; i++) { const ll = P.inv(pos.getX(i), pos.getZ(i)); uv.setXY(i, (lonPx(ll.lon, z) - x0) / W, 1 - (latPx(ll.lat, z) - y0) / H); }
+}
+// The ground itself: a detailed disc over the area, and a coarser ring around it out to outerR(), each wearing its ground map.
 function buildGroundMesh() {
   disposeGroundMesh();
-  if (!CH.tex && !TERR.h) { requestRender(); return; }
-  const R = radiusKm() * GROUND_R, T = TERR.h, n = TERR.n;
-  let geo;
+  const R = radiusKm() * GROUND_R, RO = outerR(), T = TERR.h, OT = TERR.o, rIn = R * 0.985;   // the ring tucks a little under the disc
+  const geo = T ? gridGeometry(TERR, 0, R) : flatRing(0.01, R, 64);
+  const geoO = T && OT ? gridGeometry(OT, rIn, RO) : flatRing(rIn, RO, 24);
+  setGroundUV(geo, CH.uv); setGroundUV(geoO, CH.uvO);
+  // cut edge around the outer rim, so the terrain reads as a solid block
   if (T) {
-    const c = TERR.cell, pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), inside = new Uint8Array(n * n), idx = [];
-    const L = [-0.5, 0.707, -0.5];   // light from the northwest, 45 degrees up
-    for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
-      let x = i * c - R, z = j * c - R; const d = Math.hypot(x, z);
-      if (d <= R) inside[o] = 1; else { x *= R / d; z *= R / d; }   // pull the outer corners of edge cells in to the rim
-      pos[o * 3] = x; pos[o * 3 + 1] = ftToY(inside[o] ? T[o] : groundFt(x, z)); pos[o * 3 + 2] = z;
-      // relief shading, with slopes exaggerated a little so the shape reads from straight above; level ground keeps its color
-      const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(n - 1, j + 1);
-      const sx = ftToY(T[j * n + i1] - T[j * n + i0]) / ((i1 - i0) * c) * 3, sz = ftToY(T[j1 * n + i] - T[j0 * n + i]) / ((j1 - j0) * c) * 3;
-      const lit = (-sx * L[0] + L[1] - sz * L[2]) / Math.sqrt(1 + sx * sx + sz * sz) / L[1];
-      col[o * 3] = col[o * 3 + 1] = col[o * 3 + 2] = Math.max(0.3, Math.min(1.35, 1 + (lit - 1) * 0.8));
-    }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-      const a = j * n + i, b = a + 1, d = a + n, e = d + 1;
-      if (inside[a] || inside[b] || inside[d] || inside[e]) idx.push(a, d, b, b, d, e);
-    }
-    geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
-    // cut edge around the rim, so the terrain reads as a solid block
-    const K = 720, sk = [], base = ftToY(TERR.min) - 0.15;
-    for (let k = 0; k <= K; k++) { const a = k / K * 2 * Math.PI, x = Math.sin(a) * R, z = -Math.cos(a) * R; sk.push(x, ftToY(groundFt(x, z)), z, x, base, z); }
+    const K = 720, sk = [], base = ftToY(Math.min(TERR.min, OT ? OT.min : TERR.min)) - 0.15, rr = OT ? RO : R;
+    for (let k = 0; k <= K; k++) { const a = k / K * 2 * Math.PI, x = Math.sin(a) * rr, z = -Math.cos(a) * rr; sk.push(x, ftToY(groundFt(x, z)), z, x, base, z); }
     const si = []; for (let k = 0; k < K; k++) { const a = k * 2; si.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sk, 3)); sg.setIndex(si);
     CH.skirt = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x0f1a26, side: THREE.DoubleSide })); CH.skirt.renderOrder = -1; chartGroup.add(CH.skirt);
-  } else {
-    geo = new THREE.RingGeometry(0.01, R, 180, 64); geo.rotateX(-Math.PI / 2); geo.translate(0, groundKm(), 0);
-  }
-  if (CH.uv) {   // texture coordinates from each vertex's own lat/lon
-    const pos = geo.attributes.position, uv = geo.attributes.uv, { z, x0, y0, W, H } = CH.uv;
-    for (let i = 0; i < pos.count; i++) {
-      const ll = P.inv(pos.getX(i), pos.getZ(i));
-      uv.setXY(i, (lonPx(ll.lon, z) - x0) / W, 1 - (latPx(ll.lat, z) - y0) / H);
-    }
   }
   const mat = new THREE.MeshBasicMaterial({ map: CH.tex, vertexColors: !!T, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 });
   CH.mesh = new THREE.Mesh(geo, mat); CH.mesh.renderOrder = -1; chartGroup.add(CH.mesh);
+  const matO = new THREE.MeshBasicMaterial({ map: CH.texO, vertexColors: !!(T && OT), polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 12 });
+  CH.meshO = new THREE.Mesh(geoO, matO); CH.meshO.renderOrder = -2; chartGroup.add(CH.meshO);
   layoutChart(); applyChartBrightness();
 }
 function chartNote(t) { $('chart-note').textContent = t; }
@@ -905,54 +929,62 @@ function showCredit() {
   const a = document.createElement('a'); a.href = b.credit[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = b.credit[0];
   el.append('Ground: ', a);
 }
+// Which Web Mercator tiles (at the finest zoom that fits maxTex pixels) cover a disc of radius R around the center.
+function tilePlan(zr, R, maxTex) {
+  const [zmin, zmax] = zr, bb = bboxFor(P.lat0, P.lon0, R);
+  let z = zmax;
+  for (; z > zmin; z--) { const w = lonPx(bb.xmax, z) - lonPx(bb.xmin, z), h = latPx(bb.ymin, z) - latPx(bb.ymax, z); if (Math.max(w, h) + 512 <= maxTex) break; }
+  let tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256);
+  let ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
+  const cap = Math.floor(maxTex / 256);   // at the coarsest zoom a very large area can still overflow: keep the middle
+  if (tx1 - tx0 + 1 > cap) { const c = Math.floor((tx0 + tx1) / 2); tx0 = c - Math.floor(cap / 2); tx1 = tx0 + cap - 1; }
+  if (ty1 - ty0 + 1 > cap) { const c = Math.floor((ty0 + ty1) / 2); ty0 = c - Math.floor(cap / 2); ty1 = ty0 + cap - 1; }
+  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#0c1520'; g.fillRect(0, 0, W, H);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  const cx = lonPx(P.lon0, z) / 256, cy = latPx(P.lat0, z) / 256, tiles = [];
+  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
+  tiles.sort((p, q) => p[2] - q[2]);   // nearest the center first
+  return { z, tx0, ty0, g, tex, tiles, uv: { z, x0: tx0 * 256, y0: ty0 * 256, W, H } };
+}
+// true if the whole tile lies inside the detailed disc (so the surroundings texture can skip it)
+function tileInside(x, y, z, r) {
+  const n = 2 ** z, lon = (u) => u / n * 360 - 180, lat = (v) => Math.atan(Math.sinh(Math.PI * (1 - 2 * v / n))) / D2R;
+  return [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].every(([u, v]) => P.fwd(lat(v), lon(u)).d < r);
+}
 function buildChart() {
   const seq = ++CH.seq;
   disposeChart(); showCredit();
   const B = BASEMAPS[S.chart];
   if (!B) { chartNote(''); buildGroundMesh(); return; }
-  const [zmin, zmax] = B.z;
-  const R = radiusKm() * GROUND_R, bb = bboxFor(P.lat0, P.lon0, R), small = smallDevice();
-  const maxTex = Math.min(small ? 2048 : B.tex, renderer.capabilities.maxTextureSize);
-  let z = zmax;
-  for (; z > zmin; z--) {
-    const w = lonPx(bb.xmax, z) - lonPx(bb.xmin, z), h = latPx(bb.ymin, z) - latPx(bb.ymax, z);
-    if (Math.max(w, h) + 512 <= maxTex) break;
-  }
-  let tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256);
-  let ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
-  const cap = maxTex / 256;   // at the coarsest zoom a very large area can still overflow: keep the middle
-  if (tx1 - tx0 + 1 > cap) { const c = Math.floor((tx0 + tx1) / 2); tx0 = c - cap / 2; tx1 = tx0 + cap - 1; }
-  if (ty1 - ty0 + 1 > cap) { const c = Math.floor((ty0 + ty1) / 2); ty0 = c - cap / 2; ty1 = ty0 + cap - 1; }
-  const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const g = cv.getContext('2d'); g.fillStyle = '#0c1520'; g.fillRect(0, 0, W, H);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
-  CH.tex = tex; CH.uv = { z, x0: tx0 * 256, y0: ty0 * 256, W, H };
+  const small = smallDevice(), cap = renderer.capabilities.maxTextureSize, O = B.outer || B;
+  const inner = tilePlan(B.z, radiusKm() * GROUND_R, Math.min(small ? 2048 : B.tex, cap));
+  const outer = tilePlan(O.z, outerR(), Math.min(O.tex || (small ? 1024 : 2048), cap));
+  CH.tex = inner.tex; CH.uv = inner.uv; CH.texO = outer.tex; CH.uvO = outer.uv;
   buildGroundMesh();
-  // load tiles nearest the center first, a few at a time
-  const cx = lonPx(P.lon0, z) / 256, cy = latPx(P.lat0, z) / 256, tiles = [];
-  for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) tiles.push([x, y, Math.hypot(x + 0.5 - cx, y + 0.5 - cy)]);
-  tiles.sort((a, b) => a[2] - b[2]);
+  // the detailed disc's tiles first, then the surroundings (minus tiles the disc already covers)
+  const rIn = radiusKm() * GROUND_R * 0.97;
+  const queue = [...inner.tiles.map((t) => [inner, B.tiles, t]), ...outer.tiles.filter(([x, y]) => !tileInside(x, y, outer.z, rIn)).map((t) => [outer, O.tiles, t])];
+  const nIn = inner.tiles.length, total = queue.length, name = B.name;
   let done = 0, missing = 0, next = 0, flushT = 0;
-  const total = tiles.length, name = B.name;
-  const flush = () => { flushT = 0; if (seq === CH.seq) { tex.needsUpdate = true; requestRender(); } };
+  const flush = () => { flushT = 0; if (seq === CH.seq) { inner.tex.needsUpdate = outer.tex.needsUpdate = true; requestRender(); } };
   const finish = () => {
     if (seq !== CH.seq) return;
     if (!flushT) flushT = setTimeout(flush, 200);
-    chartNote(done < total ? `Loading ${name}… ${done} / ${total}` : `${name}, zoom ${z}.` +
-      (missing === total ? ' Nothing covers this area.' : missing ? ' Dark patches are outside its coverage.' : '') + (B.note || ''));
+    chartNote(done < nIn ? `Loading ${name}… ${done} / ${nIn}` : `${name}, zoom ${inner.z}.` +
+      (missing === nIn ? ' Nothing covers this area.' : missing ? ' Dark patches are outside its coverage.' : '') + (B.note || '') +
+      (done < total ? ` Loading the surroundings… ${done - nIn} / ${total - nIn}` : ''));
   };
   const load = (src) => new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
   const worker = async () => {
-    while (next < tiles.length && seq === CH.seq) {
-      const [x, y] = tiles[next++];
-      const layers = [];
-      for (const url of B.tiles) layers.push(await load(url(z, y, x)));
+    while (next < queue.length && seq === CH.seq) {
+      const k = next++, [plan, urls, [x, y]] = queue[k], layers = [];
+      for (const url of urls) layers.push(await load(url(plan.z, y, x)));
       if (seq !== CH.seq) return;
-      for (const im of layers) if (im) g.drawImage(im, (x - tx0) * 256, (y - ty0) * 256);
-      if (!layers.some(Boolean)) missing++;
+      for (const im of layers) if (im) plan.g.drawImage(im, (x - plan.tx0) * 256, (y - plan.ty0) * 256);
+      if (!layers.some(Boolean) && k < nIn) missing++;
       done++; finish();
     }
   };
@@ -960,22 +992,18 @@ function buildChart() {
   for (let i = 0; i < (S.chart === 'osm' ? 2 : 8); i++) worker();   // OSM asks for at most 2 connections
 }
 function layoutChart() { chartGroup.scale.y = S.exag; }
-function applyChartBrightness() { if (CH.mesh) { if (CH.tex) CH.mesh.material.color.setScalar(groundShade()); else CH.mesh.material.color.set(0x1d2c3a); } requestRender(); }
+function applyChartBrightness() { for (const m of [CH.mesh, CH.meshO]) if (m) { if (m.material.map) m.material.color.setScalar(groundShade()); else m.material.color.set(0x1d2c3a); } requestRender(); }
 
 // ---- terrain: elevation tiles (height in meters packed into red, green and blue), resampled to a grid in the scene
 const TERRAIN_TILES = (z, y, x) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 // Sea floor is in the data too. Below zero counts as water (sea level) except in the desert basins that really are below it.
 const BASINS = [[32.5, 34.1, -116.5, -115.1], [35.5, 37, -117.4, -116.4]];   // Salton Sea / Imperial Valley, Death Valley
 const belowSeaLand = (lat, lon) => BASINS.some((b) => lat > b[0] && lat < b[1] && lon > b[2] && lon < b[3]);
-async function loadTerrain() {
-  const seq = ++TERR.seq, had = !!TERR.h, note = (t) => { $('terr-note').textContent = t; };
-  TERR.h = null;
-  if (!S.terrain) { note(''); if (had) terrainChanged(); return; }
-  if (had) terrainChanged();
-  note('Loading terrain…');
-  const R = radiusKm() * GROUND_R, bb = bboxFor(P.lat0, P.lon0, R * 1.02), pr = P;
+// Elevation tiles covering a disc of radius R, resampled to an n × n grid in scene coordinates (null if too many tiles fail).
+async function demGrid(R, maxPx, n, pr) {
+  const bb = bboxFor(pr.lat0, pr.lon0, R * 1.02);
   let z = 12;
-  for (; z > 5; z--) if (Math.max(lonPx(bb.xmax, z) - lonPx(bb.xmin, z), latPx(bb.ymin, z) - latPx(bb.ymax, z)) <= 1100) break;
+  for (; z > 3; z--) if (Math.max(lonPx(bb.xmax, z) - lonPx(bb.xmin, z), latPx(bb.ymin, z) - latPx(bb.ymax, z)) <= maxPx) break;
   const tx0 = Math.floor(lonPx(bb.xmin, z) / 256), tx1 = Math.floor(lonPx(bb.xmax, z) / 256), ty0 = Math.floor(latPx(bb.ymax, z) / 256), ty1 = Math.floor(latPx(bb.ymin, z) / 256);
   const W = (tx1 - tx0 + 1) * 256, H = (ty1 - ty0 + 1) * 256, dem = new Float32Array(W * H).fill(NaN);
   const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -991,9 +1019,8 @@ async function loadTerrain() {
   };
   const jobs = []; for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) { total++; jobs.push(one(x, y)); }
   await Promise.all(jobs);
-  if (seq !== TERR.seq) return;
-  if (bad > total / 4) { note('Couldn’t load terrain, so the ground is flat. Turn it off and on to try again.'); return; }
-  const n = smallDevice() ? 256 : 512, c = 2 * R / (n - 1), h = new Float32Array(n * n);
+  if (bad > total / 4) return null;
+  const c = 2 * R / (n - 1), h = new Float32Array(n * n);
   let min = Infinity, max = -Infinity;
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
     const ll = pr.inv(i * c - R, j * c - R);
@@ -1004,8 +1031,23 @@ async function loadTerrain() {
     if (e < 0 && !belowSeaLand(ll.lat, ll.lon)) e = 0;
     h[o] = e; if (Math.hypot(i * c - R, j * c - R) <= R) { min = Math.min(min, e); max = Math.max(max, e); }
   }
-  Object.assign(TERR, { h, n, R, cell: c, min, max });
-  note('Ground from ' + fmtAlt(min, false) + ' to ' + fmtAlt(max, false) + ' MSL, at the same vertical stretch as the airspace.');
+  return { h, n, R, cell: c, min, max };
+}
+async function loadTerrain() {
+  const seq = ++TERR.seq, had = !!TERR.h, note = (t) => { $('terr-note').textContent = t; };
+  TERR.h = null; TERR.o = null;
+  if (!S.terrain) { note(''); if (had) terrainChanged(); return; }
+  if (had) terrainChanged();
+  note('Loading terrain…');
+  const small = smallDevice(), pr = P;
+  const [inner, outer] = await Promise.all([
+    demGrid(radiusKm() * GROUND_R, 1100, small ? 256 : 512, pr),
+    demGrid(outerR(), 700, small ? 160 : 288, pr).catch(() => null),   // the surroundings, coarser
+  ]);
+  if (seq !== TERR.seq) return;
+  if (!inner) { note('Couldn’t load terrain, so the ground is flat. Turn it off and on to try again.'); return; }
+  Object.assign(TERR, inner, { o: outer, ext: outer ? outer.R : inner.R });
+  note('Ground from ' + fmtAlt(inner.min, false) + ' to ' + fmtAlt(inner.max, false) + ' MSL, at the same vertical stretch as the airspace.');
   terrainChanged();
 }
 function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); drawAirports(); rebuildVolumes(); applyExag(); FC.at = 0; if (SEL.type) updateInfo(); }
@@ -1518,6 +1560,18 @@ function aptMat(kind, style) {
   return APT_MATS[k];
 }
 const HARD_SURFACE = /^(ASPH|ASP|CONC|BRICK|PEM|COMP|MATS|PSP|METAL|DECK|WOOD|BITU)/;
+// The busiest US airports by passenger boardings, roughly in order (FAA counts): they always rank first.
+const BUSY = ('ATL DFW DEN ORD LAX JFK LAS MCO CLT MIA SEA EWR SFO PHX IAH BOS FLL MSP LGA DTW PHL SLC BWI DCA SAN IAD TPA BNA AUS MDW HNL DAL PDX STL RDU HOU ' +
+  'SMF MSY SJC SNA MCI OAK SAT RSW CLE IND PIT CVG CMH PBI JAX OGG BDL ONT BUR ABQ OMA MKE ANC CHS RNO BOI ELP OKC TUS SAV MEM SDF BUF RIC ORF LGB GEG DSM TUL PVD ' +
+  'SRQ MYR GRR PSP ALB ICT LIT PNS SYR BHM KOA LIH GSP CHA MSN ROC TYS HPN ISP PWM SJU').split(' ');
+const BUSY_RANK = new Map(BUSY.map((id, i) => [id, i]));
+// How busy a field probably is, for deciding which to show when zoomed out: the list above, then
+// towered fields, instrument approaches, and longer and more runways.
+function aptScore(a, kind, rw, hard, longest) {
+  const hub = BUSY_RANK.get(a.IDENT);
+  if (hub != null) return 100000 - hub;
+  return (kind === 'twr' ? 5000 : 0) + (a.IAPEXISTS ? 800 : 0) + Math.min(longest, 12000) / 10 + hard.length * 60 + rw.length * 20;
+}
 function airportLabel(id, kind) {
   const fs = 12, font = `700 ${fs}px ${FONT}`; measure.font = font;
   const w = Math.ceil(measure.measureText(id).width) + 10, h = fs + 8;
@@ -1594,13 +1648,18 @@ async function loadAirports(seq) {
       let reach = 0; for (const r of (hard.length ? hard : rw)) reach = Math.max(reach, Math.hypot(r.ax - cx, r.az - cz), Math.hypot(r.bx - cx, r.bz - cz));
       const radius = style === 'outline' ? reach : Math.max(0.55, reach * 1.18 + 0.12);
       const info = { ...a, towered: kind === 'twr', runways: rw.map(({ id, len, wid, surf }) => ({ id, len, wid, surf })), rw };
-      APTS.shapes.push({ kind, style, cx, cz, radius, hard, rw });
-      const entry = { a: info, x: cx, z: cz, r: radius, lab: 0 };
-      APTS.list.push(entry);
-      if (labelled.some((p) => Math.hypot(p.x - cx, p.z - cz) < sep)) continue;
-      labelled.push({ x: cx, z: cz }); entry.lab = String(a.ICAO_ID || a.IDENT).length;
-      const sp = airportLabel(a.ICAO_ID || a.IDENT, kind);
-      sp.position.set(cx + radius + 0.15, 0.1, cz); sp.userData.apt = info; overlay.airports.add(sp);
+      const sh = { kind, style, cx, cz, radius, hard, rw };
+      const entry = { a: info, x: cx, z: cz, r: radius, lab: 0, sh, score: aptScore(a, kind, rw, hard, longest), op: 1 };
+      sh.entry = entry; APTS.shapes.push(sh); APTS.list.push(entry);
+    }
+    // busiest first: they get first claim on label room, and fade out last when zoomed out
+    APTS.list.sort((p, q) => q.score - p.score);
+    APTS.list.forEach((e, i) => { e.rank = i; });
+    for (const e of APTS.list) {
+      if (labelled.some((p) => Math.hypot(p.x - e.x, p.z - e.z) < sep)) continue;
+      labelled.push({ x: e.x, z: e.z }); e.lab = String(e.a.ICAO_ID || e.a.IDENT).length;
+      const sp = airportLabel(e.a.ICAO_ID || e.a.IDENT, e.sh.kind);
+      sp.position.set(e.x + e.r + 0.15, 0.1, e.z); sp.userData.apt = e.a; overlay.airports.add(sp); e.label = sp;
     }
     drawAirports();
     layoutGround(); sizeScreenSprites(); applyMapVisibility();
@@ -1608,34 +1667,60 @@ async function loadAirports(seq) {
 }
 // (Re)builds the symbol lines from APTS.shapes; called again when terrain changes, so they follow the ground.
 function drawAirports() {
-  for (const c of [...overlay.airports.children]) if (!c.isSprite) { overlay.airports.remove(c); c.geometry.dispose(); }
-  const segs = {};
-  const add = (kind, style, arr) => { const k = kind + '|' + style; (segs[k] = segs[k] || []).push(...arr); };
+  for (const c of [...overlay.airports.children]) if (!c.isSprite) { overlay.airports.remove(c); for (const m of c.children) { m.geometry.dispose(); m.material.dispose(); } }
   for (const sh of APTS.shapes) {
+    const parts = { ring: [], strip: [], outline: [] };
     if (sh.style !== 'outline') {
-      const n = 48, ring = [];
+      const n = 48;
       for (let i = 0; i < n; i++) {
         const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
-        ring.push(sh.cx + Math.cos(a0) * sh.radius, 0, sh.cz + Math.sin(a0) * sh.radius, sh.cx + Math.cos(a1) * sh.radius, 0, sh.cz + Math.sin(a1) * sh.radius);
+        parts.ring.push(sh.cx + Math.cos(a0) * sh.radius, 0, sh.cz + Math.sin(a0) * sh.radius, sh.cx + Math.cos(a1) * sh.radius, 0, sh.cz + Math.sin(a1) * sh.radius);
       }
-      add(sh.kind, 'ring', ring);
     }
-    if (sh.style === 'circle') for (const r of sh.hard) add(sh.kind, 'strip', [r.ax, 0, r.az, r.bx, 0, r.bz]);
+    if (sh.style === 'circle') for (const r of sh.hard) parts.strip.push(r.ax, 0, r.az, r.bx, 0, r.bz);
     if (sh.style === 'outline') for (const r of sh.hard) {
       // the runway's real footprint, as a closed outline
       const half = Math.max(r.half, 0.012), nx = -r.uz, nz = r.ux, o = r.mid;
       const c = [[r.ax + nx * (o - half), r.az + nz * (o - half)], [r.bx + nx * (o - half), r.bz + nz * (o - half)], [r.bx + nx * (o + half), r.bz + nz * (o + half)], [r.ax + nx * (o + half), r.az + nz * (o + half)]];
-      for (let i = 0; i < 4; i++) { const p0 = c[i], p1 = c[(i + 1) % 4]; add(sh.kind, 'outline', [p0[0], 0, p0[1], p1[0], 0, p1[1]]); }
+      for (let i = 0; i < 4; i++) { const p0 = c[i], p1 = c[(i + 1) % 4]; parts.outline.push(p0[0], 0, p0[1], p1[0], 0, p1[1]); }
     }
+    // one object per airport (with its own materials), so each can fade on its own
+    const grp = new THREE.Group(); grp.userData.aptSym = true; grp.position.y = 0.03;
+    for (const [style, arr] of Object.entries(parts)) {
+      if (!arr.length) continue;
+      const g = new LineSegmentsGeometry(); g.setPositions(drape(arr));
+      const ls = new LineSegments2(g, aptMat(sh.kind, style).clone()); ls.renderOrder = 3; ls.frustumCulled = false;
+      grp.add(ls);
+    }
+    sh.entry.obj = grp; overlay.airports.add(grp);
   }
-  for (const [k, arr] of Object.entries(segs)) {
-    const [kind, style] = k.split('|');
-    const g = new LineSegmentsGeometry(); g.setPositions(drape(arr));
-    const ls = new LineSegments2(g, aptMat(kind, style)); ls.renderOrder = 3; ls.frustumCulled = false;
-    ls.position.y = 0.03; overlay.airports.add(ls);
+  layoutGround(); fadeAirports(true);
+}
+// Airports fade with distance from the camera and by how busy they are: fully zoomed out only the 20 busiest show;
+// zooming in brings in more, nearest first. Labels follow their airport.
+let aptFadeKey = '';
+const smooth01 = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+function fadeAirports(force) {
+  const L = APTS.list; if (!L.length) return;
+  const cp = camera.position, tg = controls.target, key = [cp.x, cp.y, cp.z, tg.x, tg.y, tg.z, S.exag].map((v) => v.toFixed(3)).join();
+  if (!force && key === aptFadeKey) return;
+  aptFadeKey = key;
+  const D = Math.max(cp.distanceTo(tg), 1e-3), near = radiusKm() * 0.35, far = controls.maxDistance;
+  const zt = Math.max(0, Math.min(1, Math.log(D / near) / Math.log(far / near)));   // 0 zoomed in … 1 zoomed all the way out
+  const N = L.length <= 20 ? L.length : 20 * Math.pow(L.length / 20, 1 - zt);        // how many to show around the view's center
+  const selApt = SEL.type === 'apt' ? SEL.apt : null;
+  for (const e of L) {
+    const y = ftToY(groundFt(e.x, e.z)) * S.exag, k = Math.hypot(e.x - cp.x, y - cp.y, e.z - cp.z) / D;
+    const nloc = Math.max(Math.min(20, N), N * Math.min(1, Math.pow(1 / Math.max(k, 1e-3), 1.6)));   // fewer, busier ones farther away
+    let op = Math.max(0, Math.min(1, (nloc - e.rank) / Math.max(1.5, nloc * 0.2)));
+    op *= 1 - 0.6 * smooth01((k - 1.1) / 2.2);                                                     // and dimmer with distance
+    if (e.a === selApt) op = 1;
+    e.op = op;
+    const on = op > 0.03;
+    if (e.obj) { e.obj.visible = on; for (const m of e.obj.children) m.material.opacity = 0.95 * op; }
+    if (e.label) { e.label.visible = on; e.label.material.opacity = op; }
   }
 }
-
 // ------------------------------------------------------------ traffic
 // Altitude colors (feet MSL). Ground traffic is drawn gray.
 const ALT_STOPS = [[0, '#5fe3ff'], [3000, '#3fd18a'], [8000, '#b4e34a'], [14000, '#f5d63a'], [20000, '#f59a2e'], [28000, '#f2566a'], [36000, '#d66bf0'], [45000, '#a68bff']];
@@ -2119,7 +2204,7 @@ const acVisible = (o) => (S.gnd || !o.ground) && (o.ground ? S.band[0] <= S.cent
 const tmp3 = [0, 0, 0], tmpC = [0, 0, 0];
 function updateAircraft(now) {
   const dp = dropGeo.attributes.position.array, dc = dropGeo.attributes.color.array;
-  const dim = dimOthers(), att = [0, 0];
+  const dim = dimOthers(), att = [0, 0], cp = camera.position, camD = Math.max(cp.distanceTo(controls.target), 1e-3);
   let n = 0, nd = 0;
   const show = S.traffic;
   for (const k in SHAPES) SHAPES[k].n = 0;
@@ -2131,8 +2216,12 @@ function updateAircraft(now) {
     const gft = groundFt(tmp3[0], tmp3[2]);
     if (TERR.h) tmp3[1] = o.ground ? gft : Math.max(tmp3[1], gft + 30);   // reported altitudes are approximate: never draw one underground
     o.cur = [tmp3[0], tmp3[1], tmp3[2]];
-    const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o, alpha = dim && !sel ? DIM : 1;
+    const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o;
+    // farther from the camera than the point it looks at: dimmer and more see-through (to 30% at three times that distance)
+    const kd = Math.hypot(tmp3[0] - cp.x, y * S.exag - cp.y, tmp3[2] - cp.z) / camD, fade = sel ? 1 : 1 - 0.7 * smooth01((kd - 1) / 2);
+    const alpha = (dim && !sel ? DIM : 1) * (0.35 + 0.65 * fade);
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
+    if (fade < 1 && !o.emerg) { const b = 0.4 + 0.6 * fade; tmpC[0] *= b; tmpC[1] *= b; tmpC[2] *= b; }
     acAttitude(o, now, att);
     addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], sel ? SEL_SIZE : o.emerg ? 1.4 : o.ground ? 0.65 : 1, tmpC, alpha);
     if (sel) { selRing.visible = true; selRing.position.set(tmp3[0], y * S.exag, tmp3[2]); }
@@ -2141,7 +2230,7 @@ function updateAircraft(now) {
       dp.set([tmp3[0], y, tmp3[2], tmp3[0], ftToY(gft), tmp3[2]], nd * 6);
       dc.set([tmpC[0], tmpC[1], tmpC[2], alpha, tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25, alpha], nd * 8); nd++;
     }
-    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? SEL_SIZE * 1.15 : o.ground ? 0.5 : 0.8) + 2) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = alpha === 1 ? 1 : 0.28; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
+    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? SEL_SIZE * 1.15 : o.ground ? 0.5 : 0.8) + 2) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = (dim && !sel ? 0.28 : 1) * Math.max(0.3, fade); o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
   }
   for (const k in SHAPES) { const sh = SHAPES[k], A = sh.geo.attributes; sh.geo.instanceCount = sh.n; for (const m of sh.meshes) m.visible = sh.n > 0; A.iPos.needsUpdate = A.iCol.needsUpdate = A.iDir.needsUpdate = true; }
   dropGeo.setDrawRange(0, nd * 2); dropGeo.attributes.position.needsUpdate = dropGeo.attributes.color.needsUpdate = true;
@@ -2779,6 +2868,7 @@ function pick(px, py) {
     // anywhere on the symbol (big fields cover many pixels) or on its label; nearest center wins
     let ba = null, bda = Infinity;
     for (const ap of APTS.list) {
+      if (ap.op < 0.3) continue;
       const y = ftToY(groundFt(ap.x, ap.z)) * S.exag, s = screenOf(ap.x, y, ap.z); if (!s.front) continue;
       const e = screenOf(ap.x + (ap.r || 0), y, ap.z), rpx = Math.max(12, Math.hypot(e.x - s.x, e.y - s.y));
       const d = Math.hypot(s.x - px, s.y - py);
@@ -2975,9 +3065,10 @@ async function newArea({ keepView, after } = {}) {
   for (const o of AC.map.values()) { if (o.label) { labelGroup.remove(o.label); disposeSprite(o.label); } }
   AC.map.clear(); AC.list = []; AC.snapshot = 0;
   clearGroup(overlay.airports); APTS.list = []; APTS.shapes = [];
-  TERR.h = null;
+  TERR.h = null; TERR.o = null;
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
+  controls.maxDistance = Math.min(1800, Math.max(300, R * 8));
   buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain();
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
@@ -3045,12 +3136,17 @@ function frame(now) {
   requestAnimationFrame(frame);
   controls.autoRotate = S.spin;
   if (controls.update()) dirty = true;
-  if (TERR.h) { const c = camera.position, y = ftToY(groundFt(c.x, c.z)) * S.exag + 0.3; if (Math.hypot(c.x, c.z) < TERR.R && c.y < y) { c.y = y; camera.lookAt(controls.target); dirty = true; } }
+  if (TERR.h) { const c = camera.position, y = ftToY(groundFt(c.x, c.z)) * S.exag + 0.3; if (Math.hypot(c.x, c.z) < TERR.ext && c.y < y) { c.y = y; camera.lookAt(controls.target); dirty = true; } }
   const animating = S.traffic && AC.live && AC.list.length;
   const pulse = S.layers.TFR && VOL.list.some((v) => v.layer === 'TFR' && v.status === 'active' && v.obj.visible);
   if (animating || pulse) dirty = true;
   if (!dirty) return;
   dirty = false;
+  { // fog starts beyond the area and ends past the ground's edge, however far out the camera is
+    const R = radiusKm(), D = camera.position.distanceTo(controls.target);
+    scene.fog.near = Math.max(R * 2.2, D * 0.9); scene.fog.far = Math.max(R * 7, D + outerR() * 1.15);
+  }
+  fadeAirports();
   if (pulse) { const k = 0.55 + 0.45 * Math.sin(now / 420); const m = MATS.TFR; if (m) m.edge.opacity = 0.45 + 0.55 * k; }
   updateAircraft(Date.now());
   if (S.labels === 'full' && AC.live && now - lastLabelRefresh > 15000) { lastLabelRefresh = now; rebuildLabels(false); }
