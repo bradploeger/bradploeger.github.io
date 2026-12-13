@@ -182,6 +182,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .wait { font-size: 12px; color: var(--faint); }
 #info details.datis summary { cursor: pointer; font-size: 12.5px; color: var(--fg); margin-top: 2px; }
 #info details.datis pre { max-height: 200px; }
+#info details.datis > .wx { margin-top: 6px; }
+#info details.datis + details.datis { margin-top: 4px; }
 #info .src { margin-top: 6px; font-size: 11px; color: var(--faint); }
 
 /* ---- status */
@@ -1894,7 +1896,7 @@ function ingest(j, live) {
   AC.list = [...AC.map.values()].filter((o) => !o.missing);
   if (SEL.type === 'ac') { const o = AC.map.get(SEL.ac.hex); if (o) SEL.ac = o; else clearSelection(); }
   FC.at = 0; rebuildTrails(); rebuildLabels(true);
-  updateTrafficNote(); updateReadout(); if (SEL.type) updateInfo();
+  updateTrafficNote(); updateReadout(); if (SEL.type && SEL.type !== 'apt') updateInfo();   // airport cards don't use traffic
   requestRender();
 }
 async function pollTraffic() {
@@ -2217,7 +2219,7 @@ function bearingFromCenter(x, z) { return ((Math.atan2(x, -z) / D2R) + 360) % 36
 // frequencies are from OurAirports (the FAA open data carries only ATIS frequencies, which take precedence).
 const WX_RELAY = TFR_RELAY.replace(/\/tfr$/, '');
 const OA_FREQ_URL = 'https://davidmegginson.github.io/ourairports-data/airport-frequencies.csv';
-const APTX = new Map();          // per-airport lookups, kept for a few minutes so reopening a card is instant
+const APTX = new Map(), APTX_OPEN = new Set();          // per-airport lookups, kept for a few minutes so reopening a card is instant
 let oaFreq = null;
 function csvRow(line) {
   const out = []; let cur = '', q = false;
@@ -2418,6 +2420,84 @@ function decodedRows(d, t) {
   if (d.maint) rows.push(['', 'Station needs maintenance']);
   return rows;
 }
+// ---- D-ATIS decoder: information letter and time, the weather (through the METAR decoder), runways and notes in words
+const ATIS_ABBR = {
+  RY: 'runway', RWY: 'runway', RWYS: 'runways', RYS: 'runways', TWY: 'taxiway', TWYS: 'taxiways', APCH: 'approach', APCHS: 'approaches', APP: 'approach', DEPG: 'departing', DEPS: 'departures',
+  DEP: 'departure', ARR: 'arrival', ARRS: 'arrivals', ARVL: 'arrival', ARVLS: 'arrivals', ARRG: 'arriving', ACFT: 'aircraft', CLSD: 'closed', BTN: 'between', INIT: 'initial', CTC: 'contact',
+  ADVS: 'advise', ADZ: 'advise', FREQ: 'frequency', GND: 'ground', TWR: 'tower', CLNC: 'clearance', CLRNC: 'clearance', DEL: 'delivery', VIS: 'visual', LOC: 'localizer', GS: 'glideslope',
+  OTS: 'out of service', 'U/S': 'out of service', WX: 'weather', INFO: 'information', NUM: 'numerous', CR: 'cranes', CRS: 'cranes', ACT: 'activity', VCNTY: 'vicinity', VC: 'vicinity',
+  AVBL: 'available', UNAVBL: 'unavailable', LGT: 'light', LGTS: 'lights', LGTD: 'lighted', ALS: 'approach lights', CTN: 'caution', SFC: 'surface', ACTN: 'action', PDC: 'pre-departure clearance',
+  LAHSO: 'land and hold short', SIMUL: 'simultaneous', SIMULT: 'simultaneous', PARL: 'parallel', EXP: 'expect', EXPT: 'expect', OPS: 'operations', OPN: 'open', CONST: 'construction',
+  CONSTRUCTION: 'construction', EQUIP: 'equipment', VEH: 'vehicles', BIRDS: 'birds', BIRD: 'bird', HAZ: 'hazard', WPT: 'waypoint', HDG: 'heading', ALT: 'altitude', MAINT: 'maintenance',
+  INTXN: 'intersection', INT: 'intersection', FLD: 'field', ELEV: 'elevation', AD: 'aerodrome', RQST: 'request', RQSTS: 'requests', ASSGND: 'assigned', ASGN: 'assigned', HLDG: 'holding',
+  HLD: 'hold', SHRT: 'short', TFC: 'traffic', ATC: 'ATC', CPDLC: 'CPDLC', READBACK: 'readback', NOTAMS: 'NOTAMs', NOTAM: 'NOTAM', BRAKING: 'braking', AVG: 'average', WND: 'wind',
+  ARPT: 'airport', AP: 'airport', VCY: 'vicinity', AVL: 'available', IM: 'inner marker', OM: 'outer marker', MM: 'middle marker', TDZL: 'touchdown zone lights', ADZYS: 'advisories', ADZY: 'advisory',
+  EFCT: 'effect', COND: 'condition', XPECT: 'expect', EXPC: 'expect', DEPTG: 'departing', INST: 'instrument', INSTR: 'instrument', VCTR: 'vectors', VCTRS: 'vectors', PROG: 'progress',
+  GC: 'ground control', HAZD: 'hazardous', HAZUS: 'hazardous', FM: 'from', FLT: 'flight', SVC: 'service', DP: 'departure procedure', TRSN: 'transition', FSS: 'flight service station',
+  ASSGNMNTS: 'assignments', ASSNMT: 'assignment', CNTRLN: 'centerline', THR: 'threshold', DSPLCD: 'displaced', RCC: 'runway condition codes', RWYCC: 'runway condition codes',
+  KT: 'knots', FT: 'feet', MIN: 'minimum', MAX: 'maximum', NM: 'nautical miles', SM: 'statute miles', DLA: 'delay', DLAS: 'delays', GCO: 'GCO', RNAV: 'RNAV', ILS: 'ILS', RNP: 'RNP',
+  VOR: 'VOR', GPS: 'GPS', PAPI: 'PAPI', VASI: 'VASI', REIL: 'REIL', RVR: 'RVR', SID: 'SID', STAR: 'STAR', TDZ: 'touchdown zone', CL: 'centerline', EDGE: 'edge', ASDE: 'ASDE', TCAS: 'TCAS',
+};
+const ATIS_WORDS = new Set(('A AN THE AND OR FOR OVER IN USE ON YOU HAVE AT TO OF WITH ALL EXPECT FILED DUE ARE IS BE WILL NOT NO WHEN READY AFTER BEFORE UNTIL CONTACT ON BY FROM INTO ' +
+  'ONLY OTHER THAN THEN THIS THAT THESE THOSE YOUR AS IF UPON ADVISE WHILE CROSSING CROSS HOLD SHORT LEFT RIGHT CENTER NORTH SOUTH EAST WEST NORTHEAST NORTHWEST SOUTHEAST SOUTHWEST ' +
+  'ALL ANY EACH PER REQUEST REQUESTED REQUIRED USE USING IN-USE LANDING LANDINGS DEPARTURE DEPARTURES DEPARTING ARRIVAL ARRIVALS ARRIVING APPROACH APPROACHES VISUAL CLOSED OPEN ' +
+  'BIRD BIRDS ACTIVITY IN VICINITY AIRPORT FIELD RUNWAY RUNWAYS TAXIWAY TAXIWAYS CAUTION WORK WORKERS CRANE CRANES NUMEROUS UNLIT LIT TOWER GROUND CLEARANCE DELIVERY FREQUENCY ' +
+  'PILOTS PILOT READ BACK READBACK ALL HOLD INSTRUCTIONS INSTRUCTION ASSIGNED ALTITUDE HEADING SPEED MAINTAIN CLIMB DESCEND VIA EXCEPT STOP DEPICTED CHARTED OUT SERVICE ' +
+  'INFORMATION ADVISORY ADVISORIES CONDITIONS CONDITION WET DRY SNOW ICE SAND TREATED PLOWED REPORTED REPORTS REPORT BRAKING ACTION GOOD MEDIUM POOR FAIR BETWEEN HOURS ' +
+  'DAILY OPERATIONS EXPECT RECEIVED RECEIVE CONFIRM INITIAL ON FIRST CALL CALL UP WHEN ESTABLISHED SIMULTANEOUS PARALLEL INSTRUMENT IN PROGRESS LOCAL LOW LEVEL WIND SHEAR ' +
+  'ALERTS ALERT ACTIVE INACTIVE SECTION PORTION FULL LENGTH LENGTH WIDE WIDTH AVAILABLE UNAVAILABLE INOPERATIVE INOP TEMPORARY PERMANENT ALSO PLEASE NOTICE NOTE TRANSITION ' +
+  'OPERATING OPERATE ASSIGNMENTS ASSIGNMENT ASSIGN VECTORS VECTOR PERSONNEL SITES SITE TAXI TAXIING METERING OFF INTERSECTION INTERSECTIONS CONTROL CONTROLLER TRANSPONDER MODE ' +
+  'RAMP RAMPS PROVIDED PROVIDE PUSH PUSHBACK AREA AREAS HANG GLIDING GLIDERS MILE MILES INCLUDE INCLUDING SIGN CALLSIGN READBACKS EXITING EXIT ENTERING ENTER MULTIPLE INCURSIONS ' +
+  'INCURSION OCCURRED OCCURRING AIRMEN CONCOURSE INCREASED DECREASED CODE CODES EFFECT IN-EFFECT ARE WERE HAS HAD BEEN BEING CAN MAY MUST SHOULD WOULD COULD DO DOES NEAR FAR ' +
+  'ABOVE BELOW BEYOND ALONG ACROSS AROUND BEHIND UP DOWN OUT OFF ON-CALL STANDBY IMMEDIATELY EXPECTED ADVISED ISSUED SHOWN LOCATED EXTENDED SEE BLOCKED BLOCK GATE GATES ' +
+  'ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE NINER ZERO TEN HUNDRED THOUSAND CONSTRUCTION CRANE EQUIPMENT VEHICLES MOWING FOLLOW FOLLOWING MOST MORE LESS FEW SEVERAL ' +
+  'NUMBER LIGHTING LIGHTS LIGHT MARKINGS MARKED UNMARKED PAINTED SIGNS SIGNAGE BROKEN SHORTENED DISPLACED THRESHOLD CENTERLINE EDGE HOLDING POSITION POSITIONS LINE LINES ' +
+  'PRECISION NON-PRECISION GLIDE SLOPE GLIDESLOPE LOCALIZER MARKER INNER OUTER MIDDLE FIX FIXES DEPICTED PUBLISHED TAXIWAYS RUNWAY HELICOPTER HELICOPTERS JET JETS TRAFFIC ' +
+  'PATTERN PATTERNS TOUCH GO GOING MISSED GO-AROUND CIRCLE CIRCLING STRAIGHT-IN STRAIGHT IN-PROGRESS PROGRESS TIMES TIME AT OR AND').split(' '));
+const SPOKEN = { ZERO: 0, ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5, SIX: 6, SEVEN: 7, EIGHT: 8, NINE: 9, NINER: 9 };
+function atisWords(sentence) {
+  const NUM = '(?:ZERO|ONE|TWO|THREE|FOUR|FIVE|SIX|SEVEN|EIGHT|NINER|NINE)';
+  sentence = sentence
+    .replace(new RegExp('\\b(RWY|RY|RUNWAY|RWYS|RUNWAYS)\\s+(' + NUM + '(?:\\s+' + NUM + ')?)(?:\\s+(LEFT|RIGHT|CENTER))?\\b', 'g'),     // "RUNWAY TWO FOUR RIGHT" → "RUNWAY 24R"
+      (m, r, n, side) => r + ' ' + n.split(/\s+/).map((w) => SPOKEN[w]).join('') + (side ? side[0] : ''))
+    .replace(/\b(RWY|RY|RUNWAY)\s*(\d)\s+(\d)\s+(LEFT|RIGHT|CENTER)\b/g, (m, r, a, b, side) => r + ' ' + a + b + side[0])   // "RUNWAY 3 4 LEFT"
+    .replace(/\b(RWY|RY|RUNWAY)\s+(\d{1,2})\s+(LEFT|RIGHT|CENTER)\b/g, (m, r, n, side) => r + ' ' + n + side[0])
+    .replace(/\b(RWYS?|RY)(\d)/g, '$1 $2')                                                                                 // "RWY25"
+    .replace(/\b(\d{2})(\d{2})Z\b/g, '$1:$2 UTC');
+  const out = sentence.split(/\s+/).filter(Boolean).map((w) => {
+    const core = w.replace(/[,;:]+$/, ''), tail = w.slice(core.length);
+    if (ATIS_ABBR[core] != null) return ATIS_ABBR[core] + tail;
+    if (ATIS_WORDS.has(core)) return core.toLowerCase() + tail;
+    if (/^[A-Z]{4,}$/.test(core)) return core[0] + core.slice(1).toLowerCase() + tail;   // names: Santa Monica, Quiet Bridge, Mike Two
+    return w;                                               // identifiers: runways (22L), taxiways (KE), navaids (VOR), states (CO)
+  }).join(' ').replace(/\b([A-Z])([A-Z]{1,2}) (?=[A-Z][a-z]{2,})/g, (m, a, b) => a + b.toLowerCase() + ' ');   // "LOS Angeles" → "Los Angeles"
+  return cap(out);
+}
+function decodeAtis(text) {
+  const t = String(text || '').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const out = { letter: null, time: null, wx: null, groups: [] };
+  const head = /\bINFO(?:RMATION)?\s+([A-Z])\b\s*(?:(\d{4})Z)?/.exec(t);
+  if (head) { out.letter = head[1]; if (head[2]) out.time = head[2].slice(0, 2) + ':' + head[2].slice(2) + ' UTC'; }
+  const add = (label, line) => { const g = out.groups.find((x) => x.label === label); g ? g.lines.push(line) : out.groups.push({ label, lines: [line] }); };
+  let notams = false;
+  for (const raw of t.split(/\.\s+|\.$/)) {
+    const sen = raw.trim().replace(/^[.,\s]+|[.,\s]+$/g, '');
+    if (!sen || (head && sen.includes(head[0]) && sen.replace(head[0], '').replace(/\b[A-Z]{3,4}\b\s*(ATIS|ARR|DEP)?/g, '').trim().length < 3)) continue;
+    if (!out.wx && /\b(\d{3}|VRB)\d{2,3}(G\d{2,3})?KT\b|\bA\d{4}\b/.test(sen)) {
+      const d = decodeMetar('XXXX ' + sen.replace(/^.*?(?=\b(\d{3}|VRB)\d{2,3}(G\d{2,3})?KT\b)/, ''));
+      if (d.wind || d.hpa != null) { out.wx = d; continue; }
+    }
+    if (/^(NOTAMS?|NOTICES? TO AIR(MEN|MISSIONS))\b/.test(sen)) { notams = true; const rest = sen.replace(/^(NOTAMS?|NOTICES? TO AIR(MEN|MISSIONS))[.,:\s]*/, ''); if (rest) add('NOTAMs', atisWords(rest)); continue; }
+    if (/\b(ADVS|ADVISE)\b.*\bINFO/.test(sen)) { notams = false; add('On first contact', atisWords(sen)); continue; }
+    if (notams) { add('NOTAMs', atisWords(sen)); continue; }
+    if (/\b(APCH|APCHS|APPROACH|APPROACHES|LNDG|LANDING|ARVLS?|ARRIVALS?)\b/.test(sen)) add('Arrivals', atisWords(sen));
+    else if (/\b(DEPG|DEPARTING|DEPS?|DEPARTURES?)\b/.test(sen)) add('Departures', atisWords(sen));
+    else add('Remarks', atisWords(sen));
+  }
+  const order = ['Arrivals', 'Departures', 'Remarks', 'NOTAMs', 'On first contact'];
+  out.groups.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+  return out;
+}
 async function aptMetar(icao) {
   try {
     const j = await getJSON(WX_RELAY + '/metar?ids=' + icao, { timeout: 8000 });
@@ -2531,16 +2611,27 @@ function aptCard(card, a) {
     } else box.append(el('div', { class: 'src' }, 'From weather.gov’s latest observation (raw METAR not available).'));
     wb.replaceWith(box);
   });
-  // D-ATIS text at airports that publish it
-  const ab = el('div');
+  // D-ATIS at airports that publish it: decoded, collapsed until opened; open sections stay open across rebuilds
+  const ab = el('div'), akey = a.GLOBAL_ID || a.IDENT;
   card.append(ab);
   x.datis.then((list) => {
     if (!live() || !list.length) return;
-    ab.append(el('h4', {}, 'ATIS'));
+    ab.append(el('h4', {}, 'Traffic Information'));
     for (const t of list) {
+      const dec = decodeAtis(t.datis), letter = t.code || dec.letter, okey = akey + '|atis|' + (t.type || ''), rkey = okey + '|raw';
       const d = el('details', { class: 'datis' });
-      d.append(el('summary', {}, (t.type === 'arr' ? 'Arrival' : t.type === 'dep' ? 'Departure' : 'ATIS') + (t.code ? ' information ' + t.code : '')), el('pre', {}, String(t.datis).slice(0, 2000)));
-      if (list.length === 1) d.open = true;
+      d.append(el('summary', {}, (t.type === 'arr' ? 'Arrival information' : t.type === 'dep' ? 'Departure information' : 'Information') + (letter ? ' ' + letter : '') + (dec.time ? ' · ' + dec.time : '')));
+      const body = el('div', { class: 'wx' }), rows = [];
+      if (dec.wx) rows.push(...decodedRows({ ...dec.wx, sensor: null, maint: false }, null));
+      for (const g of dec.groups) g.lines.forEach((ln, i) => rows.push([i ? '' : g.label, ln]));
+      infoRows(body, rows);
+      const raw = el('details', { class: 'raw' });
+      raw.append(el('summary', {}, 'Show raw ATIS'), el('pre', {}, String(t.datis).slice(0, 2400)));
+      d.append(body, raw);
+      const keep = (det, k, label) => det.addEventListener('toggle', () => { if (det.open) APTX_OPEN.add(k); else APTX_OPEN.delete(k); if (label) det.firstChild.textContent = (det.open ? 'Hide ' : 'Show ') + label; });
+      keep(d, okey); keep(raw, rkey, 'raw ATIS');
+      if (APTX_OPEN.has(okey)) d.open = true;
+      if (APTX_OPEN.has(rkey)) { raw.open = true; raw.firstChild.textContent = 'Hide raw ATIS'; }
       ab.append(d);
     }
   });
@@ -2556,7 +2647,9 @@ function aptCard(card, a) {
   });
 }
 function updateInfo() {
-  const card = $('info'); card.innerHTML = '';
+  const card = $('info'), keepScroll = card.scrollTop, keepKey = card.dataset.key; card.innerHTML = '';
+  const key = SEL.type === 'apt' ? 'apt:' + (SEL.apt.GLOBAL_ID || SEL.apt.IDENT) : SEL.type === 'ac' ? 'ac:' + SEL.ac.hex : SEL.type === 'vol' ? 'vol:' + SEL.vol.name : '';
+  card.dataset.key = key; requestAnimationFrame(() => { if (key && key === keepKey) card.scrollTop = keepScroll; });
   if (SEL.type === 'ac') {
     const o = SEL.ac, a = o.a || {};
     const cur = o.cur || [o.x, o.ft, o.z];
