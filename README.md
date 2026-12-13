@@ -103,3 +103,7 @@ python3 -m http.server 8000
 
 Links use root-relative paths (`/tools/...`), so open the site through a local server
 rather than double-clicking the files.
+
+## License and policies
+
+Content and code here are [CC BY 4.0](LICENSE.md) unless noted. The site's [privacy policy](https://bradploeger.com/privacy/) and [terms of use](https://bradploeger.com/terms/) live in `privacy/` and `terms/`; keep them in step with each project's own privacy note and disclaimers when either changes.

@@ -183,6 +183,26 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .battles b { font-weight: 600; }
 .battles span { color: var(--muted); text-align: right; }
 
+/* Privacy and terms */
+.band .updated { margin: 22px 0 0; font-size: 15px; color: #9fc3b7; }
+.legal { padding-top: 48px; max-width: 1180px; }
+.legal > * { max-width: 760px; }
+.legal section { padding-top: 8px; }
+.legal h2 { font-size: 28px; margin: 40px 0 10px; }
+.legal p, .legal li, .legal dd { font-size: 18px; line-height: 1.6; }
+.legal ul { margin: 0 0 16px; padding-left: 1.2em; }
+.legal li { margin: 6px 0; }
+.legal li::marker { color: var(--rope-ink); }
+.legal .promise { margin-top: 8px; padding: 28px 32px; border: 2px solid var(--ink); border-radius: 18px; background: var(--panel); box-shadow: 8px 8px 0 var(--rope); }
+.legal .promise h2 { margin-top: 0; }
+.legal .promise p:first-of-type { font: 800 clamp(24px, 3vw, 32px)/1.15 var(--font-display); font-stretch: 110%; letter-spacing: -.015em; margin: 0 0 12px; }
+.legal .promise p:last-child { margin-bottom: 0; }
+.legal .credit { padding: 14px 18px; border-left: 4px solid var(--rope); background: var(--panel); border-radius: 0 10px 10px 0; font-family: var(--font-math); font-size: 15px; }
+.legal .notes { display: grid; gap: 0; margin: 0; }
+.legal .notes > div { padding: 16px 0; border-top: 1.5px solid var(--rule); }
+.legal .notes dt { font-weight: 600; font-size: 18px; }
+.legal .notes dd { margin: 4px 0 0; color: var(--muted); }
+
 @media (max-width: 900px) {
   .shelf, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 56px; }
   .shelf-head { position: static; }
