@@ -364,13 +364,13 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     <details class="sec" id="g-about">
       <summary><h2>About &amp; app</h2></summary>
       <div class="body">
-        <p class="note">Your settings, view and last scan are saved in this browser and restored next visit.</p>
+        <p class="note">This browser saves your settings, view and last scan and restores them on your next visit.</p>
         <div class="row" id="install-row" hidden><button class="btn primary grow" id="btn-install">Install as an app</button></div>
         <p class="note" id="install-ios" hidden>To install on iPhone or iPad: tap Share, then <b>Add to Home Screen</b>.</p>
         <div class="row"><button class="btn grow" id="btn-intro">How to use it, privacy and my other projects</button></div>
         <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-        <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
-        <p class="note">Terrain is drawn relative to the radar antenna at the same vertical stretch as the echoes; narrow peaks are smoothed. With auto brightness, the ground is lit for the sun at the radar when the scan was taken. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
+        <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. The viewer shows velocity as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). I simplified the map lines. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
+        <p class="note">The viewer draws terrain relative to the radar antenna at the same vertical stretch as the echoes and smooths narrow peaks. With auto brightness, the viewer lights the ground for the sun at the radar when the radar took the scan. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
       </div>
     </details>
   </div>
@@ -432,8 +432,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     </section>
     <section>
       <h3>Your privacy</h3>
-      <p>I care a great deal about protecting the privacy of the people who use my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If a project is ever sponsored, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong></p>
-      <p>NEXRAD 3D Weather Radar has no accounts, cookies, analytics or third-party advertising networks. If you tap Nearest to me, your location is used only in your browser to pick the radar and is never sent anywhere. Files you open are read in your browser, not uploaded. Your settings are saved only in your own browser. Like any web page, it loads radar data, maps, terrain, fonts and code from public services (NOAA's archive on AWS, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
+      <p>I protect the privacy of everyone who uses my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If anyone ever sponsors a project, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong></p>
+      <p>NEXRAD 3D Weather Radar has no accounts, cookies, analytics or third-party advertising networks. If you tap Nearest to me, your browser uses your location only to pick the radar and never sends it anywhere. Your browser reads the files you open and never uploads them. Your settings stay in your own browser. Like any web page, it loads radar data, maps, terrain, fonts and code from public services (NOAA's archive on AWS, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
     </section>
     <footer>
       <p class="fine">Radar data as recorded, for curiosity and learning. Not for warnings or safety decisions: follow the National Weather Service.</p>
