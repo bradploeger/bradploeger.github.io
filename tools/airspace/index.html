@@ -2295,7 +2295,7 @@ function obsText(o) {
     else parts.push('visibility ' + (o.visMi >= 9.95 ? '10+' : o.visMi < 1 ? o.visMi.toFixed(2).replace(/0$/, '') : String(Math.round(o.visMi * 2) / 2)) + ' mi');
   }
   const sky = o.clouds.map((c) => c.amt === 'CLR' || c.amt === 'SKC' || c.amt === 'CAVOK' ? 'clear' : c.amt + (c.ft != null ? ' ' + fmtAlt(c.ft, false) : ''));
-  if (sky.length) parts.push(sky.join(', '));
+  if (sky.length && !(sky.every((v) => v === 'clear') && /\b(clear|fair|sunny)\b/i.test(o.text))) parts.push(sky.join(', '));
   if (o.tempC != null) parts.push(fmtTemp(o.tempC) + (o.dewC != null ? ' / dew point ' + fmtTemp(o.dewC) : ''));
   if (o.hpa != null) parts.push('altimeter ' + fmtPress(o.hpa));
   return parts.join(' · ');
