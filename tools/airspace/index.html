@@ -2236,7 +2236,8 @@ async function faaAtis(gid) {
   const ids = (sv.features || []).map((f) => f.attributes.GLOBAL_ID).filter((v) => /^[0-9A-F-]{36}$/i.test(v || ''));
   if (!ids.length) return [];
   const fq = await q('Frequencies', `SERVICE_ID IN (${ids.map((v) => `'${v}'`).join(',')})`, 'TYPE_CODE,FREQ_TRANS,REMARKS');
-  return (fq.features || []).map((f) => f.attributes).filter((v) => isNum(v.FREQ_TRANS)).map((v) => ({ type: 'ATIS', desc: [v.TYPE_CODE === 'ATIS-ARR' ? 'arrival' : v.TYPE_CODE === 'ATIS-DEP' ? 'departure' : '', v.REMARKS && !/^ARR\/DEP$/i.test(v.REMARKS) ? v.REMARKS : ''].filter(Boolean).join(' '), mhz: v.FREQ_TRANS, faa: true }));
+  return (fq.features || []).map((f) => f.attributes).filter((v) => isNum(v.FREQ_TRANS)).map((v) => ({ type: 'ATIS', mhz: v.FREQ_TRANS, faa: true,
+    desc: [v.TYPE_CODE === 'ATIS-ARR' ? 'Arrival' : v.TYPE_CODE === 'ATIS-DEP' ? 'Departure' : '', String(v.REMARKS || '').replace(/^(ARR|DEP)(\/(ARR|DEP))?[-\s]*/i, '').trim()].filter(Boolean).join(' ') }));
 }
 const FREQ_KINDS = [
   ['ATIS', /^(ATIS|D-ATIS)$/], ['AWOS / ASOS', /^(AWOS|ASOS|AWIS|ATIS\/AWOS)/], ['Clearance', /^(CLD|CD|DEL|CLNC|CLR|PRE TAXI)/], ['Ground', /^(GND|GRD|GROUND)/],
@@ -2251,9 +2252,10 @@ async function aptFrequencies(a) {
     const src = label === 'ATIS' && faa.length ? faa : own.filter((f) => re.test(f.type));
     for (const f of src.slice(0, 4)) {
       const k = label + fmtMHz(f.mhz); if (seen.has(k)) continue; seen.add(k);
-      const note = String(f.desc || '').replace(/\b(TWR|GND|ATIS|AWOS|ASOS|CTAF|UNICOM|UNIC|CLNC|DEL|CD|APP|DEP|TOWER|GROUND|APPROACH|DEPARTURE|RDO|RADIO)\b/gi, ' ')
+      const note = f.faa ? f.desc : String(f.desc || '').replace(/\b(TWR|GND|ATIS|AWOS|ASOS|CTAF|UNICOM|UNIC|CLNC|DEL|CD|APP|DEP|TOWER|GROUND|APPROACH|DEPARTURE|RDO|RADIO)\b/gi, ' ')
         .replace(/(^|\s)[\/\-–:,.]+(?=\s|$)/g, ' ').replace(/[\/\-–:,]+\s*$/, '').replace(/^[\s\/\-–:,.]+/, '').replace(/\s+/g, ' ').trim();
-      rows.push([label, fmtMHz(f.mhz) + (note && note.length <= 20 && !/^\d+$/.test(note) ? '  ' + titleCase(note) : '')]);
+      const shown = f.faa ? note : titleCase(note).replace(/\b(Ne|Nw|Se|Sw)\b/g, (m) => m.toUpperCase());
+      rows.push([label, fmtMHz(f.mhz) + (note && note.length <= 20 && !/^\d+$/.test(note) ? '  ' + shown : '')]);
     }
   }
   return { rows, faa: faa.length > 0, oa: own.length > 0, oaFailed: !oa };

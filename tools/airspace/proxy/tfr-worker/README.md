@@ -38,6 +38,20 @@ fills in the rest. After that a refresh takes about 7 requests.
 **Check it:** open `https://tfr.arkturis.com/tfr` in a browser. You should see JSON with a `tfrs`
 list. Open it again a minute later and `"complete"` should be `true`.
 
+## Weather for the airport card
+
+The same worker also relays two things the airport card needs. Neither source allows requests from
+other sites' web pages:
+
+- **`/metar?ids=KJFK`**: the latest METAR from aviationweather.gov (JSON, up to 10 airports per call).
+  Kept in Cloudflare's edge cache for 5 minutes.
+- **`/atis?id=KJFK`**: the current D-ATIS text from datis.clowd.io, for the larger airports that
+  publish it. Kept for 2 minutes.
+
+They don't use KV, and each airport makes at most one outgoing request per cache period. Redeploy
+the worker to add them. Until the worker is deployed, the card shows weather.gov's decoded latest
+observation instead of the raw METAR, and no ATIS text.
+
 ## Notes
 
 - **Limits used:** each refresh writes to KV three times, so 48 refreshes a day use about 150 of the
