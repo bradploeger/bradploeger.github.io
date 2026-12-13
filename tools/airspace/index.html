@@ -170,6 +170,15 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .more { margin-top: 8px; font-size: 12px; color: var(--faint); }
 
 /* ---- status */
+#ctx {
+  position: fixed; z-index: 7; min-width: 190px; padding: 4px; background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-family: var(--f-ui);
+}
+#ctx[hidden] { display: none; }
+#ctx button { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 5px; color: var(--fg); font: inherit; font-size: 14px; padding: 7px 10px; cursor: pointer; }
+#ctx button:hover:not(:disabled), #ctx button:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
+#ctx button:disabled { color: var(--faint); cursor: default; }
+#ctx .ll { font-family: var(--f-mono); font-size: 11px; color: var(--muted); padding: 3px 10px 5px; }
 #status {
   position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top, 0px));
   background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 14px; min-width: 240px; max-width: min(460px, calc(100vw - 32px));
@@ -219,6 +228,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
         </div>
         <div class="prodname" id="where-name"></div>
         <div class="unit-row"><span>Radius</span><div class="seg p4 mono" id="radius" role="group" aria-label="Area radius"><button data-r="30">30</button><button data-r="60">60</button><button data-r="100">100</button><button data-r="150">150</button></div></div>
+        <label class="check"><input type="checkbox" id="follow">Re-center when the view is dragged</label>
         <div class="row"><button class="btn grow" id="btn-recenter">Center area on view</button></div>
         <p class="note warn">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
       </div>
@@ -344,9 +354,10 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 
 <div id="info" hidden></div>
 <div id="legend"><div class="lt"><b>Aircraft altitude</b><span id="lg-unit">ft MSL</span></div><canvas id="lg-canvas" width="600" height="60"></canvas></div>
+<div id="ctx" role="menu" hidden><div class="ll" id="ctx-ll"></div><button role="menuitem" id="ctx-here">Recenter View Here</button></div>
 <div id="status" role="status" hidden><span id="st-text"></span><div class="bar"><i id="st-bar"></i></div></div>
 <div id="attrib" hidden></div>
-<div id="help">Drag to orbit · Right-drag or <kbd>Shift</kbd>+drag to pan · Scroll to zoom · Click for details</div>
+<div id="help">Drag to orbit · Right-drag or <kbd>Shift</kbd>+drag to pan · Scroll to zoom · Click for details · Right-click to recenter</div>
 <datalist id="where-list">
   <option value="KJFK">New York (JFK)</option><option value="KDCA">Washington, DC (Reagan)</option><option value="KORD">Chicago (O'Hare)</option>
   <option value="KATL">Atlanta</option><option value="KDFW">Dallas–Fort Worth</option><option value="KDEN">Denver</option>
@@ -430,7 +441,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, autoB: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, follow: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -463,6 +474,8 @@ function applyPrefs(p) {
   const c = p.center;
   if (c && isNum(c.lat) && isNum(c.lon) && Math.abs(c.lat) <= 90 && Math.abs(c.lon) <= 180) {
     S.center = { id: String(c.id || '').slice(0, 24), name: String(c.name || '').slice(0, 80), city: String(c.city || '').slice(0, 60), lat: c.lat, lon: c.lon, elev: clampNum(c.elev, -300, 15000, 0) };
+    if (c.at === true) S.center.at = true;
+    if (c.off && isNum(c.off.km) && isNum(c.off.brg)) S.center.off = { km: clampNum(c.off.km, 0, 500, 0), brg: clampNum(c.off.brg, 0, 360, 0) };
   }
   if ([30, 60, 100, 150].includes(p.radius)) S.radius = p.radius;
   if (p.layers) for (const k of Object.keys(S.layers)) if (typeof p.layers[k] === 'boolean') S.layers[k] = p.layers[k];
@@ -471,7 +484,7 @@ function applyPrefs(p) {
   S.opacity = clampNum(p.opacity, 0.05, 1, S.opacity);
   if (Array.isArray(p.band)) { const lo = clampNum(p.band[0], 0, 45000, 0), hi = clampNum(p.band[1], 1000, 60000, 60000); if (lo < hi) S.band = [lo, hi]; }
   S.exag = clampNum(p.exag, 1, 12, S.exag);
-  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB']) if (typeof p[k] === 'boolean') S[k] = p[k];
+  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB', 'follow']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
   if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
@@ -496,8 +509,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, chart, groundB, relayDefault: true, sizeV: 2,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, chart, groundB, relayDefault: true, sizeV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -1005,8 +1018,8 @@ function layoutClassA() { classAGroup.position.y = ftToY(CLASS_A_FT) * S.exag; c
 // ------------------------------------------------------------ render loop
 let dirty = true, interacting = false, idleTimer = 0;
 function requestRender() { dirty = true; }
-controls.addEventListener('start', () => { interacting = true; clearTimeout(idleTimer); });
-controls.addEventListener('end', () => { idleTimer = setTimeout(() => { interacting = false; requestRender(); }, 150); });
+controls.addEventListener('start', () => { interacting = true; clearTimeout(idleTimer); clearTimeout(panTimer); });
+controls.addEventListener('end', () => { idleTimer = setTimeout(() => { interacting = false; requestRender(); }, 150); schedulePanRecenter(); });
 controls.addEventListener('change', () => { requestRender(); savePrefs(); });
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -2254,6 +2267,7 @@ function screenOf(x, yKm, z) { ndc.set(x, yKm, z).project(camera); return { x: (
 let downAt = null;
 canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: Date.now() }; });
 canvas.addEventListener('pointerup', (e) => {
+  if (e.button !== 0) { downAt = null; return; }
   if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5 || Date.now() - downAt.t > 600) { downAt = null; return; }
   downAt = null; pick(e.clientX, e.clientY);
 });
@@ -2292,9 +2306,53 @@ function pick(px, py) {
 }
 
 // ------------------------------------------------------------ readout, legend
+// Right-click (without dragging) opens a menu to recenter on the spot under the cursor.
+const ray = new THREE.Raycaster(), CTX = { at: null, x: 0, z: 0 };
+function groundPoint(px, py) {
+  ray.setFromCamera(new THREE.Vector2(px / window.innerWidth * 2 - 1, -(py / window.innerHeight) * 2 + 1), camera);
+  const o = ray.ray.origin, d = ray.ray.direction;
+  if (d.y >= -1e-4) return null;
+  let h = groundKm() * S.exag, x = 0, z = 0;
+  for (let i = 0; i < 5; i++) { const t = (h - o.y) / d.y; if (t <= 0) return null; x = o.x + d.x * t; z = o.z + d.z * t; h = ftToY(groundFt(x, z)) * S.exag; }
+  return { x, z };
+}
+function hideCtx() { $('ctx').hidden = true; CTX.at = null; }
+function showCtx(px, py) {
+  const g = groundPoint(px, py), m = $('ctx'), b = $('ctx-here');
+  CTX.at = g;
+  if (g) { const ll = P.inv(g.x, g.z); $('ctx-ll').textContent = fmtLL(ll.lat, ll.lon); b.disabled = false; }
+  else { $('ctx-ll').textContent = 'Point at the ground'; b.disabled = true; }
+  m.hidden = false;
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.min(px, window.innerWidth - w - 8) + 'px'; m.style.top = Math.min(py, window.innerHeight - h - 8) + 'px';
+  if (!b.disabled) b.focus({ preventScroll: true });
+}
+// as if the view had been dragged there: the spot moves under the camera's aim, then the area follows
+function recenterHere(g) {
+  const t = controls.target, dx = g.x - t.x, dz = g.z - t.z;
+  t.x += dx; t.z += dz; camera.position.x += dx; camera.position.z += dz; controls.update(); requestRender();
+  clearTimeout(panTimer);
+  if (recentering) recenterAgain = true; else recenterOnView(false);
+}
+let ctxDown = null;
+canvas.addEventListener('pointerdown', (e) => { hideCtx(); ctxDown = e.button === 2 ? { x: e.clientX, y: e.clientY } : null; }, true);
+canvas.addEventListener('pointerup', (e) => {
+  if (e.button !== 2 || !ctxDown) return;
+  const still = Math.hypot(e.clientX - ctxDown.x, e.clientY - ctxDown.y) <= 5; ctxDown = null;
+  if (still) showCtx(e.clientX, e.clientY);
+}, true);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('pointerdown', (e) => { if (!$('ctx').contains(e.target) && e.target !== canvas) hideCtx(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideCtx(); });
+canvas.addEventListener('wheel', hideCtx, { passive: true });
+window.addEventListener('resize', hideCtx);
+$('ctx-here').addEventListener('click', () => { const g = CTX.at; hideCtx(); if (g) recenterHere(g); });
+
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 function updateReadout() {
   $('r-site').textContent = S.center.id || '—';
-  $('r-place').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
+  const off = S.center.off && S.center.off.km >= 1.5 ? fmtDistKm(S.center.off.km) + ' ' + COMPASS[Math.round(S.center.off.brg / 22.5) % 16] + ' of ' + S.center.id : '';
+  $('r-place').textContent = [S.center.name, S.center.city, off].filter(Boolean).join(' · ');
   const vols = VOL.list.filter((v) => v.obj && v.obj.visible).length;
   const tfrs = new Set(VOL.list.filter((v) => v.layer === 'TFR' && v.obj && v.obj.visible).map((v) => v.tfr.id)).size;
   $('r-stats2').textContent = `${vols} airspace volume${vols === 1 ? '' : 's'}` + (S.layers.TFR ? ` · ${tfrs} TFR${tfrs === 1 ? '' : 's'}` : '') + ` · ${S.radius} nm radius`;
@@ -2358,7 +2416,9 @@ async function goWhere(text) {
   if (m) {
     const lat = +m[1], lon = +m[2];
     if (Math.abs(lat) > 90 || Math.abs(lon) > 180) { flash('That isn’t a valid latitude, longitude.', true); return; }
-    setCenter({ id: fmtLL(lat, lon), name: '', city: '', lat, lon, elev: null });
+    status('Finding the nearest airport…');
+    const c = await pointCenter(lat, lon); status(null);
+    setCenter(c);
     return true;
   }
   status('Looking up ' + t.toUpperCase() + '…');
@@ -2370,23 +2430,36 @@ async function goWhere(text) {
 }
 const fmtLL = (lat, lon) => Math.abs(lat).toFixed(2) + (lat >= 0 ? 'N ' : 'S ') + Math.abs(lon).toFixed(2) + (lon >= 0 ? 'E' : 'W');
 
-// Ground level for a center that isn't an airport: the elevation of the nearest public airport.
-async function nearestElev(lat, lon) {
-  try {
-    const bbox = bboxFor(lat, lon, 40);
-    const q = new URLSearchParams({ where: 'PRIVATEUSE = 0', outFields: 'ELEVATION,LATITUDE,LONGITUDE', returnGeometry: 'false', f: 'json', resultRecordCount: '200',
-      geometry: JSON.stringify({ ...bbox, spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' });
-    const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q, { timeout: 8000 });
-    const pr = makeProjection(lat, lon); let best = null, bd = Infinity;
-    for (const f of j.features || []) { const a = withLL(f.attributes); if (!isNum(a.ELEVATION) || !isNum(a.LATITUDE)) continue; const d = pr.fwd(a.LATITUDE, a.LONGITUDE).d; if (d < bd) { bd = d; best = a.ELEVATION; } }
-    return best;
-  } catch (e) { return null; }
+// The public airport nearest a point: names an area centered off-airport and gives its ground level.
+async function nearestAirport(lat, lon) {
+  const pr = makeProjection(lat, lon);
+  for (const km of [40, 150]) {
+    try {
+      const q = new URLSearchParams({ where: "PRIVATEUSE = 0 AND OPERSTATUS = 'OPERATIONAL' AND (TYPE_CODE = 'AD' OR TYPE_CODE IS NULL)",
+        outFields: 'IDENT,ICAO_ID,NAME,ELEVATION,SERVCITY,STATE,LATITUDE,LONGITUDE', returnGeometry: 'false', f: 'json', resultRecordCount: '2000',
+        geometry: JSON.stringify({ ...bboxFor(lat, lon, km), spatialReference: { wkid: 4326 } }), geometryType: 'esriGeometryEnvelope', inSR: '4326', spatialRel: 'esriSpatialRelIntersects' });
+      const j = await getJSON(ARC + 'US_Airport/FeatureServer/0/query?' + q, { timeout: 8000 });
+      let best = null, bd = Infinity;
+      for (const f of j.features || []) { const a = withLL(f.attributes); if (!isNum(a.LATITUDE) || !isNum(a.LONGITUDE)) continue; const d = pr.fwd(a.LATITUDE, a.LONGITUDE).d; if (d < bd) { bd = d; best = a; } }
+      if (best) return best;
+    } catch (e) { return null; }
+  }
+  return null;
+}
+async function nearestElev(lat, lon) { const a = await nearestAirport(lat, lon); return a && isNum(a.ELEVATION) ? a.ELEVATION : null; }
+// A center at a point, labeled with the airport nearest it.
+async function pointCenter(lat, lon) {
+  const a = await nearestAirport(lat, lon);
+  if (!a) return { id: fmtLL(lat, lon), name: '', city: '', lat, lon, elev: null, at: true };
+  const c = airportCenter(a), q = makeProjection(a.LATITUDE, a.LONGITUDE).fwd(lat, lon);
+  return { ...c, lat, lon, at: true, off: { km: q.d, brg: ((Math.atan2(q.x, -q.z) / D2R) + 360) % 360 } };
 }
 async function setCenter(c, opts = {}) {
   if (c.elev == null) { status('Finding ground level…'); const e = await nearestElev(c.lat, c.lon); status(null); c.elev = isNum(e) ? e : 0; }
   S.center = c; if (opts.radius) S.radius = opts.radius;
-  if (/^[A-Z0-9]{3,5}$/.test(c.id)) $('where').value = c.id;
-  try { history.replaceState(null, '', '#' + (/^[A-Z0-9]{3,5}$/.test(c.id) ? c.id : c.lat.toFixed(3) + ',' + c.lon.toFixed(3)) + (S.radius !== 60 ? '/' + S.radius : '')); } catch (e) { /* file:// */ }
+  const named = /^[A-Z0-9]{3,5}$/.test(c.id);
+  if (named) $('where').value = c.id;
+  try { history.replaceState(null, '', '#' + (named && !c.at ? c.id : c.lat.toFixed(3) + ',' + c.lon.toFixed(3)) + (S.radius !== 60 ? '/' + S.radius : '')); } catch (e) { /* file:// */ }
   newArea({ keepView: !!opts.keepView, after: opts.after });
   savePrefs(); syncPanel();
 }
@@ -2397,6 +2470,7 @@ async function newArea({ keepView, after } = {}) {
   VOL.byGroup = {}; clearSelection();
   for (const o of AC.map.values()) { if (o.label) { labelGroup.remove(o.label); disposeSprite(o.label); } }
   AC.map.clear(); AC.list = []; AC.snapshot = 0;
+  clearGroup(overlay.airports); APTS.list = []; APTS.shapes = [];
   TERR.h = null;
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
@@ -2409,14 +2483,32 @@ async function newArea({ keepView, after } = {}) {
   loadAirports(seq);
   if (after) after();
 }
-async function recenterOnView() {
-  const t = controls.target, ll = P.inv(t.x, t.z);
-  const d = Math.hypot(t.x, t.z);
-  if (d < 2) { flash('The view is already centered on ' + (S.center.id || 'this area') + '.'); return; }
-  const off = camera.position.clone().sub(t);
-  await setCenter({ id: fmtLL(ll.lat, ll.lon), name: 'Near ' + (S.center.id || ''), city: '', lat: ll.lat, lon: ll.lon, elev: null }, { keepView: true });
-  // keep looking at the same spot from the same angle
-  controls.target.set(0, t.y, 0); camera.position.copy(controls.target).add(off); controls.update();
+let recentering = false, recenterAgain = false, panTimer = 0;
+async function recenterOnView(auto) {
+  if (recentering) return;
+  const t = controls.target, tx = t.x, tz = t.z;
+  if (Math.hypot(tx, tz) < (auto ? panMinKm() : 2)) { if (!auto) flash('The view is already centered on ' + (S.center.id || 'this area') + '.'); return; }
+  recentering = true;
+  try {
+    const ll = P.inv(tx, tz);
+    status('Moving to the new center…');
+    const c = await pointCenter(ll.lat, ll.lon);
+    status(null);
+    if (c.elev == null) c.elev = 0;
+    // shift the camera with the new origin, keeping any drag made while the lookup ran
+    controls.target.x -= tx; controls.target.z -= tz; camera.position.x -= tx; camera.position.z -= tz;
+    await setCenter(c, { keepView: true });
+    controls.update();
+  } finally { recentering = false; }
+  if (recenterAgain) { recenterAgain = false; recenterOnView(false); }
+  else if (S.follow && !interacting) schedulePanRecenter();
+}
+// After the view is dragged away from the center, the area moves there once the drag ends.
+const panMinKm = () => Math.max(3, radiusKm() * 0.06);
+function schedulePanRecenter() {
+  clearTimeout(panTimer);
+  if (!S.follow) return;
+  panTimer = setTimeout(() => { if (!interacting) recenterOnView(true); }, 700);
 }
 
 // ------------------------------------------------------------ camera
@@ -2470,7 +2562,7 @@ function syncPanel() {
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
   $('tags').checked = S.tags; $('traffic').checked = S.traffic; $('trails').checked = S.trails; $('drops').checked = S.drops; $('gnd').checked = S.gnd;
-  $('terrain').checked = S.terrain; $('classa').checked = S.classA; $('spin').checked = S.spin; $('relay').value = S.relay; $('every').value = String(S.every);
+  $('terrain').checked = S.terrain; $('follow').checked = S.follow; $('classa').checked = S.classA; $('spin').checked = S.spin; $('relay').value = S.relay; $('every').value = String(S.every);
   for (const k of Object.keys(S.map)) $('map-' + k).checked = S.map[k];
   $('op').value = S.opacity; $('blo').value = S.band[0]; $('bhi').value = S.band[1]; $('exag').value = S.exag; $('acsize').value = S.acsize;
   syncOutputs();
@@ -2511,7 +2603,8 @@ function bindUI() {
   $('where').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goWhere($('where').value); } });
   $('where').addEventListener('change', () => { const v = $('where').value.trim().toUpperCase(); if ([...$('where-list').options].some((o) => o.value === v)) goWhere(v); });
   segClick('radius', (b) => { S.radius = +b.dataset.r; syncPanel(); savePrefs(); setCenter(S.center); });
-  $('btn-recenter').addEventListener('click', recenterOnView);
+  $('btn-recenter').addEventListener('click', () => recenterOnView(false));
+  $('follow').addEventListener('change', (e) => { S.follow = e.target.checked; savePrefs(); if (S.follow) schedulePanRecenter(); });
   $('tags').addEventListener('change', (e) => { S.tags = e.target.checked; applyVisibility(); savePrefs(); });
   segClick('style', (b) => { S.style = b.dataset.s; syncPanel(); applyVisibility(); savePrefs(); });
   bindRange('op', (v) => { S.opacity = v; for (const m of Object.values(MATS)) applyOpacity(m); });
@@ -2562,7 +2655,7 @@ requestAnimationFrame(frame);
   loadTfrs();
   if (HASH) {
     if (HASH.radius) S.radius = HASH.radius;
-    const sameArea = (S.center.id || '').toUpperCase() === HASH.where.toUpperCase();
+    const sameArea = (S.center.id || '').toUpperCase() === HASH.where.toUpperCase() || HASH.where.replace(/\s/g, '') === S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
     if (!sameArea && await goWhere(HASH.where)) return;
   }
   const restore = savedView && savedView.key === viewKey();
