@@ -272,7 +272,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
         <p class="note" id="src-note"></p>
         <div class="unit-row"><span>Labels</span><div class="seg p3" id="labels" role="group" aria-label="Aircraft labels"><button data-l="off">Off</button><button data-l="cs">Callsign</button><button data-l="full">+ Altitude</button></div></div>
         <div class="slider"><span>Aircraft size</span><output id="acsize-out"></output><input type="range" id="acsize" min="0.5" max="4" step="0.05" value="1"></div>
-        <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="trails" checked>Trails</label><label class="check"><input type="checkbox" id="drops" checked>Drop lines</label><label class="check"><input type="checkbox" id="gnd">Aircraft on the ground</label></div>
+        <div class="row" style="gap:8px 16px;flex-wrap:wrap"><label class="check"><input type="checkbox" id="trails" checked>Trails</label><label class="check"><input type="checkbox" id="drops" checked>Drop lines</label><label class="check"><input type="checkbox" id="gnd">Aircraft on the ground</label><label class="check" title="Zoomed out: smaller aircraft, fewer labels (never overlapping), trails and drop lines fade away"><input type="checkbox" id="declutter" checked>Declutter when zoomed out</label></div>
         <details class="adv" id="adv">
           <summary>Live data source</summary>
           <div>
@@ -473,7 +473,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt', temp: 'C', press: 'inHg' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, autoB: true, follow: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, follow: true, declutter: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -518,7 +518,7 @@ function applyPrefs(p) {
   S.opacity = clampNum(p.opacity, 0.05, 1, S.opacity);
   if (Array.isArray(p.band)) { const lo = clampNum(p.band[0], 0, 45000, 0), hi = clampNum(p.band[1], 1000, 60000, 60000); if (lo < hi) S.band = [lo, hi]; }
   S.exag = clampNum(p.exag, 1, 12, S.exag);
-  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB', 'follow']) if (typeof p[k] === 'boolean') S[k] = p[k];
+  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB', 'follow', 'declutter']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
   if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
@@ -545,8 +545,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, chart, groundB, relayDefault: true, sizeV: 2,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB, relayDefault: true, sizeV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -838,7 +838,17 @@ const BASEMAPS = {
 };
 const GROUND_R = 1.12;   // detailed ground disc radius relative to the area radius
 // The ground carries on past the area, at lower resolution, out to here: it fades into the fog.
-const outerR = () => Math.min(1000, Math.max(radiusKm() * 4, radiusKm() + 150));
+// It also stops where the surroundings' map image ends (a big area at a chart's coarsest zoom can outgrow one texture).
+const outerTex = (O) => Math.min(O.tex || (smallDevice() ? 2048 : 4096), renderer.capabilities.maxTextureSize);
+function outerR() {
+  const R = radiusKm(), B = BASEMAPS[S.chart];
+  let r = Math.min(1000, Math.max(R * 4, R + 150));
+  if (B) {
+    const O = B.outer || B, pxPerKm = 256 * 2 ** O.z[0] / (40075 * Math.cos(S.center.lat * D2R));
+    r = Math.min(r, Math.max(R * GROUND_R * 1.3, (outerTex(O) - 512) / 2 / pxPerKm * 0.97));
+  }
+  return r;
+}
 // Height of the sun above the horizon in degrees (good to a fraction of a degree).
 function sunElevation(lat, lon, ms) {
   const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
@@ -961,7 +971,7 @@ function buildChart() {
   if (!B) { chartNote(''); buildGroundMesh(); return; }
   const small = smallDevice(), cap = renderer.capabilities.maxTextureSize, O = B.outer || B;
   const inner = tilePlan(B.z, radiusKm() * GROUND_R, Math.min(small ? 2048 : B.tex, cap));
-  const outer = tilePlan(O.z, outerR(), Math.min(O.tex || (small ? 1024 : 2048), cap));
+  const outer = tilePlan(O.z, outerR(), outerTex(O));
   CH.tex = inner.tex; CH.uv = inner.uv; CH.texO = outer.tex; CH.uvO = outer.uv; CH.gainO = [1, 1, 1];
   buildGroundMesh();
   // the detailed disc's tiles first, then the surroundings (minus tiles the disc already covers)
@@ -1735,14 +1745,20 @@ function drawAirports() {
 // Airports fade with distance from the camera and by how busy they are: fully zoomed out only the 20 busiest show;
 // zooming in brings in more, nearest first. Labels follow their airport.
 let aptFadeKey = '';
+// How far out the camera is: 0 zoomed in close … 1 zoomed all the way out (log scale).
+function zoomT() {
+  const D = Math.max(camera.position.distanceTo(controls.target), 1e-3), near = radiusKm() * 0.35, far = controls.maxDistance;
+  return Math.max(0, Math.min(1, Math.log(D / near) / Math.log(far / near)));
+}
+// Traffic decluttering: 0 at the usual overview and closer, rising to 1 fully zoomed out.
+const declutterQ = () => S.declutter ? smooth01((zoomT() - 0.45) / 0.5) : 0;
 const smooth01 = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 function fadeAirports(force) {
   const L = APTS.list; if (!L.length) return;
   const cp = camera.position, tg = controls.target, key = [cp.x, cp.y, cp.z, tg.x, tg.y, tg.z, S.exag].map((v) => v.toFixed(3)).join();
   if (!force && key === aptFadeKey) return;
   aptFadeKey = key;
-  const D = Math.max(cp.distanceTo(tg), 1e-3), near = radiusKm() * 0.35, far = controls.maxDistance;
-  const zt = Math.max(0, Math.min(1, Math.log(D / near) / Math.log(far / near)));   // 0 zoomed in … 1 zoomed all the way out
+  const D = Math.max(cp.distanceTo(tg), 1e-3), zt = zoomT();
   const N = L.length <= 20 ? L.length : 20 * Math.pow(L.length / 20, 1 - zt);        // how many to show around the view's center
   const selApt = SEL.type === 'apt' ? SEL.apt : null;
   for (const e of L) {
@@ -2240,7 +2256,7 @@ const acVisible = (o) => (S.gnd || !o.ground) && (o.ground ? S.band[0] <= S.cent
 const tmp3 = [0, 0, 0], tmpC = [0, 0, 0];
 function updateAircraft(now) {
   const dp = dropGeo.attributes.position.array, dc = dropGeo.attributes.color.array;
-  const dim = dimOthers(), att = [0, 0], cp = camera.position, camD = Math.max(cp.distanceTo(controls.target), 1e-3);
+  const dim = dimOthers(), att = [0, 0], q = declutterQ(), zs = 1 - 0.55 * q;   // zoomed out: aircraft down to 45% size
   let n = 0, nd = 0;
   const show = S.traffic;
   for (const k in SHAPES) SHAPES[k].n = 0;
@@ -2253,11 +2269,8 @@ function updateAircraft(now) {
     if (TERR.h) tmp3[1] = o.ground ? gft : Math.max(tmp3[1], gft + 30);   // reported altitudes are approximate: never draw one underground
     o.cur = [tmp3[0], tmp3[1], tmp3[2]];
     const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o;
-    // closer to the camera than the point it looks at: dimmer and more see-through (to ~30% at a quarter of that distance), so nearby traffic doesn't crowd the view
-    const kd = Math.hypot(tmp3[0] - cp.x, y * S.exag - cp.y, tmp3[2] - cp.z) / camD, fade = sel ? 1 : 0.28 + 0.72 * smooth01((kd - 0.25) / 0.7);
-    const alpha = (dim && !sel ? DIM : 1) * (0.35 + 0.65 * fade);
+    const alpha = dim && !sel ? DIM : 1;
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
-    if (fade < 1 && !o.emerg) { const b = 0.4 + 0.6 * fade; tmpC[0] *= b; tmpC[1] *= b; tmpC[2] *= b; }
     acAttitude(o, now, att);
     addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], sel ? SEL_SIZE : o.emerg ? 1.4 : o.ground ? 0.65 : 1, tmpC, alpha);
     if (sel) { selRing.visible = true; selRing.position.set(tmp3[0], y * S.exag, tmp3[2]); }
@@ -2266,16 +2279,48 @@ function updateAircraft(now) {
       dp.set([tmp3[0], y, tmp3[2], tmp3[0], ftToY(gft), tmp3[2]], nd * 6);
       dc.set([tmpC[0], tmpC[1], tmpC[2], alpha, tmpC[0] * 0.25, tmpC[1] * 0.25, tmpC[2] * 0.25, alpha], nd * 8); nd++;
     }
-    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * SHAPES[o.type.shape].size * (sel ? SEL_SIZE * 1.15 : o.ground ? 0.5 : 0.8) + 2) / (u.px * u.aspect); o.label.visible = S.labels !== 'off'; o.label.material.opacity = (dim && !sel ? 0.28 : 1) * Math.max(0.3, fade); o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
+    if (o.label) { const u = o.label.userData; o.label.center.x = -(AC_PX * S.acsize * zs * SHAPES[o.type.shape].size * (sel ? SEL_SIZE * 1.15 : o.ground ? 0.5 : 0.8) + 2) / (u.px * u.aspect); o.label.visible = S.labels !== 'off' && o.lblOK !== false; o.label.material.opacity = dim && !sel ? 0.28 : 1; o.label.position.set(tmp3[0], y * S.exag, tmp3[2]); }
   }
   for (const k in SHAPES) { const sh = SHAPES[k], A = sh.geo.attributes; sh.geo.instanceCount = sh.n; for (const m of sh.meshes) m.visible = sh.n > 0; A.iPos.needsUpdate = A.iCol.needsUpdate = A.iDir.needsUpdate = true; }
   dropGeo.setDrawRange(0, nd * 2); dropGeo.attributes.position.needsUpdate = dropGeo.attributes.color.needsUpdate = true;
-  drops.visible = S.drops && show;
+  drops.material.opacity = 0.35 * (1 - q); trails.material.opacity = 0.7 * (1 - q);   // zoomed out: trails and drop lines fade away
+  drops.visible = S.drops && show && q < 0.97;
+  trails.visible = S.trails && S.traffic && q < 0.97;
   trafficGroup.scale.y = S.exag;
-  acUni.px.value = AC_PX * S.acsize;
-  const ringPx = selRing.visible ? Math.max(48, AC_PX * S.acsize * SHAPES[SEL.ac.type.shape].size * SEL_SIZE * 2.4) : selRing.userData.px; if (selRing.userData.px !== ringPx) { selRing.userData.px = ringPx; sizeScreenSprites(); }
+  acUni.px.value = AC_PX * S.acsize * zs;
+  declutterLabels(q);
+  const ringPx = selRing.visible ? Math.max(48, AC_PX * S.acsize * zs * SHAPES[SEL.ac.type.shape].size * SEL_SIZE * 2.4) : selRing.userData.px; if (selRing.userData.px !== ringPx) { selRing.userData.px = ringPx; sizeScreenSprites(); }
   AC.shown = n;
   updateForecast(now);
+}
+// Aircraft labels never overlap: they're placed in priority order (selected, emergencies, then nearest the middle
+// of the screen) and any that would cover one already placed is hidden. Fully zoomed out, at most a dozen show.
+let lblAt = 0, lblKey = '', tagFade = '';
+const lblV = new THREE.Vector3();
+function declutterLabels(q) {
+  const now = performance.now(), cp = camera.position, key = [cp.x, cp.y, cp.z, controls.target.x, controls.target.z].map((v) => v.toFixed(2)).join() + S.labels + S.acsize;
+  if (key === lblKey && now - lblAt < 400) return;   // re-place a few times a second as traffic moves, and on every camera move
+  lblAt = now; lblKey = key;
+  if (S.labels === 'off' || !S.declutter) { for (const o of AC.list) o.lblOK = true; return; }
+  const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, max = Math.round(400 - 388 * q), cand = [];
+  for (const o of AC.list) {
+    o.lblOK = false;
+    if (!o.vis || !o.label || !o.cur) continue;
+    lblV.set(o.cur[0], ftToY(o.cur[1]) * S.exag, o.cur[2]).project(camera);
+    if (lblV.z > 1) continue;
+    const sx = (lblV.x + 1) / 2 * W, sy = (1 - lblV.y) / 2 * H;
+    if (sx < -200 || sx > W + 50 || sy < -20 || sy > H + 20) continue;
+    const sel = SEL.type === 'ac' && SEL.ac === o;
+    cand.push({ o, sx, sy, pri: sel ? -2 : o.emerg ? -1 : Math.hypot(sx - W / 2, sy - H / 2) });
+  }
+  cand.sort((a, b) => a.pri - b.pri);
+  const placed = [];
+  for (const c of cand) {
+    const u = c.o.label.userData, w = u.px * u.aspect, h = u.px, x0 = c.sx - c.o.label.center.x * w, y0 = c.sy - h / 2;
+    const r = [x0 - 2, y0 - 1, x0 + w + 2, y0 + h + 1];
+    if (c.pri >= 0 && (placed.length >= max || placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]))) continue;
+    placed.push(r); c.o.lblOK = true;
+  }
 }
 function rebuildTrails() {
   const p = [], c = [], dim = dimOthers();
@@ -3183,6 +3228,11 @@ function frame(now) {
     scene.fog.near = D + RO * 0.5; scene.fog.far = D + RO * 1.25;
   }
   fadeAirports();
+  { // zoomed out, the airspace floor/ceiling tags fade away too
+    const q = declutterQ(), t = 1 - smooth01((q - 0.15) / 0.45);
+    const tk = t.toFixed(3) + '/' + tagGroup.children.length;   // re-apply when the tags are rebuilt
+    if (tk !== tagFade) { tagFade = tk; tagGroup.visible = t > 0.02; for (const c of tagGroup.children) c.material.opacity = t; }
+  }
   if (pulse) { const k = 0.55 + 0.45 * Math.sin(now / 420); const m = MATS.TFR; if (m) m.edge.opacity = 0.45 + 0.55 * k; }
   updateAircraft(Date.now());
   if (S.labels === 'full' && AC.live && now - lastLabelRefresh > 15000) { lastLabelRefresh = now; rebuildLabels(false); }
@@ -3197,7 +3247,7 @@ function syncPanel() {
   syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd); syncSeg('u-temp', 'u', S.units.temp); syncSeg('u-press', 'u', S.units.press);
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
-  $('tags').checked = S.tags; $('traffic').checked = S.traffic; $('trails').checked = S.trails; $('drops').checked = S.drops; $('gnd').checked = S.gnd;
+  $('tags').checked = S.tags; $('traffic').checked = S.traffic; $('trails').checked = S.trails; $('drops').checked = S.drops; $('gnd').checked = S.gnd; $('declutter').checked = S.declutter;
   $('terrain').checked = S.terrain; $('follow').checked = S.follow; $('classa').checked = S.classA; $('spin').checked = S.spin; $('relay').value = S.relay; $('every').value = String(S.every);
   for (const k of Object.keys(S.map)) $('map-' + k).checked = S.map[k];
   $('op').value = S.opacity; $('blo').value = S.band[0]; $('bhi').value = S.band[1]; $('exag').value = S.exag; $('acsize').value = S.acsize;
@@ -3252,6 +3302,7 @@ function bindUI() {
   $('trails').addEventListener('change', (e) => { S.trails = e.target.checked; rebuildTrails(); savePrefs(); requestRender(); });
   $('drops').addEventListener('change', (e) => { S.drops = e.target.checked; savePrefs(); requestRender(); });
   $('gnd').addEventListener('change', (e) => { S.gnd = e.target.checked; rebuildTrails(); savePrefs(); requestRender(); });
+  $('declutter').addEventListener('change', (e) => { S.declutter = e.target.checked; lblKey = ''; savePrefs(); requestRender(); });
   bindRange('acsize', (v) => { S.acsize = v; });
   const relayChanged = () => { const v = $('relay').value.trim(); if (v === S.relay) return; S.relay = v; if (v) S.src = 'live'; syncPanel(); savePrefs(); AC.map.clear(); AC.list = []; AC.fetchedAt = 0; pollTraffic(); updateTrafficNote(); };
   $('relay').addEventListener('change', relayChanged);
