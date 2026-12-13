@@ -10,6 +10,8 @@
 // at most DETAIL_BUDGET per run. A cold start (empty KV, ~70 TFRs) finishes over two or three runs; until then
 // the document says "complete": false and the missing TFRs carry their shapes without limits.
 //
+// Also relays METARs (/metar?ids=KJFK) and D-ATIS text (/atis?id=KJFK) for the viewer's airport card.
+//
 // Setup (KV namespace binding TFR_KV, optional Cron Trigger) is in README.md next to this file.
 
 const FAA = 'https://tfr.faa.gov';
@@ -27,7 +29,8 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: cors });
     const path = new URL(request.url).pathname.replace(/\/+$/, '');
-    if (path !== '' && path !== '/tfr' && path !== '/tfr.json') return new Response('Use /tfr', { status: 404, headers: cors });
+    if (path === '/metar' || path === '/atis') return weather(request, ctx, cors, path.slice(1));
+    if (path !== '' && path !== '/tfr' && path !== '/tfr.json') return new Response('Use /tfr, /metar?ids=KJFK or /atis?id=KJFK', { status: 404, headers: cors });
     if (!env.TFR_KV) return json({ error: 'KV namespace binding TFR_KV is missing' }, 500, cors);
 
     let doc = await env.TFR_KV.get(KEY, 'json');
@@ -49,6 +52,31 @@ export default {
     if (!doc || due(doc)) await refresh(env, doc);
   },
 };
+
+// METARs (aviationweather.gov) and D-ATIS text (datis.clowd.io) for the airport card. Neither sends CORS
+// headers. Answers are kept in the edge cache for a few minutes: one outgoing request per airport per TTL.
+const WX = {
+  metar: { param: 'ids', max: 10, ttl: 300, url: (ids) => 'https://aviationweather.gov/api/data/metar?format=json&ids=' + ids.join(',') },
+  atis: { param: 'id', max: 1, ttl: 120, url: (ids) => 'https://datis.clowd.io/api/' + ids[0] },
+};
+async function weather(request, ctx, cors, kind) {
+  const W = WX[kind], u = new URL(request.url);
+  const ids = [...new Set((u.searchParams.get(W.param) || '').toUpperCase().split(',').map((v) => v.trim()).filter((v) => /^[A-Z0-9]{3,4}$/.test(v)))].slice(0, W.max);
+  if (!ids.length) return json({ error: `Give ${W.param}=KJFK` }, 400, cors);
+  const head = request.method === 'HEAD', key = new Request('https://wx-cache.invalid/' + kind + '/' + ids.join(','));
+  const out = (body, age) => new Response(head ? null : body, { status: 200, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=' + W.ttl, ...(age ? { Age: age } : {}) } });
+  const hit = await caches.default.match(key);
+  if (hit) return out(await hit.text(), hit.headers.get('Age'));
+  let up;
+  try { up = await fetch(W.url(ids), { headers: HEADERS }); } catch (e) { return json({ error: 'Upstream unreachable: ' + e.message }, 502, cors); }
+  // aviationweather.gov answers 204 when there is no report; D-ATIS answers an error object for airports without one
+  if (up.status === 204 || up.status === 404) { const body = '[]'; ctx.waitUntil(caches.default.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=' + W.ttl } }))); return out(body); }
+  if (!up.ok) return json({ error: 'Upstream HTTP ' + up.status }, 502, cors);
+  let body = await up.text();
+  try { const j = JSON.parse(body); if (!Array.isArray(j)) body = '[]'; } catch (e) { return json({ error: 'Upstream sent something that is not JSON' }, 502, cors); }
+  ctx.waitUntil(caches.default.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=' + W.ttl } })));
+  return out(body);
+}
 
 function due(doc) {
   const now = Date.now(), gen = Date.parse(doc.generated) || 0, tried = Date.parse(doc.attempted || doc.generated) || 0;

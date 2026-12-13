@@ -168,6 +168,17 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info pre { white-space: pre-wrap; font: 11px/1.4 var(--f-mono); color: var(--muted); margin: 8px 0 0; max-height: 160px; overflow-y: auto; }
 #info a { color: var(--accent); font-size: 13px; }
 #info .more { margin-top: 8px; font-size: 12px; color: var(--faint); }
+#info .diag { display: block; width: 100%; height: auto; margin: 2px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(4, 10, 16, 0.6); }
+#info h4 { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+#info h4 .age { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--faint); }
+#info .metar { font: 11.5px/1.45 var(--f-mono); color: var(--fg); white-space: pre-wrap; word-break: break-word; }
+#info .metar.old { color: var(--muted); }
+#info .decoded { margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+#info .cat { font-size: 10.5px; letter-spacing: 0.04em; padding: 0 5px; border-radius: 3px; color: #04121c; font-weight: 700; }
+#info .wait { font-size: 12px; color: var(--faint); }
+#info details.datis summary { cursor: pointer; font-size: 12.5px; color: var(--fg); margin-top: 2px; }
+#info details.datis pre { max-height: 200px; }
+#info .src { margin-top: 6px; font-size: 11px; color: var(--faint); }
 
 /* ---- status */
 #ctx {
@@ -318,6 +329,8 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
         <div class="unit-row"><span>Distance</span><div class="seg p3" id="u-dist" role="group" aria-label="Distance units"><button data-u="nmi" title="Nautical miles">nmi</button><button data-u="km" title="Kilometers">km</button><button data-u="mi" title="Statute miles">mi</button></div></div>
         <div class="unit-row"><span>Altitude</span><div class="seg p2" id="u-alt" role="group" aria-label="Altitude units"><button data-u="ft" title="Feet">ft</button><button data-u="m" title="Meters">m</button></div></div>
         <div class="unit-row"><span>Speed</span><div class="seg p3" id="u-spd" role="group" aria-label="Speed units"><button data-u="kt" title="Knots">kt</button><button data-u="mph" title="Miles per hour">mph</button><button data-u="kmh" title="Kilometers per hour">km/h</button></div></div>
+        <div class="unit-row"><span>Temperature</span><div class="seg p2" id="u-temp" role="group" aria-label="Temperature units"><button data-u="C" title="Degrees Celsius">°C</button><button data-u="F" title="Degrees Fahrenheit">°F</button></div></div>
+        <div class="unit-row"><span>Pressure</span><div class="seg p2" id="u-press" role="group" aria-label="Pressure units"><button data-u="inHg" title="Inches of mercury">inHg</button><button data-u="hPa" title="Hectopascals (millibars)">hPa</button></div></div>
       </div>
     </details>
 
@@ -439,7 +452,7 @@ const S = {
   layers: { B: true, C: true, D: true, E: true, E5: false, VEIL: false, PR: true, MOA: true, WA: false, TFR: true },
   tags: true, style: 'glass', opacity: 0.45, band: [0, 60000], exag: 4,
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
-  units: { dist: 'nmi', alt: 'ft', spd: 'kt' },
+  units: { dist: 'nmi', alt: 'ft', spd: 'kt', temp: 'C', press: 'inHg' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
   terrain: true, autoB: true, follow: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
@@ -461,6 +474,8 @@ function fmtSpd(kt) {
   if (S.units.spd === 'kmh') return fmtInt(kt * 1.852) + ' km/h';
   return fmtInt(kt) + ' kt';
 }
+const fmtTemp = (c) => c == null || !isFinite(c) ? '—' : S.units.temp === 'F' ? Math.round(c * 9 / 5 + 32) + '°F' : Math.round(c) + '°C';
+const fmtPress = (hpa) => hpa == null || !isFinite(hpa) ? '—' : S.units.press === 'hPa' ? Math.round(hpa) + ' hPa' : (hpa / 33.8639).toFixed(2) + ' inHg';
 const ftToY = (ft) => ft * KM_PER_FT; // scene y in km before vertical stretch
 
 // ------------------------------------------------------------ saved settings
@@ -496,6 +511,8 @@ function applyPrefs(p) {
     if (DIST[p.units.dist]) S.units.dist = p.units.dist;
     if (p.units.alt === 'ft' || p.units.alt === 'm') S.units.alt = p.units.alt;
     if (['kt', 'mph', 'kmh'].includes(p.units.spd)) S.units.spd = p.units.spd;
+    if (p.units.temp === 'C' || p.units.temp === 'F') S.units.temp = p.units.temp;
+    if (p.units.press === 'inHg' || p.units.press === 'hPa') S.units.press = p.units.press;
   }
   if (p.map) for (const k of Object.keys(S.map)) if (typeof p.map[k] === 'boolean') S.map[k] = p.map[k];
   if (['sec', 'tac', 'osm', 'sat', 'none'].includes(p.chart)) S.chart = p.chart;
@@ -1557,11 +1574,12 @@ async function loadAirports(seq) {
       let cx = 0, cz = 0; for (const r of rw) { cx += r.cx; cz += r.cz; } cx /= rw.length; cz /= rw.length;
       let reach = 0; for (const r of (hard.length ? hard : rw)) reach = Math.max(reach, Math.hypot(r.ax - cx, r.az - cz), Math.hypot(r.bx - cx, r.bz - cz));
       const radius = style === 'outline' ? reach : Math.max(0.55, reach * 1.18 + 0.12);
-      const info = { ...a, towered: kind === 'twr', runways: rw.map(({ id, len, wid, surf }) => ({ id, len, wid, surf })) };
+      const info = { ...a, towered: kind === 'twr', runways: rw.map(({ id, len, wid, surf }) => ({ id, len, wid, surf })), rw };
       APTS.shapes.push({ kind, style, cx, cz, radius, hard, rw });
-      APTS.list.push({ a: info, x: cx, z: cz });
+      const entry = { a: info, x: cx, z: cz, r: radius, lab: 0 };
+      APTS.list.push(entry);
       if (labelled.some((p) => Math.hypot(p.x - cx, p.z - cz) < sep)) continue;
-      labelled.push({ x: cx, z: cz });
+      labelled.push({ x: cx, z: cz }); entry.lab = String(a.ICAO_ID || a.IDENT).length;
       const sp = airportLabel(a.ICAO_ID || a.IDENT, kind);
       sp.position.set(cx + radius + 0.15, 0.1, cz); sp.userData.apt = info; overlay.airports.add(sp);
     }
@@ -2189,6 +2207,226 @@ function infoRows(card, rows) {
   card.append(dl);
 }
 function bearingFromCenter(x, z) { return ((Math.atan2(x, -z) / D2R) + 360) % 360; }
+// ------------------------------------------------------------ airport card: diagram, weather, frequencies
+// METARs and D-ATIS come through the TFR worker (aviationweather.gov and datis.clowd.io send no CORS headers);
+// without it the card falls back to weather.gov's latest observation. Tower, ground, clearance and CTAF
+// frequencies are from OurAirports (the FAA open data carries only ATIS frequencies, which take precedence).
+const WX_RELAY = TFR_RELAY.replace(/\/tfr$/, '');
+const OA_FREQ_URL = 'https://davidmegginson.github.io/ourairports-data/airport-frequencies.csv';
+const APTX = new Map();          // per-airport lookups, kept for a few minutes so reopening a card is instant
+let oaFreq = null;
+function csvRow(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur); return out;
+}
+function loadOAFreq() {
+  return oaFreq || (oaFreq = fetch(OA_FREQ_URL).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then((text) => {
+    const m = new Map(), lines = text.split('\n'), h = csvRow(lines[0]);
+    const iI = h.indexOf('airport_ident'), iT = h.indexOf('type'), iD = h.indexOf('description'), iF = h.indexOf('frequency_mhz');
+    for (let i = 1; i < lines.length; i++) {
+      if (!lines[i]) continue;
+      const r = csvRow(lines[i].replace(/\r$/, '')), id = r[iI], mhz = parseFloat(r[iF]);
+      if (id && isFinite(mhz)) (m.get(id) || m.set(id, []).get(id)).push({ type: (r[iT] || '').toUpperCase(), desc: r[iD] || '', mhz });
+    }
+    return m;
+  }).catch((e) => { oaFreq = null; throw e; }));
+}
+async function faaAtis(gid) {
+  if (!/^[0-9A-F-]{36}$/i.test(gid || '')) return [];
+  const q = (layer, where, fields) => getJSON(ARC + layer + '/FeatureServer/0/query?' + new URLSearchParams({ where, outFields: fields, returnGeometry: 'false', f: 'json' }), { timeout: 10000 });
+  const sv = await q('Services', `REF_ID = '${gid}' AND TYPE_CODE LIKE 'ATIS%'`, 'GLOBAL_ID');
+  const ids = (sv.features || []).map((f) => f.attributes.GLOBAL_ID).filter((v) => /^[0-9A-F-]{36}$/i.test(v || ''));
+  if (!ids.length) return [];
+  const fq = await q('Frequencies', `SERVICE_ID IN (${ids.map((v) => `'${v}'`).join(',')})`, 'TYPE_CODE,FREQ_TRANS,REMARKS');
+  return (fq.features || []).map((f) => f.attributes).filter((v) => isNum(v.FREQ_TRANS)).map((v) => ({ type: 'ATIS', mhz: v.FREQ_TRANS, faa: true,
+    desc: [v.TYPE_CODE === 'ATIS-ARR' ? 'Arrival' : v.TYPE_CODE === 'ATIS-DEP' ? 'Departure' : '', String(v.REMARKS || '').replace(/^(ARR|DEP)(\/(ARR|DEP))?[-\s]*/i, '').trim()].filter(Boolean).join(' ') }));
+}
+const FREQ_KINDS = [
+  ['ATIS', /^(ATIS|D-ATIS)$/], ['AWOS / ASOS', /^(AWOS|ASOS|AWIS|ATIS\/AWOS)/], ['Clearance', /^(CLD|CD|DEL|CLNC|CLR|PRE TAXI)/], ['Ground', /^(GND|GRD|GROUND)/],
+  ['Tower', /^(TWR|TOWER)/], ['CTAF', /^CTAF/], ['UNICOM', /^UNIC/], ['Approach', /^(APP|A\/D|APCH)/], ['Departure', /^DEP/],
+];
+const fmtMHz = (v) => v.toFixed(3).replace(/0{1,2}$/, '');
+async function aptFrequencies(a) {
+  const [faa, oa] = await Promise.all([faaAtis(a.GLOBAL_ID).catch(() => []), loadOAFreq().catch(() => null)]);
+  const own = oa && (oa.get(a.ICAO_ID) || oa.get(a.IDENT) || oa.get('K' + a.IDENT)) || [];
+  const rows = [], seen = new Set();
+  for (const [label, re] of FREQ_KINDS) {
+    const src = label === 'ATIS' && faa.length ? faa : own.filter((f) => re.test(f.type));
+    for (const f of src.slice(0, 4)) {
+      const k = label + fmtMHz(f.mhz); if (seen.has(k)) continue; seen.add(k);
+      const note = f.faa ? f.desc : String(f.desc || '').replace(/\b(TWR|GND|ATIS|AWOS|ASOS|CTAF|UNICOM|UNIC|CLNC|DEL|CD|APP|DEP|TOWER|GROUND|APPROACH|DEPARTURE|RDO|RADIO)\b/gi, ' ')
+        .replace(/(^|\s)[\/\-–:,.]+(?=\s|$)/g, ' ').replace(/[\/\-–:,]+\s*$/, '').replace(/^[\s\/\-–:,.]+/, '').replace(/\s+/g, ' ').trim();
+      const shown = f.faa ? note : titleCase(note).replace(/\b(Ne|Nw|Se|Sw)\b/g, (m) => m.toUpperCase());
+      rows.push([label, fmtMHz(f.mhz) + (note && note.length <= 20 && !/^\d+$/.test(note) ? '  ' + shown : '')]);
+    }
+  }
+  return { rows, faa: faa.length > 0, oa: own.length > 0, oaFailed: !oa };
+}
+// Both weather sources become one observation record (knots, statute miles, feet, °C, hPa), shown in the chosen units.
+function flightCat(o) {
+  let ceil = null; for (const c of o.clouds) if (/BKN|OVC|VV/.test(c.amt) && c.ft != null && (ceil == null || c.ft < ceil)) ceil = c.ft;
+  const vis = o.visMi;
+  if (vis == null && ceil == null && !o.clouds.length) return null;
+  return (ceil != null && ceil < 500) || (vis != null && vis < 1) ? 'LIFR' : (ceil != null && ceil < 1000) || (vis != null && vis < 3) ? 'IFR' : (ceil != null && ceil <= 3000) || (vis != null && vis <= 5) ? 'MVFR' : 'VFR';
+}
+function obsFromNws(p) {
+  const v = (o) => o && isNum(o.value) ? o.value : null, kmh = v(p.windSpeed), g = v(p.windGust), vm = v(p.visibility), pa = v(p.barometricPressure);
+  const clouds = (p.cloudLayers || []).map((c) => ({ amt: c.amount, ft: c.base && isNum(c.base.value) ? Math.round(c.base.value * 3.28084 / 100) * 100 : null }));
+  return { text: p.textDescription || '', dir: v(p.windDirection), kt: kmh == null ? null : kmh / 1.852, gust: g == null ? null : g / 1.852,
+    visMi: vm == null ? null : vm / 1609.34, clouds, tempC: v(p.temperature), dewC: v(p.dewpoint), hpa: pa == null ? null : pa / 100 };
+}
+function obsFromAwc(m) {
+  const vis = typeof m.visib === 'string' ? parseFloat(m.visib) : m.visib;
+  return { text: m.wxString || '', dir: isNum(m.wdir) ? m.wdir : null, kt: isNum(m.wspd) ? m.wspd : null, gust: isNum(m.wgst) ? m.wgst : null,
+    visMi: isNum(vis) ? (String(m.visib).includes('+') ? Math.max(vis, 10) : vis) : null,
+    clouds: (m.clouds || []).map((c) => ({ amt: c.cover, ft: isNum(c.base) ? c.base : null })), tempC: isNum(m.temp) ? m.temp : null, dewC: isNum(m.dewp) ? m.dewp : null, hpa: isNum(m.altim) ? m.altim : null };
+}
+function obsText(o) {
+  const parts = [];
+  if (o.text) parts.push(o.text);
+  if (o.kt != null) { const k = Math.round(o.kt); parts.push(k === 0 ? 'Wind calm' : `Wind ${o.dir == null ? 'variable' : Math.round(o.dir).toString().padStart(3, '0') + '°'} ${fmtSpd(o.kt)}` + (o.gust ? ` gusting ${fmtSpd(o.gust)}` : '')); }
+  if (o.visMi != null) {
+    if (S.units.dist === 'km') { const km = o.visMi * 1.609344; parts.push('visibility ' + (o.visMi >= 9.95 ? '16+' : km < 5 ? km.toFixed(1) : Math.round(km)) + ' km'); }
+    else parts.push('visibility ' + (o.visMi >= 9.95 ? '10+' : o.visMi < 1 ? o.visMi.toFixed(2).replace(/0$/, '') : String(Math.round(o.visMi * 2) / 2)) + ' mi');
+  }
+  const sky = o.clouds.map((c) => c.amt === 'CLR' || c.amt === 'SKC' || c.amt === 'CAVOK' ? 'clear' : c.amt + (c.ft != null ? ' ' + fmtAlt(c.ft, false) : ''));
+  if (sky.length && !(sky.every((v) => v === 'clear') && /\b(clear|fair|sunny)\b/i.test(o.text))) parts.push(sky.join(', '));
+  if (o.tempC != null) parts.push(fmtTemp(o.tempC) + (o.dewC != null ? ' / dew point ' + fmtTemp(o.dewC) : ''));
+  if (o.hpa != null) parts.push('altimeter ' + fmtPress(o.hpa));
+  return parts.join(' · ');
+}
+async function aptMetar(icao) {
+  try {
+    const j = await getJSON(WX_RELAY + '/metar?ids=' + icao, { timeout: 8000 });
+    if (Array.isArray(j)) { const m = j.find((x) => x && x.icaoId === icao) || j[0]; return m && m.rawOb ? { raw: m.rawOb, obs: obsFromAwc(m), cat: m.fltCat || null, t: isNum(m.obsTime) ? m.obsTime * 1000 : Date.parse(m.reportTime), src: 'aviationweather.gov' } : { none: true }; }
+  } catch (e) { /* relay not deployed or unreachable: try weather.gov */ }
+  try {
+    const j = await getJSON('https://api.weather.gov/stations/' + icao + '/observations/latest', { timeout: 8000 });
+    const p = j.properties || {}, obs = obsFromNws(p);
+    return { raw: p.rawMessage || null, obs, cat: flightCat(obs), t: Date.parse(p.timestamp), src: 'weather.gov' };
+  } catch (e) { return { none: true }; }
+}
+async function aptDatis(icao) {
+  try { const j = await getJSON(WX_RELAY + '/atis?id=' + icao, { timeout: 8000 }); return Array.isArray(j) ? j.filter((x) => x && x.datis) : []; } catch (e) { return []; }
+}
+async function aptAprons(a) {
+  const bb = bboxFor(a.LATITUDE, a.LONGITUDE, 6), ids = [a.ICAO_ID, a.IDENT].filter((v) => /^[A-Z0-9]{3,4}$/.test(v || ''));
+  if (!ids.length) return { twy: [], apron: [] };
+  const where = `ICAO_ID IN (${ids.map((v) => `'${v}'`).join(',')}) OR FAA_ID IN (${ids.map((v) => `'${v}'`).join(',')})`;
+  const [twy, apron] = await Promise.all([arcAll('AM_Taxiway', where, bb, 'OBJECTID').catch(() => []), arcAll('AM_Apron', where, bb, 'OBJECTID').catch(() => [])]);
+  return { twy, apron };
+}
+function aptLookups(a) {
+  const key = a.GLOBAL_ID || a.IDENT, hit = APTX.get(key);
+  if (hit && Date.now() - hit.t < 5 * 60 * 1000) return hit;
+  const icao = a.ICAO_ID || (/^[A-Z]{3}$/.test(a.IDENT || '') ? 'K' + a.IDENT : null);
+  const x = { t: Date.now(), freq: aptFrequencies(a), metar: icao ? aptMetar(icao) : Promise.resolve({ none: true }), datis: a.towered && icao ? aptDatis(icao) : Promise.resolve([]), area: aptAprons(a) };
+  APTX.set(key, x); return x;
+}
+const CAT_COLOR = { VFR: '#3ccf6e', MVFR: '#4a9cff', IFR: '#e5675a', LIFR: '#d65ae0' };
+const COMPASS_DEG = { N: 0, NE: 45, E: 90, SE: 135, S: 180, SW: 225, W: 270, NW: 315 };
+function rwyEndHeading(e) { const m = /^(\d{1,2})/.exec(e); return m ? +m[1] * 10 : COMPASS_DEG[e.replace(/[^A-Z]/g, '')] ?? null; }
+// A north-up diagram of the field: runways from the FAA runway shapes, plus taxiways and aprons where the FAA has mapped them.
+function airportDiagram(a, area) {
+  const rw = a.rw || []; if (!rw.length) return null;
+  const NS = 'http://www.w3.org/2000/svg', mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
+  const rectOf = (r, minHalf) => { const px = -r.uz, pz = r.ux, ox = px * r.mid, oz = pz * r.mid, h = Math.max(r.half, minHalf);
+    return { r, pts: [[r.ax + ox + px * h, r.az + oz + pz * h], [r.bx + ox + px * h, r.bz + oz + pz * h], [r.bx + ox - px * h, r.bz + oz - pz * h], [r.ax + ox - px * h, r.az + oz - pz * h]] }; };
+  let rects = rw.map((r) => rectOf(r, 0));
+  const polys = (feats) => { const out = []; for (const f of feats || []) { const g = f.geometry; if (!g) continue; const list = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; for (const pg of list) out.push(pg.map((ring) => ring.map(([lo, la]) => { const q = P.fwd(la, lo); return [q.x, q.z]; }))); } return out; };
+  const twy = area ? polys(area.twy) : [], apron = area ? polys(area.apron) : [];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  const grow = ([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
+  for (const q of rects) q.pts.forEach(grow);
+  // taxiways and aprons only widen the frame a little: some airports' mapped areas sprawl
+  const rx = [x0, x1], rz = [z0, z1], slack = Math.max(x1 - x0, z1 - z0) * 0.15;
+  for (const pg of [...twy, ...apron]) for (const [x, z] of pg[0]) { if (x > rx[0] - slack && x < rx[1] + slack && z > rz[0] - slack && z < rz[1] + slack) grow([x, z]); }
+  const W = 276, dx = Math.max(x1 - x0, 0.3), dz = Math.max(z1 - z0, 0.3), M = 26;
+  const H = Math.round(Math.min(230, Math.max(150, (W - 2 * M) * dz / dx + 2 * M)));
+  const k = Math.min((W - 2 * M) / dx, (H - 2 * M) / dz), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
+  rects = rw.map((r) => rectOf(r, 2.2 / k));     // at least ~4.5 px wide, so short narrow strips still show
+  const path = (rings) => rings.map((ring) => 'M' + ring.map(([x, z]) => sx(x).toFixed(1) + ',' + sy(z).toFixed(1)).join('L') + 'Z').join('');
+  const svg = mk('svg', { class: 'diag', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Airport diagram of ' + (a.ICAO_ID || a.IDENT) });
+  if (apron.length) svg.append(mk('path', { d: apron.map(path).join(''), fill: '#26323f', 'fill-rule': 'evenodd' }));
+  if (twy.length) svg.append(mk('path', { d: twy.map(path).join(''), fill: '#3f5163', 'fill-rule': 'evenodd' }));
+  for (const q of rects) {
+    const d = path([q.pts]);
+    svg.append(q.r.hard ? mk('path', { d, fill: '#c3ced9', stroke: '#e7eef5', 'stroke-width': 0.6 }) : mk('path', { d, fill: 'rgba(143,163,181,0.18)', stroke: '#8fa3b5', 'stroke-width': 1, 'stroke-dasharray': '3 2' }));
+  }
+  // runway numbers just beyond each end
+  for (const { r } of rects) {
+    const ends = String(r.id || '').split('/'), brg = ((Math.atan2(r.bx - r.ax, -(r.bz - r.az)) / D2R) + 360) % 360;
+    const h0 = ends[0] != null ? rwyEndHeading(ends[0]) : null, diff = (u, w) => Math.abs(((u - w) % 360 + 540) % 360 - 180);
+    const flip = h0 != null && diff(brg, h0) > diff(brg + 180, h0);   // the "04" end is where a landing on 040° starts
+    const ux = (r.bx - r.ax), uz = (r.bz - r.az), L = Math.hypot(ux, uz) || 1, off = 10 / k;
+    const at = [[r.ax - ux / L * off, r.az - uz / L * off], [r.bx + ux / L * off, r.bz + uz / L * off]];
+    if (flip) at.reverse();
+    ends.slice(0, 2).forEach((e, i) => {
+      const t = mk('text', { x: sx(at[i][0]).toFixed(1), y: sy(at[i][1]).toFixed(1), 'text-anchor': 'middle', 'dominant-baseline': 'central', fill: '#eef3f8', stroke: '#070c13', 'stroke-width': 3, 'paint-order': 'stroke', 'font-size': 10, 'font-weight': 600, 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
+      t.textContent = e; svg.append(t);
+    });
+  }
+  // north arrow and scale bar
+  const n = mk('g', { transform: `translate(${W - 14},14)`, fill: '#9fb2c4' });
+  n.append(mk('path', { d: 'M0,-8 L4,4 L0,1 L-4,4 Z' }));
+  const nt = mk('text', { y: 14, 'text-anchor': 'middle', 'font-size': 9, 'font-family': 'Barlow Semi Condensed, sans-serif', fill: '#9fb2c4' }); nt.textContent = 'N'; n.append(nt); svg.append(n);
+  const ftPerPx = 3280.84 / k, want = ftPerPx * W * 0.28, step = [500, 1000, 2000, 3000, 5000, 10000].find((v) => v >= want * 0.6) || 10000, len = step / ftPerPx;
+  const g = mk('g', { transform: `translate(10,${H - 10})`, stroke: '#9fb2c4', 'stroke-width': 1.2, fill: 'none' });
+  g.append(mk('path', { d: `M0,-4 L0,0 L${len.toFixed(1)},0 L${len.toFixed(1)},-4` }));
+  const st = mk('text', { x: (len + 5).toFixed(1), y: 0, 'font-size': 9, fill: '#9fb2c4', stroke: 'none', 'font-family': 'JetBrains Mono, ui-monospace, monospace' }); st.textContent = fmtInt(step) + ' ft'; g.append(st); svg.append(g);
+  return svg;
+}
+function aptCard(card, a) {
+  const x = aptLookups(a), live = () => SEL.type === 'apt' && SEL.apt === a;
+  const diagBox = el('div'); diagBox.append(airportDiagram(a, null) || '');
+  card.append(diagBox);
+  x.area.then((area) => { if (live() && (area.twy.length || area.apron.length)) { const d = airportDiagram(a, area); if (d) diagBox.replaceChildren(d); } });
+  // weather
+  const wh = el('h4', {}, 'Weather'), wb = el('div', { class: 'wait' }, 'Loading the latest report…');
+  card.append(wh, wb);
+  x.metar.then((m) => {
+    if (!live()) return;
+    if (m.none) { wb.replaceChildren(el('div', { class: 'wait' }, 'No weather report from this airport.')); return; }
+    if (m.cat && CAT_COLOR[m.cat]) { const c = el('span', { class: 'cat' }, m.cat); c.style.background = CAT_COLOR[m.cat]; wh.append(c); }
+    const mins = isNum(m.t) ? Math.round((Date.now() - m.t) / 60000) : null, old = mins != null && mins > 120;
+    if (mins != null) wh.append(el('span', { class: 'age' }, mins < 1 ? 'just now' : mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'));
+    const box = el('div');
+    if (m.raw) box.append(el('div', { class: 'metar' + (old ? ' old' : '') }, m.raw));
+    const txt = m.obs ? obsText(m.obs) : '';
+    if (txt) box.append(el('div', { class: m.raw ? 'decoded' : 'metar' + (old ? ' old' : '') }, txt));
+    if (!m.raw) box.append(el('div', { class: 'src' }, 'Decoded from weather.gov (raw METAR not available).'));
+    wb.replaceWith(box);
+  });
+  // D-ATIS text at airports that publish it
+  const ab = el('div');
+  card.append(ab);
+  x.datis.then((list) => {
+    if (!live() || !list.length) return;
+    ab.append(el('h4', {}, 'ATIS'));
+    for (const t of list) {
+      const d = el('details', { class: 'datis' });
+      d.append(el('summary', {}, (t.type === 'arr' ? 'Arrival' : t.type === 'dep' ? 'Departure' : 'ATIS') + (t.code ? ' information ' + t.code : '')), el('pre', {}, String(t.datis).slice(0, 2000)));
+      if (list.length === 1) d.open = true;
+      ab.append(d);
+    }
+  });
+  // frequencies
+  const fh = el('h4', {}, 'Frequencies'), fb = el('div', { class: 'wait' }, 'Loading…');
+  card.append(fh, fb);
+  x.freq.then((f) => {
+    if (!live()) return;
+    const box = el('div');
+    if (f.rows.length) { infoRows(box, f.rows); } else box.append(el('div', { class: 'wait' }, f.oaFailed ? 'Frequencies couldn’t be loaded.' : 'No frequencies listed.'));
+    box.append(el('div', { class: 'src' }, [f.faa ? 'ATIS: FAA' : null, f.oa ? (f.faa ? 'others' : 'Frequencies') + ': OurAirports' : null].filter(Boolean).join(' · ') + (f.rows.length ? '. Check the Chart Supplement before use.' : '')));
+    fb.replaceWith(box);
+  });
+}
 function updateInfo() {
   const card = $('info'); card.innerHTML = '';
   if (SEL.type === 'ac') {
@@ -2250,9 +2488,10 @@ function updateInfo() {
   } else if (SEL.type === 'apt') {
     const a = SEL.apt;
     infoHeader(card, a.ICAO_ID || a.IDENT, titleCase(a.NAME || ''));
+    card.append(el('div', { class: 'sub' }, [[a.SERVCITY && titleCase(a.SERVCITY), a.STATE].filter(Boolean).join(', '), isNum(a.ELEVATION) ? 'elevation ' + fmtAlt(a.ELEVATION, false) : null].filter(Boolean).join(' · ')));
+    aptCard(card, a);
     const rws = (a.runways || []).slice().sort((x, y) => (y.len || 0) - (x.len || 0));
-    infoRows(card, [['City', [a.SERVCITY && titleCase(a.SERVCITY), a.STATE].filter(Boolean).join(', ')], ['Elevation', isNum(a.ELEVATION) ? fmtAlt(a.ELEVATION, false) : null],
-      ['Control tower', a.towered == null ? null : a.towered ? 'Yes' : 'No'], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No'],
+    infoRows(card, [['Control tower', a.towered == null ? null : a.towered ? 'Yes' : 'No'], ['Instrument approach', a.IAPEXISTS ? 'Yes' : 'No'],
       ...rws.map((r, i) => [i ? '' : 'Runways', `${r.id}  ${fmtInt(r.len)} × ${fmtInt(r.wid)} ft ${surfName(r.surf)}`])]);
     const b = el('button', { class: 'btn primary', style: 'margin-top:10px;width:100%' }, 'Center the area here');
     b.addEventListener('click', () => { clearSelection(); setCenter(airportCenter(a)); });
@@ -2280,8 +2519,16 @@ function pick(px, py) {
   }
   if (best) { SEL.hits = []; selectAircraft(best); return; }
   if (S.map.airports) {
-    let ba = null, bda = 12;
-    for (const ap of APTS.list) { const s = screenOf(ap.x, ftToY(groundFt(ap.x, ap.z)) * S.exag, ap.z); if (!s.front) continue; const d = Math.hypot(s.x - px, s.y - py); if (d < bda) { bda = d; ba = ap; } }
+    // anywhere on the symbol (big fields cover many pixels) or on its label; nearest center wins
+    let ba = null, bda = Infinity;
+    for (const ap of APTS.list) {
+      const y = ftToY(groundFt(ap.x, ap.z)) * S.exag, s = screenOf(ap.x, y, ap.z); if (!s.front) continue;
+      const e = screenOf(ap.x + (ap.r || 0), y, ap.z), rpx = Math.max(12, Math.hypot(e.x - s.x, e.y - s.y));
+      const d = Math.hypot(s.x - px, s.y - py);
+      let score = d <= rpx ? d / rpx : Infinity;
+      if (ap.lab && e.front) { const lx = e.x + 2; if (px >= lx - 3 && px <= lx + ap.lab * 8.5 + 6 && Math.abs(py - e.y) <= 9) score = Math.min(score, 0.5); }
+      if (score < bda) { bda = score; ba = ap; }
+    }
     if (ba) { SEL.hits = []; selectAirport(ba.a); return; }
   }
   const same = SEL.lastClick && Math.hypot(SEL.lastClick.x - px, SEL.lastClick.y - py) < 6 && SEL.type === 'vol';
@@ -2558,7 +2805,7 @@ function syncSeg(id, attr, val) { for (const b of $(id).querySelectorAll('button
 function syncPanel() {
   syncSeg('radius', 'r', S.radius); syncSeg('style', 's', S.style); syncSeg('src', 'src', S.src); syncSeg('labels', 'l', S.labels);
   $('chart').value = S.chart; $('chartb').value = groundBright(); $('autob').checked = S.autoB; $('chartb-wrap').hidden = $('autob-wrap').hidden = !BASEMAPS[S.chart];
-  syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd);
+  syncSeg('u-dist', 'u', S.units.dist); syncSeg('u-alt', 'u', S.units.alt); syncSeg('u-spd', 'u', S.units.spd); syncSeg('u-temp', 'u', S.units.temp); syncSeg('u-press', 'u', S.units.press);
   for (const l of LAYERS) { const c = document.querySelector(`.layer[data-k="${l.k}"] input`); if (c) c.checked = !!S.layers[l.k]; }
   $('where-name').textContent = [S.center.name, S.center.city].filter(Boolean).join(' · ');
   $('tags').checked = S.tags; $('traffic').checked = S.traffic; $('trails').checked = S.trails; $('drops').checked = S.drops; $('gnd').checked = S.gnd;
@@ -2636,6 +2883,8 @@ function bindUI() {
   segClick('u-dist', (b) => { S.units.dist = b.dataset.u; unitChange(); });
   segClick('u-alt', (b) => { S.units.alt = b.dataset.u; unitChange(); });
   segClick('u-spd', (b) => { S.units.spd = b.dataset.u; unitChange(); });
+  segClick('u-temp', (b) => { S.units.temp = b.dataset.u; unitChange(); });
+  segClick('u-press', (b) => { S.units.press = b.dataset.u; unitChange(); });
   $('btn-reset-prefs').addEventListener('click', () => { prefsOff = true; try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('airspace-viewer:sections'); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); });
   $('toggle-panel').addEventListener('click', () => {
     const p = $('panel'), c = p.classList.toggle('collapsed');
