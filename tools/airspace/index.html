@@ -859,7 +859,7 @@ setInterval(refreshAutoBright, 60000);
 const groundShade = () => Math.pow(groundBright(), 2.2);   // slider is perceptual; the material color is linear
 const smallDevice = () => window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const chartGroup = new THREE.Group(); scene.add(chartGroup);
-const CH = { seq: 0, mesh: null, meshO: null, skirt: null, tex: null, uv: null, texO: null, uvO: null };
+const CH = { seq: 0, mesh: null, meshO: null, skirt: null, tex: null, uv: null, texO: null, uvO: null, gainO: [1, 1, 1] };   // gainO: color match of the surroundings
 const lonPx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const latPx = (lat, z) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * D2R); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
 function disposeChart() {
@@ -962,14 +962,19 @@ function buildChart() {
   const small = smallDevice(), cap = renderer.capabilities.maxTextureSize, O = B.outer || B;
   const inner = tilePlan(B.z, radiusKm() * GROUND_R, Math.min(small ? 2048 : B.tex, cap));
   const outer = tilePlan(O.z, outerR(), Math.min(O.tex || (small ? 1024 : 2048), cap));
-  CH.tex = inner.tex; CH.uv = inner.uv; CH.texO = outer.tex; CH.uvO = outer.uv;
+  CH.tex = inner.tex; CH.uv = inner.uv; CH.texO = outer.tex; CH.uvO = outer.uv; CH.gainO = [1, 1, 1];
   buildGroundMesh();
   // the detailed disc's tiles first, then the surroundings (minus tiles the disc already covers)
   const rIn = radiusKm() * GROUND_R * 0.97;
   const queue = [...inner.tiles.map((t) => [inner, B.tiles, t]), ...outer.tiles.filter(([x, y]) => !tileInside(x, y, outer.z, rIn)).map((t) => [outer, O.tiles, t])];
   const nIn = inner.tiles.length, total = queue.length, name = B.name;
   let done = 0, missing = 0, next = 0, flushT = 0;
-  const flush = () => { flushT = 0; if (seq === CH.seq) { inner.tex.needsUpdate = outer.tex.needsUpdate = true; requestRender(); } };
+  const flush = () => {
+    flushT = 0; if (seq !== CH.seq) return;
+    inner.tex.needsUpdate = outer.tex.needsUpdate = true;
+    if (done === total) try { matchOuterColor(inner, outer); } catch (e) { /* a tainted or lost canvas: keep the plain colors */ }
+    requestRender();
+  };
   const finish = () => {
     if (seq !== CH.seq) return;
     if (!flushT) flushT = setTimeout(flush, 200);
@@ -992,7 +997,38 @@ function buildChart() {
   for (let i = 0; i < (S.chart === 'osm' ? 2 : 8); i++) worker();   // OSM asks for at most 2 connections
 }
 function layoutChart() { chartGroup.scale.y = S.exag; }
-function applyChartBrightness() { for (const m of [CH.mesh, CH.meshO]) if (m) { if (m.material.map) m.material.color.setScalar(groundShade()); else m.material.color.set(0x1d2c3a); } requestRender(); }
+function applyChartBrightness() {
+  const k = groundShade(), G = CH.gainO;
+  for (const m of [CH.mesh, CH.meshO]) if (m) {
+    if (!m.material.map) m.material.color.set(0x1d2c3a);
+    else if (m === CH.meshO) m.material.color.setRGB(k * G[0], k * G[1], k * G[2]);
+    else m.material.color.setScalar(k);
+  }
+  requestRender();
+}
+// The surroundings come from a coarser zoom level, which tile services often color a little differently.
+// Compare the two images where both cover the ground (a band just inside the detailed disc's edge),
+// and tint the surroundings to match, so the ground has no visible ring.
+function matchOuterColor(inner, outer) {
+  const Rg = radiusKm() * GROUND_R, sIn = [0, 0, 0], sOut = [0, 0, 0], step = Math.max(1, 2 ** (inner.z - outer.z));
+  const avg = (plan, lat, lon, b) => {
+    const x = Math.round(lonPx(lon, plan.z) - plan.uv.x0 - b / 2), y = Math.round(latPx(lat, plan.z) - plan.uv.y0 - b / 2);
+    if (x < 0 || y < 0 || x + b > plan.uv.W || y + b > plan.uv.H) return null;
+    const d = plan.g.getImageData(x, y, b, b).data, c = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) { c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; }
+    const n = d.length / 4; return [c[0] / n, c[1] / n, c[2] / n];
+  };
+  let n = 0;
+  for (const f of [0.8, 0.88, 0.95]) for (let a = 0; a < 360; a += 6) {
+    const r = Rg * f, ll = P.inv(Math.sin(a * D2R) * r, -Math.cos(a * D2R) * r);
+    const ci = avg(inner, ll.lat, ll.lon, 4 * step), co = avg(outer, ll.lat, ll.lon, 4);
+    if (!ci || !co) continue;
+    if (Math.max(...ci) < 24 || Math.max(...co) < 24) continue;   // unloaded or outside coverage
+    for (let k = 0; k < 3; k++) { sIn[k] += ci[k]; sOut[k] += co[k]; } n++;
+  }
+  CH.gainO = n < 20 ? [1, 1, 1] : sIn.map((v, k) => Math.max(0.6, Math.min(1.6, v / Math.max(1, sOut[k]))));
+  applyChartBrightness();
+}
 
 // ---- terrain: elevation tiles (height in meters packed into red, green and blue), resampled to a grid in the scene
 const TERRAIN_TILES = (z, y, x) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
