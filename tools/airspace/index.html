@@ -2250,8 +2250,9 @@ async function aptFrequencies(a) {
     const src = label === 'ATIS' && faa.length ? faa : own.filter((f) => re.test(f.type));
     for (const f of src.slice(0, 4)) {
       const k = label + fmtMHz(f.mhz); if (seen.has(k)) continue; seen.add(k);
-      const note = String(f.desc || '').replace(/\b(TWR|GND|ATIS|CTAF|UNICOM|CLNC DEL|CD|APP|DEP|TOWER|GROUND|APPROACH|DEPARTURE)\b/gi, '').replace(/\s+/g, ' ').trim();
-      rows.push([label, fmtMHz(f.mhz) + (note && note.length <= 22 ? '  ' + note.toLowerCase() : '')]);
+      const note = String(f.desc || '').replace(/\b(TWR|GND|ATIS|AWOS|ASOS|CTAF|UNICOM|UNIC|CLNC|DEL|CD|APP|DEP|TOWER|GROUND|APPROACH|DEPARTURE|RDO|RADIO)\b/gi, ' ')
+        .replace(/(^|\s)[\/\-–:,.]+(?=\s|$)/g, ' ').replace(/[\/\-–:,]+\s*$/, '').replace(/^[\s\/\-–:,.]+/, '').replace(/\s+/g, ' ').trim();
+      rows.push([label, fmtMHz(f.mhz) + (note && note.length <= 20 && !/^\d+$/.test(note) ? '  ' + titleCase(note) : '')]);
     }
   }
   return { rows, faa: faa.length > 0, oa: own.length > 0, oaFailed: !oa };
@@ -2313,8 +2314,9 @@ function rwyEndHeading(e) { const m = /^(\d{1,2})/.exec(e); return m ? +m[1] * 1
 function airportDiagram(a, area) {
   const rw = a.rw || []; if (!rw.length) return null;
   const NS = 'http://www.w3.org/2000/svg', mk = (t, at) => { const e = document.createElementNS(NS, t); for (const k in at) e.setAttribute(k, at[k]); return e; };
-  const rects = rw.map((r) => { const px = -r.uz, pz = r.ux, ox = px * r.mid, oz = pz * r.mid, h = Math.max(r.half, 0.009);
-    return { r, pts: [[r.ax + ox + px * h, r.az + oz + pz * h], [r.bx + ox + px * h, r.bz + oz + pz * h], [r.bx + ox - px * h, r.bz + oz - pz * h], [r.ax + ox - px * h, r.az + oz - pz * h]] }; });
+  const rectOf = (r, minHalf) => { const px = -r.uz, pz = r.ux, ox = px * r.mid, oz = pz * r.mid, h = Math.max(r.half, minHalf);
+    return { r, pts: [[r.ax + ox + px * h, r.az + oz + pz * h], [r.bx + ox + px * h, r.bz + oz + pz * h], [r.bx + ox - px * h, r.bz + oz - pz * h], [r.ax + ox - px * h, r.az + oz - pz * h]] }; };
+  let rects = rw.map((r) => rectOf(r, 0));
   const polys = (feats) => { const out = []; for (const f of feats || []) { const g = f.geometry; if (!g) continue; const list = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; for (const pg of list) out.push(pg.map((ring) => ring.map(([lo, la]) => { const q = P.fwd(la, lo); return [q.x, q.z]; }))); } return out; };
   const twy = area ? polys(area.twy) : [], apron = area ? polys(area.apron) : [];
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -2327,6 +2329,7 @@ function airportDiagram(a, area) {
   const H = Math.round(Math.min(230, Math.max(150, (W - 2 * M) * dz / dx + 2 * M)));
   const k = Math.min((W - 2 * M) / dx, (H - 2 * M) / dz), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
+  rects = rw.map((r) => rectOf(r, 2.2 / k));     // at least ~4.5 px wide, so short narrow strips still show
   const path = (rings) => rings.map((ring) => 'M' + ring.map(([x, z]) => sx(x).toFixed(1) + ',' + sy(z).toFixed(1)).join('L') + 'Z').join('');
   const svg = mk('svg', { class: 'diag', viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': 'Airport diagram of ' + (a.ICAO_ID || a.IDENT) });
   if (apron.length) svg.append(mk('path', { d: apron.map(path).join(''), fill: '#26323f', 'fill-rule': 'evenodd' }));
