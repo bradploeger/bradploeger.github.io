@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NEXRAD Volume Viewer</title>
+<title>NEXRAD 3D Weather Radar</title>
 <meta name="description" content="Free 3D viewer for NEXRAD Level II weather radar: load any radar's latest or archived volume scan and see it as points, a translucent volume, or nested reflectivity shells.">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
@@ -139,6 +139,33 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 #legend canvas { width: 100%; height: 30px; display: block; }
 
 /* ---- status */
+#intro { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(3, 7, 12, 0.72); backdrop-filter: blur(3px); }
+#intro[hidden] { display: none; }
+#intro .card { width: min(760px, 100%); max-height: min(92vh, 900px); overflow: auto; background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55); font-family: var(--f-ui); color: var(--fg); }
+#intro header { padding: 22px 26px 14px; border-bottom: 1px solid var(--line); }
+#intro h2 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: 0.01em; }
+#intro .lede { margin: 6px 0 0; font-size: 16.5px; line-height: 1.4; color: var(--muted); }
+#intro section { padding: 16px 26px 4px; }
+#intro h3 { margin: 0 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+#intro .feats { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 20px; margin: 0; }
+#intro .feats div { margin: 0; }
+#intro dt { font-weight: 600; font-size: 15px; margin-bottom: 2px; }
+#intro dd { margin: 0; font-size: 14px; line-height: 1.42; color: var(--muted); }
+#intro p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+#intro p strong { color: var(--fg); font-weight: 600; }
+#intro a { color: var(--accent); }
+#intro .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+#intro .more a { display: block; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 8px; text-decoration: none; color: var(--fg); }
+#intro .more a:hover, #intro .more a:focus-visible { border-color: var(--accent); background: rgba(102, 182, 224, 0.07); outline: none; }
+#intro .more b { display: block; font-size: 16px; margin-bottom: 3px; }
+#intro .more span { display: block; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+#intro .more em { display: block; margin-top: 6px; font-style: normal; font-size: 12px; letter-spacing: 0.04em; color: var(--accent); }
+#intro footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 26px 22px; }
+#intro footer .fine { flex: 1 1 260px; margin: 0; font-size: 12.5px; color: var(--faint); }
+#intro footer .btn { min-width: 170px; }
+#intro ol { margin: 0 0 10px; padding-left: 20px; font-size: 14.5px; line-height: 1.5; color: var(--muted); }
+#intro ol li { margin-bottom: 5px; }
+#intro ol b { color: var(--fg); font-weight: 600; }
 #status {
   position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); top: calc(16px + env(safe-area-inset-top, 0px));
   background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 14px; min-width: 240px; max-width: min(460px, calc(100vw - 32px));
@@ -182,7 +209,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 <aside id="panel">
   <header>
     <a class="home" href="/">← Brad's Projects</a>
-    <h1>NEXRAD Volume<small>Level II · 3D</small></h1>
+    <h1>NEXRAD 3D<small>Weather Radar</small></h1>
     <button class="btn" id="toggle-panel" aria-expanded="true">Hide</button>
   </header>
   <div class="scroll">
@@ -340,6 +367,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
         <p class="note">Your settings, view and last scan are saved in this browser and restored next visit.</p>
         <div class="row" id="install-row" hidden><button class="btn primary grow" id="btn-install">Install as an app</button></div>
         <p class="note" id="install-ios" hidden>To install on iPhone or iPad: tap Share, then <b>Add to Home Screen</b>.</p>
+        <div class="row"><button class="btn grow" id="btn-intro">How to use it, privacy and my other projects</button></div>
         <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
         <p class="note">Heights are above the radar, using the standard 4/3 earth beam model. Velocity is shown as recorded, with no dealiasing. Boundaries: US Census cartographic files via us-atlas (1:10M). Cities and interstates: Natural Earth (1:10M). Map lines are simplified. Data: NOAA NEXRAD Level II via the <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">AWS open data archive</a>.</p>
         <p class="note">Terrain is drawn relative to the radar antenna at the same vertical stretch as the echoes; narrow peaks are smoothed. With auto brightness, the ground is lit for the sun at the radar when the scan was taken. Ground maps: USGS National Map orthoimagery (public domain) and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>. Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>).</p>
@@ -370,6 +398,49 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 </div>
 
 <div id="legend"><div class="lt"><b id="lg-name">Reflectivity</b><span id="lg-unit">dBZ</span></div><canvas id="lg-canvas" width="600" height="60"></canvas></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" hidden>
+  <div class="card">
+    <header>
+      <h2 id="intro-title">NEXRAD 3D Weather Radar</h2>
+      <p class="lede">See inside a storm. Any US weather radar's scan, latest or from the archive, as a 3D model you can turn in your hands.</p>
+    </header>
+    <section>
+      <h3>How to use it</h3>
+      <ol>
+        <li><b>Pick a radar.</b> Type a site such as KTLX, or tap <b>Nearest to me</b>.</li>
+        <li><b>Load a scan.</b> <b>Latest scan</b> gets the newest one. To look back, choose a date and <b>Find scans</b>, then step through them with ‹ and ›. Tick <b>Follow new scans</b> to keep watching a storm as it develops.</li>
+        <li><b>Choose what to see</b> under Product &amp; display: reflectivity, velocity or the dual-polarization products, drawn as points, a translucent volume or nested shells. Use <b>Filter</b> to strip away the light returns.</li>
+        <li><b>Move around.</b> Drag to turn it, scroll or pinch to zoom, and right-drag or Shift-drag to pan (two fingers on a touch screen). Storm, Top and Side in View jump to set angles.</li>
+      </ol>
+      <p>No storm nearby? Open <b>Files &amp; sample</b> and load the 2013 Moore, Oklahoma tornado.</p>
+    </section>
+    <section>
+      <h3>What it shows</h3>
+      <dl class="feats">
+        <div><dt>Every radar product</dt><dd>Reflectivity, radial velocity, spectrum width, differential reflectivity, differential phase and correlation coefficient, decoded from the raw Level II data right in your browser.</dd></div>
+        <div><dt>Three ways to look</dt><dd>A cloud of every sample, a ray-marched translucent volume, or reflectivity shells that show a storm's core and structure.</dd></div>
+        <div><dt>Real ground below</dt><dd>OpenStreetMap or satellite imagery over 3D terrain, with state and county lines, interstates and cities, lit for the sun when the scan was taken.</dd></div>
+        <div><dt>Works like an app</dt><dd>Install it on your phone or computer from About &amp; app. It remembers your radar, view and settings.</dd></div>
+      </dl>
+    </section>
+    <section>
+      <h3>More of my projects</h3>
+      <div class="more">
+        <a href="/tools/airspace/"><b>Airspace 3D</b><span>The US airspace system and live air traffic in three dimensions, around any airport: Class B to E, TFRs, charts and terrain.</span><em>Free in your browser</em></a>
+        <a href="/apps/skytag/"><b>SkyTag</b><span>Point your phone at the sky and see what's flying there, labeled live in the camera view.</span><em>Coming soon to the App Store and Google Play</em></a>
+      </div>
+    </section>
+    <section>
+      <h3>Your privacy</h3>
+      <p>I care a great deal about protecting the privacy of the people who use my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If a project is ever sponsored, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong></p>
+      <p>NEXRAD 3D Weather Radar has no accounts, cookies, analytics or third-party advertising networks. If you tap Nearest to me, your location is used only in your browser to pick the radar and is never sent anywhere. Files you open are read in your browser, not uploaded. Your settings are saved only in your own browser. Like any web page, it loads radar data, maps, terrain, fonts and code from public services (NOAA's archive on AWS, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
+    </section>
+    <footer>
+      <p class="fine">Radar data as recorded, for curiosity and learning. Not for warnings or safety decisions: follow the National Weather Service.</p>
+      <button class="btn primary" id="intro-go">Start exploring</button>
+    </footer>
+  </div>
+</div>
 <div id="status" role="status" hidden><span id="st-text"></span><div class="bar"><i id="st-bar"></i></div></div>
 <div id="attrib" hidden></div>
 <div id="drop" hidden>Drop a Level II file to load it</div>
@@ -2491,6 +2562,19 @@ window.addEventListener('appinstalled', () => { installEvt = null; $('install-ro
 $('btn-install').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; $('install-row').hidden = true; };
 if (!standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))) $('install-ios').hidden = false;
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Introduction: shown on the first visit (and again when it gains something new), reopened from About & app.
+{
+  const INTRO_KEY = 'nexrad-viewer:intro', INTRO_V = '1';
+  let from = null;
+  const open = () => { from = document.activeElement; $('intro').hidden = false; $('intro-go').focus({ preventScroll: true }); };
+  const close = () => { $('intro').hidden = true; try { localStorage.setItem(INTRO_KEY, INTRO_V); } catch (e) {} if (from && from.focus) from.focus({ preventScroll: true }); };
+  $('intro-go').onclick = close;
+  $('btn-intro').onclick = open;
+  $('intro').addEventListener('click', (e) => { if (e.target === $('intro')) close(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('intro').hidden) close(); });
+  let seen = null; try { seen = localStorage.getItem(INTRO_KEY); } catch (e) {}
+  if (seen !== INTRO_V) open();
+}
 $('btn-reset-prefs').onclick = () => {
   prefsOff = true; clearTimeout(saveTimer);
   try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('nexrad-viewer:sections'); } catch (e) {}
