@@ -1,4 +1,4 @@
-// NEXRAD Volume Viewer service worker: lets the installed app open offline.
+// NEXRAD 3D Weather Radar service worker: lets the installed app open offline.
 // - the page itself: network first (so updates show up), cached copy when offline
 // - three.js, fonts, icons, the Moore sample: cache first (they never change at a given URL)
 // - radar data from the NOAA archive and map tiles: left alone (large, and the browser's HTTP cache handles them)

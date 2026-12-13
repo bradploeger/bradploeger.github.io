@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* Layout matches the NEXRAD Volume Viewer: full-bleed 3D scene, docked instrument panel on the left
+/* Layout matches NEXRAD 3D Weather Radar: full-bleed 3D scene, docked instrument panel on the left
    (bottom sheet on phones), readout top-right, altitude scale and info card bottom-right. */
 :root {
   --bg: #070c13;
@@ -435,7 +435,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
     <section>
       <h3>More of my projects</h3>
       <div class="more">
-        <a href="/tools/nexrad/"><b>NEXRAD 3D</b><span>Weather radar in three dimensions. Load any NEXRAD radar's latest or archived scan as points, a translucent volume or reflectivity shells.</span><em>Free in your browser</em></a>
+        <a href="/tools/nexrad/"><b>NEXRAD 3D Weather Radar</b><span>Load any NEXRAD radar's latest or archived scan and turn the storm around in 3D, as points, a translucent volume or reflectivity shells.</span><em>Free in your browser</em></a>
         <a href="/apps/skytag/"><b>SkyTag</b><span>Point your phone at the sky and see what's flying there. Built on the same traffic forecaster as Airspace 3D.</span><em>Coming soon to the App Store and Google Play</em></a>
       </div>
     </section>
@@ -663,7 +663,7 @@ function drape(segs) {
   }
   return out;
 }
-// Azimuthal equidistant projection around the area center, in km (x east, z south), same as the NEXRAD viewer.
+// Azimuthal equidistant projection around the area center, in km (x east, z south), same as NEXRAD 3D Weather Radar.
 let P = makeProjection(S.center.lat, S.center.lon);
 function makeProjection(lat0, lon0) {
   const p1 = lat0 * D2R, l1 = lon0 * D2R, sp1 = Math.sin(p1), cp1 = Math.cos(p1);
@@ -683,7 +683,7 @@ function makeProjection(lat0, lon0) {
 }
 const radiusKm = () => S.radius * KM_PER_NMI;
 
-// ---- sprites and labels (screen-constant size, as in the NEXRAD viewer)
+// ---- sprites and labels (screen-constant size, as in NEXRAD 3D Weather Radar)
 const screenSprites = [];
 function sizeScreenSprites() {
   const P5 = camera.projectionMatrix.elements[5], H = window.innerHeight || 1;

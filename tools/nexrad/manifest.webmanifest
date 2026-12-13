@@ -1,5 +1,5 @@
 {
-  "name": "NEXRAD Volume Viewer",
+  "name": "NEXRAD 3D Weather Radar",
   "short_name": "NEXRAD 3D",
   "description": "Free 3D viewer for NEXRAD Level II weather radar volume scans.",
   "id": "/tools/nexrad/",
