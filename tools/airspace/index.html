@@ -162,7 +162,7 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .actype + .sub { margin-top: 0; }
 #info .model { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 6px; background: radial-gradient(ellipse at 50% 40%, rgba(80, 110, 140, 0.28), rgba(4, 10, 16, 0.65) 70%); cursor: grab; touch-action: none; }
 #info .model:active { cursor: grabbing; }
-#info .model canvas { display: block; width: 100%; height: 140px; }
+#info .model canvas { display: block; width: 100%; height: 160px; }
 #info .model span { position: absolute; left: 8px; bottom: 5px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
 #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
 #info dt { color: var(--muted); }
@@ -2971,7 +2971,7 @@ function modelViewer(o) {
     U.uR.value = rad; U.uLen.value = len; U.uWin.value = /^(rjet|narrow|narrow4|wide|wide4|bizjet|prop4)$/.test(o.type.shape) ? 1 : 0;
     U.uMil.value = o.type.shape === 'fighter' ? 1 : 0;
     // frame it: a three-quarter view from a little above
-    const R = g.boundingSphere.radius, d = R / Math.sin(MV.cam.fov * Math.PI / 360) * 0.92;
+    const R = g.boundingSphere.radius, d = R / Math.sin(MV.cam.fov * Math.PI / 360) * 0.6;   // the box is wide: the span has room sideways
     MV.cam.position.set(0, d * 0.38, -d * 0.93); MV.cam.lookAt(0, 0, 0);
   }
   MV.mat.userData.u.uAccent.value.setRGB(col[0], col[1], col[2]);
@@ -3022,7 +3022,7 @@ function modelFrame(now) {
   MV.raf = requestAnimationFrame(modelFrame);
   if (now - MV.last < 30) return;                                                   // ~30 frames a second is plenty
   const dt = Math.min(0.1, (now - (MV.last || now)) / 1000); MV.last = now;
-  const w = box.clientWidth, h = 140;
+  const w = box.clientWidth, h = 160;
   if (w > 0 && (MV.r.domElement.width !== Math.round(w * MV.r.getPixelRatio()) || MV.r.domElement.height !== Math.round(h * MV.r.getPixelRatio()))) { MV.r.setSize(w, h, false); MV.cam.aspect = w / h; MV.cam.updateProjectionMatrix(); }
   if (!MV.drag) MV.angle += dt * 0.45;
   MV.mesh.rotation.set(0, MV.angle, 0);
