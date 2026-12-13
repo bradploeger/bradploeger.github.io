@@ -2356,6 +2356,12 @@ function decodeMetar(raw) {
   }
   const pk = /PK WND (\d{3})(\d{2,3})\/(\d{2})?(\d{2})/.exec(rmk); if (pk) d.peak = { dir: +pk[1], kt: +pk[2], at: (pk[3] ? pk[3] + ':' : ':') + pk[4] };
   if (/\bLTG\w*/.test(rmk)) d.remarks.push('Lightning observed' + (/\bDSNT\b/.test(rmk) ? ' in the distance' : /\bVC\b/.test(rmk) ? ' nearby' : ''));
+  const pcp = /\bP(\d{4})\b/.exec(rmk); if (pcp) d.remarks.push(+pcp[1] === 0 ? 'Trace of precipitation in the last hour' : (+pcp[1] / 100).toFixed(2) + ' in of precipitation in the last hour');
+  for (const m of rmk.matchAll(/\b((?:-|\+)?(?:SH|TS|FZ)?(?:RA|SN|DZ|PL|GR|GS|UP|IC|SG)?|TS)((?:[BE]\d{2,4})+)\b/g)) {
+    const what = m[1] === 'TS' ? 'Thunderstorm' : cap(wxWords(m[1]) || ''); if (!what) continue;
+    const ev = [...m[2].matchAll(/([BE])(\d{2,4})/g)].map(([, k, t]) => (k === 'B' ? 'began ' : 'ended ') + (t.length === 4 ? t.slice(0, 2) + ':' + t.slice(2) : ':' + t));
+    d.remarks.push(what + ' ' + ev.join(', ') + ' UTC');
+  }
   if (/\bPRESRR\b/.test(rmk)) d.remarks.push('Pressure rising rapidly');
   if (/\bPRESFR\b/.test(rmk)) d.remarks.push('Pressure falling rapidly');
   const ws = /WSHFT (\d{2})?(\d{2})/.exec(rmk); if (ws) d.remarks.push('Wind shift at ' + (ws[1] ? ws[1] + ':' : ':') + ws[2] + ' UTC');
