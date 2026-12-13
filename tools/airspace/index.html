@@ -160,6 +160,10 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info .sub { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
 #info .actype { font-size: 15px; font-weight: 600; margin-top: 3px; }
 #info .actype + .sub { margin-top: 0; }
+#info .model { position: relative; margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 6px; background: radial-gradient(ellipse at 50% 40%, rgba(80, 110, 140, 0.28), rgba(4, 10, 16, 0.65) 70%); cursor: grab; touch-action: none; }
+#info .model:active { cursor: grabbing; }
+#info .model canvas { display: block; width: 100%; height: 140px; }
+#info .model span { position: absolute; left: 8px; bottom: 5px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
 #info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
 #info dt { color: var(--muted); }
 #info dd { margin: 0; font-family: var(--f-mono); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
@@ -1981,6 +1985,9 @@ const SHAPES = {
   other:   { size: 0.8,  geo: dartModel() },
   nodir:   { size: 0.7,  geo: ballModel() },
 };
+// body radius and half-length of each class (as built above), used to paint the card's model
+const BODY = { single: [0.13, 0.72], twin: [0.12, 0.82], prop4: [0.14, 0.88], bizjet: [0.1, 0.95], rjet: [0.1, 1.15], narrow: [0.12, 1.05], narrow4: [0.11, 1.08],
+  wide: [0.165, 1.05], wide4: [0.155, 1.08], fighter: [0.13, 0.9], heli: [0.25, 0.6], glider: [0.1, 0.6], other: [0.12, 0.8], nodir: [0.3, 0.35] };
 const SEL_SIZE = 2.5;   // how much bigger the selected aircraft is drawn
 const AC_PX = 8.5;   // screen pixels per model unit (about half a wingspan) at "Aircraft size" 1
 const acUni = { viewH: { value: 800 }, px: { value: AC_PX } };
@@ -2919,6 +2926,110 @@ function aptCard(card, a) {
     }
   }
 }
+// ------------------------------------------------------------ the selected aircraft's model
+// A turning 3D model of the selected aircraft's class (the same shapes as the scene), painted in a neutral
+// scheme: white body, grey belly, a cheatline and tail in its altitude color, and its registration on the
+// rear fuselage. One small renderer, moved into each new card, so traffic updates don't restart it.
+const MV = { r: null, scene: null, cam: null, mesh: null, mat: null, box: null, key: '', angle: 0.6, raf: 0, last: 0, drag: null, regTex: null };
+function modelViewer(o) {
+  if (!SHAPES[o.type.shape] || o.type.shape === 'nodir') return null;
+  if (!MV.r) {
+    try { MV.r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
+    MV.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    MV.scene = new THREE.Scene();
+    MV.scene.add(new THREE.HemisphereLight(0xe6eef6, 0x26303a, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.4); sun.position.set(-2, 3, -1.5); MV.scene.add(sun);
+    const fill = new THREE.DirectionalLight(0x9fc4e6, 0.6); fill.position.set(2.5, -0.5, 2); MV.scene.add(fill);
+    MV.cam = new THREE.PerspectiveCamera(30, 2, 0.05, 50);
+    MV.box = el('div', { class: 'model', title: 'Drag to turn' }); MV.box.append(MV.r.domElement, el('span', {}, 'Representative shape for its class'));
+    const c = MV.r.domElement;
+    c.addEventListener('pointerdown', (e) => { MV.drag = { x: e.clientX, a: MV.angle }; c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', (e) => { if (MV.drag) MV.angle = MV.drag.a + (e.clientX - MV.drag.x) * 0.012; });
+    const up = () => { MV.drag = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  }
+  const [rad, len] = BODY[o.type.shape] || [0.12, 0.9], reg = String((o.a && o.a.r) || '').toUpperCase().slice(0, 8);
+  const col = o.emerg ? [1, 0.25, 0.2] : o.ground ? [0.55, 0.6, 0.66] : altColor((o.cur || [0, o.ft])[1] || 0, [0, 0, 0]);
+  const key = o.hex + '|' + o.type.shape + '|' + reg;
+  if (key !== MV.key) {
+    if (MV.key.split('|')[0] !== o.hex) MV.angle = 0.6;
+    MV.key = key;
+    if (MV.mesh) { MV.scene.remove(MV.mesh); MV.mesh.geometry.dispose(); }
+    const src = SHAPES[o.type.shape].geo, g = new THREE.BufferGeometry();
+    for (const n of ['position', 'normal', 'tone']) g.setAttribute(n, src.getAttribute(n));
+    g.computeBoundingSphere();
+    if (!MV.mat) MV.mat = modelPaint();
+    MV.mesh = new THREE.Mesh(g, MV.mat); MV.scene.add(MV.mesh);
+    // the registration, as a texture for both sides of the rear fuselage
+    const tc = document.createElement('canvas'), tg = tc.getContext('2d'); tc.width = 512; tc.height = 96;
+    tg.fillStyle = '#000'; tg.fillRect(0, 0, 512, 96); tg.fillStyle = '#fff'; tg.textAlign = 'center'; tg.textBaseline = 'middle';
+    tg.font = '600 74px "Barlow Semi Condensed", Arial, sans-serif'; tg.fillText(reg, 256, 52);
+    const w = Math.min(512, tg.measureText(reg).width + 24) / 512;
+    if (MV.regTex) MV.regTex.dispose();
+    MV.regTex = new THREE.CanvasTexture(tc); MV.regTex.anisotropy = 4;
+    const U = MV.mat.userData.u, h = rad * 0.36, zc = len * (o.type.shape === 'heli' ? 0.15 : 0.42), zw = h * 512 / 96 * w;
+    U.uReg.value = MV.regTex; U.uHasReg.value = reg ? 1 : 0; U.uRegBox.value.set(zc - zw / 2, zc + zw / 2, -rad * 0.34, -rad * 0.34 + h); U.uRegW.value = w;
+    U.uR.value = rad; U.uLen.value = len; U.uWin.value = /^(rjet|narrow|narrow4|wide|wide4|bizjet|prop4)$/.test(o.type.shape) ? 1 : 0;
+    U.uMil.value = o.type.shape === 'fighter' ? 1 : 0;
+    // frame it: a three-quarter view from a little above
+    const R = g.boundingSphere.radius, d = R / Math.sin(MV.cam.fov * Math.PI / 360) * 0.92;
+    MV.cam.position.set(0, d * 0.38, -d * 0.93); MV.cam.lookAt(0, 0, 0);
+  }
+  MV.mat.userData.u.uAccent.value.setRGB(col[0], col[1], col[2]);
+  if (!MV.raf) MV.raf = requestAnimationFrame(modelFrame);
+  return MV.box;
+}
+function modelPaint() {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.08 }), u = {
+    uAccent: { value: new THREE.Color(0x66b6e0) }, uR: { value: 0.12 }, uLen: { value: 1 }, uWin: { value: 1 }, uMil: { value: 0 },
+    uReg: { value: null }, uHasReg: { value: 0 }, uRegBox: { value: new THREE.Vector4() }, uRegW: { value: 1 },
+  };
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'attribute float tone;\nvarying float vTone; varying vec3 vLP; varying vec3 vLN;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTone = tone; vLP = position; vLN = normal;');
+    sh.fragmentShader = `uniform vec3 uAccent; uniform float uR, uLen, uWin, uMil, uHasReg, uRegW; uniform sampler2D uReg; uniform vec4 uRegBox;
+varying float vTone; varying vec3 vLP; varying vec3 vLN;
+vec3 paint() {
+  float t = vTone;
+  vec3 white = vec3(0.93, 0.95, 0.96), grey = vec3(0.72, 0.76, 0.8);
+  if (uMil > 0.5) return t < 0.5 ? vec3(0.12, 0.15, 0.18) : vec3(0.5, 0.55, 0.58);
+  if (abs(t - 0.4) < 0.05) return vec3(0.08, 0.11, 0.15);                 // cockpit glass
+  if (abs(t - 1.35) < 0.05) return vec3(0.78, 0.81, 0.84);                // nose
+  if (abs(t - 1.15) < 0.05) return uAccent * 0.85;                       // tail fin
+  if (t > 1.45) return vec3(0.2, 0.23, 0.27);                            // propellers and rotor blades
+  if (t < 0.8) return vec3(0.6, 0.65, 0.7);                              // engines, skids
+  if (abs(vLP.x) > uR * 1.08) return grey;                                // wings and tailplane
+  float y = vLP.y / uR;
+  vec3 c = y < -0.42 ? vec3(0.8, 0.83, 0.86) : white;                    // belly
+  if (y > 0.06 && y < 0.26 && vLP.z < uLen * 0.85) c = uAccent;           // cheatline
+  if (uWin > 0.5 && y > 0.32 && y < 0.5 && vLP.z > -uLen * 0.68 && vLP.z < uLen * 0.5 && fract(vLP.z * 46.0) < 0.42) c = vec3(0.1, 0.13, 0.17);   // cabin windows
+  if (uHasReg > 0.5 && abs(vLN.x) > 0.35 && vLP.z > uRegBox.x && vLP.z < uRegBox.y && vLP.y > uRegBox.z && vLP.y < uRegBox.w) {
+    float u = (vLP.z - uRegBox.x) / (uRegBox.y - uRegBox.x); if (vLN.x > 0.0) u = 1.0 - u;   // reads normally from either side
+    float a = texture2D(uReg, vec2(0.5 + (u - 0.5) * uRegW, (vLP.y - uRegBox.z) / (uRegBox.w - uRegBox.z))).r;
+    c = mix(c, vec3(0.1, 0.12, 0.15), a);
+  }
+  return c;
+}
+` + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( paint(), opacity );');
+  };
+  return m;
+}
+function modelFrame(now) {
+  MV.raf = 0;
+  const box = MV.box;
+  if (!box || !box.isConnected || SEL.type !== 'ac' || document.hidden) return;   // card closed: stop
+  MV.raf = requestAnimationFrame(modelFrame);
+  if (now - MV.last < 30) return;                                                   // ~30 frames a second is plenty
+  const dt = Math.min(0.1, (now - (MV.last || now)) / 1000); MV.last = now;
+  const w = box.clientWidth, h = 140;
+  if (w > 0 && (MV.r.domElement.width !== Math.round(w * MV.r.getPixelRatio()) || MV.r.domElement.height !== Math.round(h * MV.r.getPixelRatio()))) { MV.r.setSize(w, h, false); MV.cam.aspect = w / h; MV.cam.updateProjectionMatrix(); }
+  if (!MV.drag) MV.angle += dt * 0.45;
+  MV.mesh.rotation.set(0, MV.angle, 0);
+  MV.r.render(MV.scene, MV.cam);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && MV.box && MV.box.isConnected && !MV.raf) MV.raf = requestAnimationFrame(modelFrame); });
+
 function updateInfo() {
   const card = $('info'), keepScroll = card.scrollTop, keepKey = card.dataset.key; card.innerHTML = '';
   const key = SEL.type === 'apt' ? 'apt:' + (SEL.apt.GLOBAL_ID || SEL.apt.IDENT) : SEL.type === 'ac' ? 'ac:' + SEL.ac.hex : SEL.type === 'vol' ? 'vol:' + SEL.vol.name : '';
@@ -2930,6 +3041,7 @@ function updateInfo() {
     const flight = flightName(o.cs);
     infoHeader(card, flight || o.cs || a.r || o.hex.toUpperCase());
     card.append(el('div', { class: 'actype' }, o.type.name), el('div', { class: 'sub' }, [o.type.kind, flight ? o.cs : null, a.r && a.r !== o.cs ? a.r : null].filter(Boolean).join(' · ')));
+    const mv = modelViewer(o); if (mv) card.append(mv);
     const fc = forecastOf(o, Date.now()), mins = fc && Math.round(fc.until / 60);
     const old = AC.live && o.age >= 60 ? Math.round(o.age / 60) + ' min ago' : null;
     const vs = Math.round(o.vs / 64) * 64;
