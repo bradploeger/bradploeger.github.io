@@ -2616,7 +2616,7 @@ function aptCard(card, a) {
   card.append(ab);
   x.datis.then((list) => {
     if (!live() || !list.length) return;
-    ab.append(el('h4', {}, 'Traffic Information'));
+    ab.append(el('h4', {}, 'Terminal Information'));
     for (const t of list) {
       const dec = decodeAtis(t.datis), letter = t.code || dec.letter, okey = akey + '|atis|' + (t.type || ''), rkey = okey + '|raw';
       const d = el('details', { class: 'datis' });
