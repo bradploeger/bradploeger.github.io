@@ -173,7 +173,11 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 #info h4 .age { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--faint); }
 #info .metar { font: 11.5px/1.45 var(--f-mono); color: var(--fg); white-space: pre-wrap; word-break: break-word; }
 #info .metar.old { color: var(--muted); }
-#info .decoded { margin-top: 4px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+#info .wx.old dd { color: var(--muted); }
+#info .wx dd { white-space: normal; }
+#info details.raw { margin-top: 6px; }
+#info details.raw summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+#info details.raw .metar { margin-top: 4px; padding: 6px 8px; background: rgba(4, 10, 16, 0.6); border: 1px solid var(--line); border-radius: 5px; }
 #info .cat { font-size: 10.5px; letter-spacing: 0.04em; padding: 0 5px; border-radius: 3px; color: #04121c; font-weight: 700; }
 #info .wait { font-size: 12px; color: var(--faint); }
 #info details.datis summary { cursor: pointer; font-size: 12.5px; color: var(--fg); margin-top: 2px; }
@@ -2286,19 +2290,127 @@ function obsFromAwc(m) {
     visMi: isNum(vis) ? (String(m.visib).includes('+') ? Math.max(vis, 10) : vis) : null,
     clouds: (m.clouds || []).map((c) => ({ amt: c.cover, ft: isNum(c.base) ? c.base : null })), tempC: isNum(m.temp) ? m.temp : null, dewC: isNum(m.dewp) ? m.dewp : null, hpa: isNum(m.altim) ? m.altim : null };
 }
-function obsText(o) {
-  const parts = [];
-  if (o.text) parts.push(o.text);
-  if (o.kt != null) { const k = Math.round(o.kt); parts.push(k === 0 ? 'Wind calm' : `Wind ${o.dir == null ? 'variable' : Math.round(o.dir).toString().padStart(3, '0') + '°'} ${fmtSpd(o.kt)}` + (o.gust ? ` gusting ${fmtSpd(o.gust)}` : '')); }
-  if (o.visMi != null) {
-    if (S.units.dist === 'km') { const km = o.visMi * 1.609344; parts.push('visibility ' + (o.visMi >= 9.95 ? '16+' : km < 5 ? km.toFixed(1) : Math.round(km)) + ' km'); }
-    else parts.push('visibility ' + (o.visMi >= 9.95 ? '10+' : o.visMi < 1 ? o.visMi.toFixed(2).replace(/0$/, '') : String(Math.round(o.visMi * 2) / 2)) + ' mi');
+// ---- METAR decoder: the coded report → a record in knots, statute miles, feet, °C and hPa
+const WX_INT = { '-': 'light', '+': 'heavy', VC: 'nearby' };
+const WX_DESC = { MI: 'shallow', PR: 'partial', BC: 'patches of', DR: 'low drifting', BL: 'blowing', SH: 'showers', TS: 'thunderstorm', FZ: 'freezing' };
+const WX_PHEN = { DZ: 'drizzle', RA: 'rain', SN: 'snow', SG: 'snow grains', IC: 'ice crystals', PL: 'ice pellets', GR: 'hail', GS: 'small hail', UP: 'unknown precipitation',
+  BR: 'mist', FG: 'fog', FU: 'smoke', VA: 'volcanic ash', DU: 'widespread dust', SA: 'sand', HZ: 'haze', PY: 'spray', PO: 'dust whirls', SQ: 'squalls', FC: 'funnel cloud', SS: 'sandstorm', DS: 'duststorm' };
+const SKY = { FEW: 'Few', SCT: 'Scattered', BKN: 'Broken', OVC: 'Overcast', VV: 'Sky obscured, vertical visibility' };
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : t;
+function wxWords(g) {
+  const m = /^(\+|-|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?((?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)*)$/.exec(g);
+  if (!m || (!m[2] && !m[3])) return null;
+  if (m[3] === 'FC' && m[1] === '+') return 'tornado or waterspout';
+  const ph = (m[3].match(/../g) || []).map((c) => WX_PHEN[c]);
+  const d = m[2], i = m[1] ? WX_INT[m[1]] : '';
+  let t;
+  if (d === 'SH') t = (ph.length ? ph.join(' and ') + ' ' : '') + 'showers';
+  else if (d === 'TS') t = 'thunderstorm' + (ph.length ? ' with ' + ph.join(' and ') : '');
+  else t = [WX_DESC[d], ph.join(' and ')].filter(Boolean).join(' ');
+  return i === 'nearby' ? t + ' nearby' : [i, t].filter(Boolean).join(' ');
+}
+const fracMi = (s) => s.split(' ').reduce((a, p) => { const f = /^(\d+)\/(\d+)$/.exec(p); return a + (f ? +f[1] / +f[2] : +p); }, 0);
+function decodeMetar(raw) {
+  const d = { kind: null, auto: false, cor: false, wind: null, visMi: null, visPlus: false, visLess: false, cavok: false, rvr: [], wx: [], clouds: [], tempC: null, dewC: null, hpa: null, slp: null, remarks: [], peak: null, sensor: null, maint: false };
+  if (!raw) return d;
+  const [body, rmk = ''] = String(raw).trim().replace(/=$/, '').split(/\sRMK\s/);
+  const tok = body.split(/\s+/);
+  let i = 0;
+  if (/^(METAR|SPECI)$/.test(tok[i])) d.kind = tok[i++];
+  i++;                                                        // station
+  if (/^\d{6}Z$/.test(tok[i])) i++;                            // time (the record carries it)
+  for (; i < tok.length; i++) {
+    const t = tok[i];
+    let m;
+    if (t === 'AUTO') d.auto = true;
+    else if (t === 'COR') d.cor = true;
+    else if ((m = /^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS|KMH)$/.exec(t))) {
+      const k = m[4] === 'MPS' ? 1.943844 : m[4] === 'KMH' ? 1 / 1.852 : 1;
+      d.wind = { dir: m[1] === 'VRB' ? null : +m[1], kt: +m[2] * k, gust: m[3] ? +m[3] * k : null };
+    } else if ((m = /^(\d{3})V(\d{3})$/.exec(t)) && d.wind) { d.wind.from = +m[1]; d.wind.to = +m[2]; }
+    else if (t === 'CAVOK') { d.cavok = true; d.visMi = 10; d.visPlus = true; }
+    else if ((m = /^([PM])?(\d+\/\d+|\d+)SM$/.exec(t))) {
+      let v = fracMi(m[2]);
+      if (/^\d+$/.test(tok[i - 1] || '') && tok[i - 1].length <= 2 && d.visMi == null && /\//.test(m[2])) v += +tok[i - 1];   // "1 1/2SM"
+      d.visMi = v; d.visPlus = m[1] === 'P'; d.visLess = m[1] === 'M';
+    } else if (/^\d{1,2}$/.test(t) && /^[PM]?\d+\/\d+SM$/.test(tok[i + 1] || '')) { /* whole miles of "1 1/2SM": read with the next token */ }
+    else if ((m = /^(\d{4})(NDV)?$/.exec(t)) && d.visMi == null) { const meters = +m[1]; d.visMi = meters / 1609.344; if (meters >= 9999) { d.visMi = 10 / 1.609344; d.visPlus = true; } }
+    else if ((m = /^R(\d{2}[LCR]?)\/([PM])?(\d{4})(?:V([PM])?(\d{4}))?(FT)?(?:\/?([UDN]))?$/.exec(t))) {
+      const f = m[6] ? 1 : 3.28084;
+      d.rvr.push({ rwy: m[1], lo: +m[3] * f, loP: m[2], hi: m[5] ? +m[5] * f : null, hiP: m[4], trend: m[7] || null });
+    } else if ((m = /^(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?$/.exec(t))) d.clouds.push({ amt: m[1], ft: m[2] === '///' ? null : +m[2] * 100, type: m[3] || null });
+    else if (/^(SKC|CLR|NSC|NCD)$/.test(t)) d.clouds.push({ amt: t, ft: null });
+    else if ((m = /^(M?\d{2})\/(M?\d{2})?$/.exec(t))) { const c = (v) => v == null ? null : (v[0] === 'M' ? -1 : 1) * +v.replace('M', ''); d.tempC = c(m[1]); d.dewC = c(m[2]); }
+    else if ((m = /^A(\d{4})$/.exec(t))) d.hpa = +m[1] / 100 * 33.8639;
+    else if ((m = /^Q(\d{4})$/.exec(t))) d.hpa = +m[1];
+    else { const w = wxWords(t); if (w) d.wx.push(w); }
   }
-  const sky = o.clouds.map((c) => c.amt === 'CLR' || c.amt === 'SKC' || c.amt === 'CAVOK' ? 'clear' : c.amt + (c.ft != null ? ' ' + fmtAlt(c.ft, false) : ''));
-  if (sky.length && !(sky.every((v) => v === 'clear') && /\b(clear|fair|sunny)\b/i.test(o.text))) parts.push(sky.join(', '));
-  if (o.tempC != null) parts.push(fmtTemp(o.tempC) + (o.dewC != null ? ' / dew point ' + fmtTemp(o.dewC) : ''));
-  if (o.hpa != null) parts.push('altimeter ' + fmtPress(o.hpa));
-  return parts.join(' · ');
+  // the remarks that matter most; the rest stay in the raw report
+  for (const t of rmk.split(/\s+/)) {
+    let m;
+    if (t === 'AO1') d.sensor = 'Automated station (no precipitation sensor)';
+    else if (t === 'AO2') d.sensor = 'Automated station with precipitation sensor';
+    else if ((m = /^SLP(\d{3})$/.exec(t))) { const v = +m[1] / 10; d.slp = v + (v < 50 ? 1000 : 900); }
+    else if ((m = /^T([01])(\d{3})([01])(\d{3})$/.exec(t))) { d.tempC = (m[1] === '1' ? -1 : 1) * +m[2] / 10; d.dewC = (m[3] === '1' ? -1 : 1) * +m[4] / 10; }
+    else if (t === '$') d.maint = true;
+  }
+  const pk = /PK WND (\d{3})(\d{2,3})\/(\d{2})?(\d{2})/.exec(rmk); if (pk) d.peak = { dir: +pk[1], kt: +pk[2], at: (pk[3] ? pk[3] + ':' : ':') + pk[4] };
+  if (/\bLTG\w*/.test(rmk)) d.remarks.push('Lightning observed' + (/\bDSNT\b/.test(rmk) ? ' in the distance' : /\bVC\b/.test(rmk) ? ' nearby' : ''));
+  if (/\bPRESRR\b/.test(rmk)) d.remarks.push('Pressure rising rapidly');
+  if (/\bPRESFR\b/.test(rmk)) d.remarks.push('Pressure falling rapidly');
+  const ws = /WSHFT (\d{2})?(\d{2})/.exec(rmk); if (ws) d.remarks.push('Wind shift at ' + (ws[1] ? ws[1] + ':' : ':') + ws[2] + ' UTC');
+  return d;
+}
+// weather.gov's observation in the same shape (no raw report to decode)
+function decodedFromObs(o) {
+  return { wind: o.kt == null ? null : { dir: o.dir, kt: o.kt, gust: o.gust }, visMi: o.visMi, visPlus: o.visMi != null && o.visMi >= 9.95, visLess: false, cavok: false, rvr: [],
+    wx: o.text && !/^(clear|fair|sunny|mostly|partly|cloudy|overcast)/i.test(o.text) ? [o.text.toLowerCase()] : [],
+    clouds: o.clouds, tempC: o.tempC, dewC: o.dewC, hpa: o.hpa, slp: null, remarks: [], peak: null, sensor: null, maint: false };
+}
+const fmtDir = (deg) => Math.round(deg).toString().padStart(3, '0') + '°';
+function fmtVis(mi, plus, less) {
+  if (S.units.dist === 'km') { const km = mi * 1.609344; return (plus ? 'more than ' : less ? 'less than ' : '') + (km < 5 ? km.toFixed(1) : fmtInt(km)) + ' km'; }
+  const t = mi < 1 ? (Math.round(mi * 16) / 16).toFixed(2).replace(/0$/, '') : mi < 3 ? String(Math.round(mi * 4) / 4) : String(Math.round(mi));
+  if (mi === 10 && !less) return '10+ miles';     // US stations report 10SM for "10 or more"
+  return (plus ? 'more than ' : less ? 'less than ' : '') + t + (mi === 1 && !plus ? ' mile' : ' miles');
+}
+function decodedRows(d, t) {
+  const rows = [];
+  if (isNum(t)) { const dt = new Date(t); rows.push(['Observed', dt.toISOString().slice(11, 16) + ' UTC (' + dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) + ' local)' + (d.kind === 'SPECI' ? ', special report' : '')]); }
+  if (d.wind) {
+    const w = d.wind, k = Math.round(w.kt);
+    let txt = k === 0 ? 'Calm' : (w.dir == null ? 'Variable' : 'From ' + fmtDir(w.dir)) + ' at ' + fmtSpd(w.kt);
+    if (w.gust) txt += ', gusting ' + fmtSpd(w.gust);
+    rows.push(['Wind', txt]);
+    if (w.from != null) rows.push(['', 'varying ' + fmtDir(w.from) + ' to ' + fmtDir(w.to)]);
+  }
+  if (d.peak) rows.push(['Peak wind', fmtDir(d.peak.dir) + ' at ' + fmtSpd(d.peak.kt) + ' (' + d.peak.at + ' UTC)']);
+  if (d.visMi != null) rows.push(['Visibility', cap(fmtVis(d.visMi, d.visPlus, d.visLess))]);
+  for (const r of d.rvr) {
+    const v = (ft, p) => (p === 'P' ? 'more than ' : p === 'M' ? 'less than ' : '') + fmtAlt(ft, false);
+    rows.push(['Runway ' + r.rwy + ' RVR', cap(v(r.lo, r.loP)) + (r.hi != null ? ' to ' + v(r.hi, r.hiP) : '') + (r.trend === 'U' ? ', rising' : r.trend === 'D' ? ', falling' : '')]);
+  }
+  if (d.cavok) rows.push(['Weather', 'CAVOK: no cloud below 5,000 ft or significant weather']);
+  else if (d.wx.length) rows.push(['Weather', cap(d.wx.join(', '))]);
+  let ceil = null;
+  d.clouds.forEach((c, n) => {
+    let txt;
+    if (/SKC|CLR/.test(c.amt)) txt = 'Clear';
+    else if (/NSC|NCD/.test(c.amt)) txt = 'No significant cloud';
+    else txt = (SKY[c.amt] || c.amt) + (c.ft != null ? ' ' + fmtAlt(c.ft, false) : '') + (c.type === 'CB' ? ' (cumulonimbus)' : c.type === 'TCU' ? ' (towering cumulus)' : '');
+    if (/BKN|OVC|VV/.test(c.amt) && c.ft != null && (ceil == null || c.ft < ceil)) ceil = c.ft;
+    rows.push([n ? '' : 'Clouds', txt]);
+  });
+  if (d.clouds.length && !d.clouds.every((c) => /SKC|CLR|NSC|NCD/.test(c.amt))) rows.push(['Ceiling', ceil == null ? 'None' : fmtAlt(ceil, false)]);
+  if (d.tempC != null) rows.push(['Temperature', fmtTemp(d.tempC)]);
+  if (d.dewC != null) rows.push(['Dew point', fmtTemp(d.dewC)]);
+  if (d.tempC != null && d.dewC != null) { const rh = 100 * Math.exp(17.625 * d.dewC / (243.04 + d.dewC)) / Math.exp(17.625 * d.tempC / (243.04 + d.tempC)); rows.push(['Humidity', Math.round(Math.min(100, rh)) + '%']); }
+  if (d.hpa != null) rows.push(['Altimeter', fmtPress(d.hpa)]);
+  if (d.slp != null) rows.push(['Sea-level pressure', S.units.press === 'hPa' ? d.slp.toFixed(1) + ' hPa' : fmtPress(d.slp)]);
+  d.remarks.forEach((r, n) => rows.push([n ? '' : 'Remarks', r]));
+  if (d.sensor) rows.push(['Station', d.sensor.replace('Automated station', 'Automated')]);
+  if (d.maint) rows.push(['', 'Station needs maintenance']);
+  return rows;
 }
 async function aptMetar(icao) {
   try {
@@ -2396,11 +2508,21 @@ function aptCard(card, a) {
     if (m.cat && CAT_COLOR[m.cat]) { const c = el('span', { class: 'cat' }, m.cat); c.style.background = CAT_COLOR[m.cat]; wh.append(c); }
     const mins = isNum(m.t) ? Math.round((Date.now() - m.t) / 60000) : null, old = mins != null && mins > 120;
     if (mins != null) wh.append(el('span', { class: 'age' }, mins < 1 ? 'just now' : mins < 120 ? mins + ' min ago' : Math.round(mins / 60) + ' h ago'));
-    const box = el('div');
-    if (m.raw) box.append(el('div', { class: 'metar' + (old ? ' old' : '') }, m.raw));
-    const txt = m.obs ? obsText(m.obs) : '';
-    if (txt) box.append(el('div', { class: m.raw ? 'decoded' : 'metar' + (old ? ' old' : '') }, txt));
-    if (!m.raw) box.append(el('div', { class: 'src' }, 'Decoded from weather.gov (raw METAR not available).'));
+    const box = el('div', { class: 'wx' + (old ? ' old' : '') });
+    let d = m.raw ? decodeMetar(m.raw) : decodedFromObs(m.obs);
+    if (m.raw && m.obs) {   // fill anything the decoder couldn't read from the report's own fields
+      const o = m.obs, alt = decodedFromObs(o);
+      for (const k of ['wind', 'visMi', 'tempC', 'dewC', 'hpa']) if (d[k] == null && alt[k] != null) { d[k] = alt[k]; if (k === 'visMi') d.visPlus = alt.visPlus; }
+      if (!d.clouds.length && alt.clouds.length) d.clouds = alt.clouds;
+    }
+    infoRows(box, decodedRows(d, m.t));
+    if (m.raw) {
+      const raw = el('details', { class: 'raw' });
+      raw.append(el('summary', {}, 'Show raw METAR'), el('div', { class: 'metar' }, m.raw));
+      raw.addEventListener('toggle', () => { APTX.rawOpen = raw.open; raw.firstChild.textContent = raw.open ? 'Hide raw METAR' : 'Show raw METAR'; });
+      if (APTX.rawOpen) { raw.open = true; raw.firstChild.textContent = 'Hide raw METAR'; }
+      box.append(raw);
+    } else box.append(el('div', { class: 'src' }, 'From weather.gov’s latest observation (raw METAR not available).'));
     wb.replaceWith(box);
   });
   // D-ATIS text at airports that publish it
