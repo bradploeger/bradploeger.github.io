@@ -1569,9 +1569,10 @@ async function loadAirports(seq) {
       const radius = style === 'outline' ? reach : Math.max(0.55, reach * 1.18 + 0.12);
       const info = { ...a, towered: kind === 'twr', runways: rw.map(({ id, len, wid, surf }) => ({ id, len, wid, surf })), rw };
       APTS.shapes.push({ kind, style, cx, cz, radius, hard, rw });
-      APTS.list.push({ a: info, x: cx, z: cz });
+      const entry = { a: info, x: cx, z: cz, r: radius, lab: 0 };
+      APTS.list.push(entry);
       if (labelled.some((p) => Math.hypot(p.x - cx, p.z - cz) < sep)) continue;
-      labelled.push({ x: cx, z: cz });
+      labelled.push({ x: cx, z: cz }); entry.lab = String(a.ICAO_ID || a.IDENT).length;
       const sp = airportLabel(a.ICAO_ID || a.IDENT, kind);
       sp.position.set(cx + radius + 0.15, 0.1, cz); sp.userData.apt = info; overlay.airports.add(sp);
     }
@@ -2495,8 +2496,16 @@ function pick(px, py) {
   }
   if (best) { SEL.hits = []; selectAircraft(best); return; }
   if (S.map.airports) {
-    let ba = null, bda = 12;
-    for (const ap of APTS.list) { const s = screenOf(ap.x, ftToY(groundFt(ap.x, ap.z)) * S.exag, ap.z); if (!s.front) continue; const d = Math.hypot(s.x - px, s.y - py); if (d < bda) { bda = d; ba = ap; } }
+    // anywhere on the symbol (big fields cover many pixels) or on its label; nearest center wins
+    let ba = null, bda = Infinity;
+    for (const ap of APTS.list) {
+      const y = ftToY(groundFt(ap.x, ap.z)) * S.exag, s = screenOf(ap.x, y, ap.z); if (!s.front) continue;
+      const e = screenOf(ap.x + (ap.r || 0), y, ap.z), rpx = Math.max(12, Math.hypot(e.x - s.x, e.y - s.y));
+      const d = Math.hypot(s.x - px, s.y - py);
+      let score = d <= rpx ? d / rpx : Infinity;
+      if (ap.lab && e.front) { const lx = e.x + 2; if (px >= lx - 3 && px <= lx + ap.lab * 8.5 + 6 && Math.abs(py - e.y) <= 9) score = Math.min(score, 0.5); }
+      if (score < bda) { bda = score; ba = ap; }
+    }
     if (ba) { SEL.hits = []; selectAirport(ba.a); return; }
   }
   const same = SEL.lastClick && Math.hypot(SEL.lastClick.x - px, SEL.lastClick.y - py) < 6 && SEL.type === 'vol';
