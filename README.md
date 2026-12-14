@@ -45,6 +45,7 @@ Not linked from the home page and marked `noindex`. Share the address directly.
 
 | Page | Path | What it does |
 | --- | --- | --- |
+| Flight Sim (preview) | [`/games/flightsim/`](https://bradploeger.com/games/flightsim/) | Browser flight sim on the Airspace 3D data: FAA airspace and TFRs, real runways, live traffic and the departure field's METAR over streaming terrain and imagery. Milestone 1 flies the Cirrus SR22; see [`games/flightsim/README.md`](games/flightsim/README.md) |
 | Grand ATLien Voices | [`/voices/`](https://bradploeger.com/voices/) | Voice recorder for the rafting game: a friend records a spoken consent line and up to 137 prompts, which are trimmed, checked for level and saved in their browser (IndexedDB). It exports a zip with 22,050 Hz mono WAVs, an LJSpeech `metadata.csv` for Piper training, a 15-second `reference.wav` for zero-shot cloning (Chatterbox) and the consent recording. Nothing is uploaded |
 
 ### Airspace 3D data

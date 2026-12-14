@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flight Sim (preview)</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Fly in real US airspace: FAA airspace and TFRs, live traffic, real weather and runways, in the browser.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #070c13; --panel: rgba(12, 19, 29, 0.92); --line: #1f2d3e; --line-strong: #2d4258; --fg: #d5e0ea; --muted: #7f93a8;
+  --accent: #66b6e0; --accent-ink: #04121c; --warn: #e8a23c; --bad: #e5675a;
+  --f-ui: "Barlow Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 var(--f-ui); overflow: hidden; }
+canvas#scene, canvas#hud { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+canvas#hud { pointer-events: none; }
+.panel { position: fixed; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; padding: 22px 24px; backdrop-filter: blur(6px); }
+#start { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; }
+h1 { margin: 0 0 2px; font-size: 26px; font-weight: 700; letter-spacing: 0.02em; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+label { display: block; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; margin: 14px 0 6px; }
+input, select, button { font: inherit; color: var(--fg); background: #0a121c; border: 1px solid var(--line-strong); border-radius: 8px; padding: 9px 12px; }
+input, select { width: 100%; }
+.row { display: flex; gap: 8px; }
+.row > input { flex: 1; }
+button { cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; padding: 11px 18px; width: 100%; margin-top: 18px; font-size: 17px; }
+button:disabled { opacity: 0.5; cursor: default; }
+.ac { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ac button { text-align: left; padding: 8px 10px; }
+.ac button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ac small { display: block; color: var(--muted); font-size: 12px; }
+#apt-info { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 20px; }
+#apt-info .metar { font: 12px/1.45 var(--f-mono); color: var(--fg); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+#status { margin-top: 12px; color: var(--warn); min-height: 20px; }
+#help { right: 14px; top: 60px; width: 330px; padding: 14px 16px; display: none; }
+#help.on { display: block; }
+#help table { border-collapse: collapse; width: 100%; font-size: 14px; }
+#help td { padding: 3px 0; vertical-align: top; }
+#help td:first-child { color: var(--accent); white-space: nowrap; padding-right: 12px; font-family: var(--f-mono); font-size: 12px; }
+#help h2 { margin: 0 0 8px; font-size: 16px; }
+.credit { color: var(--muted); font-size: 12px; margin-top: 16px; }
+.credit a { color: var(--muted); }
+#loading { left: 50%; bottom: 40px; transform: translateX(-50%); padding: 10px 16px; display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<canvas id="hud"></canvas>
+
+<div id="start" class="panel">
+  <h1>Flight Sim <span style="color:var(--muted);font-weight:500;font-size:16px">preview</span></h1>
+  <p class="sub">Fly in real US airspace: FAA airspace and TFRs, live traffic, the field's current weather, real runways and terrain.</p>
+  <label for="where">Departure airport</label>
+  <div class="row"><input id="where" placeholder="KHPN, Denver, Palo Alto…" autocomplete="off" spellcheck="false"><button id="find">Find</button></div>
+  <div id="apt-info"></div>
+  <label for="rwy">Runway</label>
+  <select id="rwy" disabled><option>Find an airport first</option></select>
+  <label>Aircraft</label>
+  <div class="ac" id="aircraft">
+    <button data-id="SR22" aria-pressed="true">Cirrus SR22<small>Piston single</small></button>
+    <button disabled>Bell 206 JetRanger<small>Coming in milestone 4</small></button>
+    <button disabled>Citation CJ4<small>Coming in milestone 3</small></button>
+    <button disabled>Boeing 737 MAX 8<small>Coming in milestone 3</small></button>
+    <button disabled>Lockheed SR-71<small>Coming in milestone 5</small></button>
+  </div>
+  <button class="primary" id="go" disabled>Fly</button>
+  <div id="status"></div>
+  <div class="credit">Airspace, airports and runways: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA AIS open data</a>. Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles on AWS</a>. Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>. Traffic: community ADS-B feeds via <a href="https://github.com/bradploeger/aircraft-position-forecaster" target="_blank" rel="noopener">the position forecaster</a>. Weather: aviationweather.gov / weather.gov. Not for real-world navigation.</div>
+</div>
+
+<div id="help" class="panel"><h2>Controls</h2><table id="keys"></table><p style="color:var(--muted);font-size:13px;margin:10px 0 0">Gamepads and joysticks work too. Press H to close.</p></div>
+<div id="loading" class="panel"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
