@@ -35,7 +35,7 @@ export class Input {
       if (want) return Math.max(-1, Math.min(1, cur + want * rate * dt * (Math.sign(cur) === -want ? 2.5 : 1)));
       const d = Math.min(Math.abs(cur), center * dt); return cur - Math.sign(cur) * d;
     };
-    this.axes.pitch = axis(this.axes.pitch, k('ArrowUp'), k('ArrowDown'), 1.4);
+    this.axes.pitch = axis(this.axes.pitch, k('ArrowUp'), k('ArrowDown'), 0.9, 2.5);
     this.axes.roll = axis(this.axes.roll, k('ArrowLeft'), k('ArrowRight'), 2.5);
     this.axes.yaw = axis(this.axes.yaw, k('KeyQ'), k('KeyE'), 2.0);
     if (k('Equal') || k('NumpadAdd') || k('PageUp')) this.throttle = Math.min(1, this.throttle + 0.5 * dt);

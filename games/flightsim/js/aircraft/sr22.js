@@ -25,7 +25,8 @@ export default {
     { name: 'right', pos: [1.6, -1.15, 0.45], k: 65000, c: 7000, steer: 0, brake: 1 },
   ],
   // points that mean a crash if they touch the ground
-  hardPoints: [[0, -0.86, -2.4], [-5.8, -0.55, 0.25], [5.8, -0.55, 0.25], [0, -0.45, 5.2], [0, 1.2, 5.6]],
+  hardPoints: [{ name: 'Propeller strike', pos: [0, -0.86, -2.4] }, { name: 'Left wingtip strike', pos: [-5.8, -0.55, 0.25] }, { name: 'Right wingtip strike', pos: [5.8, -0.55, 0.25] },
+    { name: 'Tail strike', pos: [0, -0.15, 5.2] }, { name: 'Crashed (inverted)', pos: [0, 1.2, 0] }],
   limits: { vs0: 60, vs1: 70, vfe: 110, vno: 176, vne: 205, vr: 72, vy: 101, maxGearKt: null, ceilingFt: 17500 },
   eye: [0, 0.55, -0.35],
   panel: 'glass',

@@ -142,11 +142,14 @@ export class Hud {
     g.font = `600 14px ${FONT}`;
     const widths = pills.map((p) => g.measureText(p.text).width + 26), total = widths.reduce((a, b) => a + b + 8, -8);
     x = W / 2 - total / 2;
+    const infoW = s.info ? Math.min(520, W * 0.42) + 20 : 0;
+    let py = 12;
+    if (x < infoW) { x = Math.max(infoW, W - total - 12); if (x + total > W - 8) { x = 10; py = 30 + 18 * s.info.length; } }
     pills.forEach((p, i) => {
-      g.fillStyle = 'rgba(6,12,20,0.72)'; g.beginPath(); g.roundRect(x, 12, widths[i], 28, 14); g.fill();
+      g.fillStyle = 'rgba(6,12,20,0.72)'; g.beginPath(); g.roundRect(x, py, widths[i], 28, 14); g.fill();
       g.strokeStyle = p.color; g.lineWidth = 2; g.stroke();
-      g.fillStyle = p.color; g.beginPath(); g.arc(x + 13, 26, 4, 0, Math.PI * 2); g.fill();
-      this.text(g, p.text, x + 21, 26, { size: 14, color: p.warn ? (Math.floor(this.t * 2) % 2 ? '#fff' : p.color) : '#e6eef8' });
+      g.fillStyle = p.color; g.beginPath(); g.arc(x + 13, py + 14, 4, 0, Math.PI * 2); g.fill();
+      this.text(g, p.text, x + 21, py + 14, { size: 14, color: p.warn ? (Math.floor(this.t * 2) % 2 ? '#fff' : p.color) : '#e6eef8' });
       x += widths[i] + 8;
     });
     // left: field and weather

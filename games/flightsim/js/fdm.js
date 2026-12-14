@@ -150,8 +150,8 @@ export class Aircraft {
         if (vp.y < -4.5 && pen > 0.02) this.crash('Hard landing (' + Math.round(-vp.y * 196.85) + ' ft/min)');
       }
       for (const h of c.hardPoints) {
-        const rw = new THREE.Vector3(...h).applyQuaternion(this.quat);
-        if (this.ground(this.pos.x + rw.x, this.pos.z + rw.z).h > this.pos.y + rw.y) { this.crash(this.onGround ? 'Struck the ground (prop, wing or tail)' : 'Crashed into terrain'); return; }
+        const rw = new THREE.Vector3(...h.pos).applyQuaternion(this.quat);
+        if (this.ground(this.pos.x + rw.x, this.pos.z + rw.z).h > this.pos.y + rw.y) { this.crash(this.onGround || this.vel.y > -3 ? h.name : 'Crashed into terrain'); return; }
       }
       if (gh > this.pos.y + 0.3) { this.crash('Crashed into terrain'); return; }
     }
