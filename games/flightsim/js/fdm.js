@@ -123,7 +123,7 @@ export class Aircraft {
     Fw.y -= c.mass * G;
 
     // ---- landing gear and hard points
-    this.onGround = false;
+    this.onGround = false; this.out.scrape = null;
     const Mw = T.c.set(0, 0, 0);                              // world-frame moments from contacts
     if (this.ground) {
       const fwd = this.forward(T.d);
@@ -151,7 +151,17 @@ export class Aircraft {
       }
       for (const h of c.hardPoints) {
         const rw = new THREE.Vector3(...h.pos).applyQuaternion(this.quat);
-        if (this.ground(this.pos.x + rw.x, this.pos.z + rw.z).h > this.pos.y + rw.y) { this.crash(this.onGround || this.vel.y > -3 ? h.name : 'Crashed into terrain'); return; }
+        const pen = this.ground(this.pos.x + rw.x, this.pos.z + rw.z).h - (this.pos.y + rw.y);
+        if (pen <= 0) continue;
+        if (h.bump) {
+          // a scrape the aircraft survives (a tail strike on rotation): stiff spring, sliding friction, fatal only if hard
+          const vp = new THREE.Vector3().crossVectors(this.omega.clone().applyQuaternion(this.quat), rw).add(this.vel);
+          if (vp.y < -3) { this.crash(h.name); return; }
+          const N = Math.max(0, 80000 * pen - 8000 * vp.y), hv = Math.hypot(vp.x, vp.z) || 1;
+          const f = new THREE.Vector3(-0.5 * N * vp.x / hv, N, -0.5 * N * vp.z / hv);
+          Fw.add(f); Mw.add(new THREE.Vector3().crossVectors(rw, f)); this.out.scrape = h.name; continue;
+        }
+        this.crash(this.onGround || this.vel.y > -3 ? h.name : 'Crashed into terrain'); return;
       }
       if (gh > this.pos.y + 0.3) { this.crash('Crashed into terrain'); return; }
     }

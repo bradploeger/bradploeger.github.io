@@ -21,7 +21,7 @@ export function sr22Model() {
   const hstab = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 0.85), white); hstab.position.set(0, 0.05, 5.1); g.add(hstab);
   const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.45, 1.0), white); fin.position.set(0, 0.8, 5.2); fin.rotation.x = -0.35; g.add(fin);
   // fixed gear with fairings
-  for (const [x, y, z] of [[0, -1.12, -1.55], [-1.6, -1.15, 0.45], [1.6, -1.15, 0.45]]) {
+  for (const [x, y, z] of [[0, -1.12, -1.55], [-1.6, -1.15, 0.3], [1.6, -1.15, 0.3]]) {
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 12), dark); wheel.rotation.z = Math.PI / 2; wheel.position.set(x, y + 0.22, z); g.add(wheel);
     const fair = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), white); fair.scale.set(0.5, 0.75, 1.3); fair.position.set(x, y + 0.3, z); g.add(fair);
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.12), white); leg.position.set(x * 0.8, y + 0.6, z); g.add(leg);
