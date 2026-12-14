@@ -1,0 +1,270 @@
+// Flight Sim: wires the world (terrain, airports, airspace, traffic, sky), the aircraft and the instruments together.
+import * as THREE from 'three';
+import { lookupAirport, airportsNear } from '../../../tools/airspace/core/faa.js';
+import { fetchMetar } from '../../../tools/airspace/core/weather.js';
+import { W, setOrigin, toXZ, toLL } from './world.js';
+import { Terrain } from './terrain.js';
+import { Airports, lineUp } from './airports.js';
+import { Airspace, COLORS } from './airspace.js';
+import { Traffic } from './traffic.js';
+import { Skies } from './sky.js';
+import { Hud } from './hud.js';
+import { Input, KEYS_HELP } from './input.js';
+import { Aircraft, KT } from './fdm.js';
+import { atmosphere } from './atmos.js';
+import { sr22Model } from './model.js';
+import SR22 from './aircraft/sr22.js';
+
+const $ = (id) => document.getElementById(id);
+const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
+const AIRCRAFT = { SR22: { cfg: SR22, model: sr22Model, bands: [[60, 110, '#e8e8e8'], [70, 176, '#3ccf6e'], [176, 205, '#e8c83a'], [205, 400, '#e5675a']] } };
+
+// ------------------------------------------------------------ renderer and scene
+const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 450000);
+const terrain = new Terrain(scene);
+const airports = new Airports(scene, terrain);
+const airspace = new Airspace(scene, terrain);
+const traffic = new Traffic(scene);
+const skies = new Skies(scene, renderer);
+const hud = new Hud($('hud'));
+const input = new Input($('scene'));
+$('keys').innerHTML = KEYS_HELP.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); hud.resize(); }
+addEventListener('resize', resize); resize();
+// a neutral backdrop for the start screen
+camera.position.set(0, 1500, 0); camera.lookAt(1000, 1400, -3000);
+
+// ------------------------------------------------------------ state
+const S = { apt: null, rwys: [], metar: null, wx: null, ac: null, model: null, kind: 'SR22', spawn: null, view: 'cockpit', paused: false, running: false,
+  areaCenter: null, areaBusy: false, status: null, statusAt: 0, chase: null, help: false };
+const status = (t, err) => { $('status').textContent = t || ''; $('status').style.color = err ? 'var(--bad)' : 'var(--warn)'; };
+const loading = (t) => { $('loading').style.display = t ? 'block' : 'none'; $('loading').textContent = t || ''; };
+
+// ------------------------------------------------------------ start screen
+const fmtRwy = (r, e) => `${e.id || '?'}  ·  ${Math.round(r.len / M_PER_FT).toLocaleString()} × ${Math.round(r.wid / M_PER_FT)} ft  ·  ${(r.surf || '').toLowerCase() || 'surface ?'}  ·  heading ${String(Math.round(e.hdg)).padStart(3, '0')}° true`;
+async function findAirport() {
+  const q = $('where').value.trim(); if (!q) return;
+  status('Looking up ' + q.toUpperCase() + '…'); $('go').disabled = true; $('rwy').disabled = true;
+  try {
+    const a = await lookupAirport(q);
+    if (!a) { status('No US airport matches “' + q + '”. Try an identifier like KHPN.', true); return; }
+    const near = await airportsNear(a.LATITUDE, a.LONGITUDE, 5);
+    const apt = near.find((x) => x.gid === a.GLOBAL_ID) || near.find((x) => x.ident === a.IDENT);
+    if (!apt || !apt.runways.length) { status('Found ' + (a.ICAO_ID || a.IDENT) + ', but the FAA data has no runways for it. Try another airport.', true); return; }
+    S.apt = apt; S.near = near;
+    const icao = apt.icao || (apt.ident.length === 3 ? 'K' + apt.ident : apt.ident);
+    $('apt-info').innerHTML = `<b style="color:var(--fg)">${apt.id}</b> · ${apt.name} · ${apt.city} · elevation ${Math.round(apt.elev).toLocaleString()} ft<div class="metar">Getting weather…</div>`;
+    S.metar = await fetchMetar(icao);
+    const d = S.metar && !S.metar.none ? (S.metar.decoded || null) : null;
+    S.wx = d;
+    $('apt-info').querySelector('.metar').textContent = S.metar && S.metar.raw ? S.metar.raw : 'No current weather report for this field; calm winds and standard pressure.';
+    // runway ends, best headwind first
+    const wind = d && d.wind && d.wind.dir != null ? d.wind : null;
+    const ends = [];
+    apt.runways.forEach((r, ri) => r.ends.forEach((e, ei) => ends.push({ r, ri, ei, e, head: wind ? Math.cos((wind.dir - e.hdg) * Math.PI / 180) * wind.kt : 0 })));
+    ends.sort((a, b) => b.head - a.head || b.r.len - a.r.len);
+    S.rwys = ends;
+    $('rwy').innerHTML = ends.map((x, i) => `<option value="${i}">${fmtRwy(x.r, x.e)}${i === 0 && wind ? '  (into the wind)' : ''}</option>`).join('');
+    $('rwy').disabled = false; $('go').disabled = false; status('');
+    localStorage.setItem('flightsim:where', q);
+  } catch (e) { status('Lookup failed: ' + e.message, true); }
+}
+$('find').onclick = findAirport;
+$('where').addEventListener('keydown', (e) => { if (e.key === 'Enter') findAirport(); });
+$('go').onclick = () => start().catch((e) => { console.error(e); status('Could not start: ' + e.message, true); loading(null); });
+const hashWhere = decodeURIComponent(location.hash.slice(1));
+$('where').value = hashWhere || localStorage.getItem('flightsim:where') || 'KHPN';
+findAirport();
+
+// ------------------------------------------------------------ starting a flight
+async function start() {
+  const pick = S.rwys[+$('rwy').value || 0]; if (!pick) return;
+  $('go').disabled = true;
+  const apt = S.apt, fieldM = apt.elev * M_PER_FT;
+  setOrigin(apt.lat, apt.lon);
+  airports.set(S.near);
+  const d = S.wx;
+  S.atmo = { qnhHpa: d && d.hpa ? d.hpa : 1013.25, tempC: d && d.tempC != null ? d.tempC : null, fieldM };
+  skies.setWeather(d, fieldM);
+  S.windBase = d && d.wind ? { dir: d.wind.dir ?? 0, kt: d.wind.dir == null ? 0 : d.wind.kt, gust: d.wind.gust || null } : { dir: 0, kt: 0, gust: null };
+  S.spawn = { apt, r: pick.r, ei: pick.ei };
+  const sp = lineUp(apt, pick.r, pick.ei);
+  // wait for the ground under the runway
+  $('start').style.display = 'none';
+  const t0 = performance.now();
+  const cam = new THREE.Vector3(sp.x, sp.elevM + 2, sp.z);
+  while (!terrain.readyAt(sp.x, sp.z) && performance.now() - t0 < 30000) {
+    terrain.update(cam); loading('Loading terrain and imagery… ' + terrain.pending() + ' tiles to go');
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  loading(null);
+  newAircraft();
+  S.running = true;
+  // the rest of the world loads while you fly
+  S.areaCenter = { lat: apt.lat, lon: apt.lon };
+  loadArea(apt.lat, apt.lon, apt.elev, true);
+  traffic.start(() => { const ll = toLL(S.ac.pos.x, S.ac.pos.z); return ll; });
+}
+function newAircraft() {
+  const def = AIRCRAFT[S.kind], ac = new Aircraft(def.cfg);
+  ac.ground = (x, z) => { const h = terrain.heightAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: airports.surfaceAt(x, z) }; };
+  ac.wind = windAt; ac.wx = S.atmo;
+  const sp = lineUp(S.spawn.apt, S.spawn.r, S.spawn.ei);
+  const h = terrain.heightAt(sp.x, sp.z);
+  ac.place(sp.x, h == null ? sp.elevM : h, sp.z, sp.hdg);
+  ac.ctl.parking = true;
+  input.throttle = 0; input.trim = 0.15; input.flaps = 1; input.parking = true; input.axes.pitch = input.axes.roll = input.axes.yaw = 0;
+  if (S.model) scene.remove(S.model);
+  S.model = def.model(); scene.add(S.model);
+  S.ac = ac; S.def = def; S.chase = null;
+}
+async function loadArea(lat, lon, refFt, first) {
+  if (S.areaBusy) return; S.areaBusy = true;
+  try {
+    const [apts] = await Promise.all([
+      airports.loadAround(lat, lon, 70).catch((e) => { console.warn('airports', e); return []; }),
+      airspace.loadAround(lat, lon, refFt, 120).catch((e) => console.warn('airspace', e)),
+    ]);
+    S.areaCenter = { lat, lon };
+  } finally { S.areaBusy = false; }
+}
+
+// ------------------------------------------------------------ wind: METAR surface wind, stronger with height, with gusts
+let gustPhase = 0;
+function windAt(p) {
+  const w = S.windBase; if (!w || !w.kt) return [0, 0, 0];
+  const agl = Math.max(1, p.y - (S.spawn ? S.spawn.apt.elev * M_PER_FT : 0));
+  let kt = w.kt * Math.min(1.6, Math.pow(agl / 10, 0.143));
+  if (w.gust) kt += (w.gust - w.kt) * Math.max(0, Math.sin(gustPhase * 0.7) * Math.sin(gustPhase * 0.31 + 1));
+  const to = (w.dir + 180) * Math.PI / 180, ms = kt * KT;
+  return [Math.sin(to) * ms, 0, -Math.cos(to) * ms];
+}
+
+// ------------------------------------------------------------ keys
+function handleKeys() {
+  for (const p of input.takePresses()) {
+    switch (p.code) {
+      case 'KeyF': input.flaps = p.shift ? Math.max(0, input.flaps - 1) : Math.min(S.def.cfg.aero.flaps.length - 1, input.flaps + 1); break;
+      case 'KeyV': S.view = S.view === 'cockpit' ? 'chase' : 'cockpit'; input.look.yaw = input.look.pitch = 0; S.chase = null; break;
+      case 'Space': S.paused = !S.paused; break;
+      case 'KeyP': input.parking = !input.parking; break;
+      case 'KeyA': airspace.visible = !airspace.visible; airspace.group.visible = airspace.visible; break;
+      case 'KeyT': traffic.visible = !traffic.visible; break;
+      case 'KeyR': newAircraft(); S.paused = false; break;
+      case 'KeyH': $('help').classList.toggle('on'); break;
+    }
+  }
+}
+
+// ------------------------------------------------------------ frame
+const clock = { last: performance.now(), terr: 0, air: 0 };
+const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), eul = new THREE.Euler();
+let hudState = null;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - clock.last) / 1000); clock.last = now;
+  if (!S.running) { renderer.render(scene, camera); return; }
+  const ac = S.ac;
+  input.update(dt); handleKeys();
+  // controls -> aircraft
+  Object.assign(ac.ctl, { pitch: input.axes.pitch, roll: input.axes.roll, yaw: input.axes.yaw, throttle: input.throttle, flaps: input.flaps, brakes: input.brakes, parking: input.parking, trim: input.trim });
+  if (!S.paused && !ac.crashed) {
+    gustPhase += dt;
+    const n = Math.ceil(dt / (1 / 240)), h = dt / n;
+    for (let i = 0; i < n; i++) ac.step(h);
+  }
+  // floating origin: re-center when far from it
+  if (Math.hypot(ac.pos.x, ac.pos.z) > 25000) {
+    const ll = toLL(ac.pos.x, ac.pos.z);
+    setOrigin(ll.lat, ll.lon);
+    const [x, z] = toXZ(ll.lat, ll.lon); ac.pos.x = x; ac.pos.z = z;
+    S.chase = null;
+  }
+  // more of the world when far from where it was loaded
+  const ll = toLL(ac.pos.x, ac.pos.z);
+  if (S.areaCenter && !S.areaBusy) {
+    const [cx, cz] = toXZ(S.areaCenter.lat, S.areaCenter.lon);
+    if (Math.hypot(ac.pos.x - cx, ac.pos.z - cz) > 40000) { const nearest = airports.nearest(ac.pos.x, ac.pos.z); loadArea(ll.lat, ll.lon, nearest ? nearest.apt.elev : S.spawn.apt.elev); }
+  }
+  // model and camera
+  S.model.position.copy(ac.pos); S.model.quaternion.copy(ac.quat);
+  if (S.model.userData.prop) S.model.userData.prop.rotation.z += dt * (8 + 180 * ac.eng.n);
+  placeCamera(dt);
+  skies.follow(camera.position);
+  clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
+  traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
+  clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
+  renderer.render(scene, camera);
+  hud.draw(instruments(ll), dt);
+}
+function placeCamera(dt) {
+  const ac = S.ac;
+  const inside = S.view === 'cockpit';
+  for (const m of S.model.children) { if (m.userData.exterior) m.visible = !inside; if (m.userData.interior) m.visible = inside && ac.eng.n > 0.05; }
+  if (inside) {
+    const eye = tmpV.set(...S.def.cfg.eye).applyQuaternion(ac.quat).add(ac.pos);
+    camera.position.copy(eye);
+    eul.set(input.look.pitch - 0.08, input.look.yaw, 0, 'YXZ');
+    camera.quaternion.copy(ac.quat).multiply(tmpQ.setFromEuler(eul));
+    camera.near = 0.25;
+  } else {
+    const f = ac.forward(new THREE.Vector3()); const hdg = Math.atan2(f.x, -f.z);
+    const yaw = hdg + Math.PI + input.look.yaw, dist = 16, up = 4 + input.look.pitch * 10;
+    const want = new THREE.Vector3(ac.pos.x + Math.sin(yaw) * dist, ac.pos.y + up, ac.pos.z - Math.cos(yaw) * dist);
+    if (!S.chase) S.chase = want.clone(); else S.chase.lerp(want, 1 - Math.exp(-dt * 4));
+    const g = terrain.heightAt(S.chase.x, S.chase.z); if (g != null && S.chase.y < g + 2) S.chase.y = g + 2;
+    camera.position.copy(S.chase); camera.up.set(0, 1, 0); camera.lookAt(ac.pos.x, ac.pos.y + 1, ac.pos.z);
+    camera.near = 0.5;
+  }
+  camera.updateProjectionMatrix();
+}
+
+// ------------------------------------------------------------ instrument readings
+function instruments(ll) {
+  const ac = S.ac, o = ac.out, cfg = S.def.cfg;
+  const f = ac.forward(new THREE.Vector3()), right = new THREE.Vector3(1, 0, 0).applyQuaternion(ac.quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(ac.quat);
+  const pitch = Math.asin(Math.max(-1, Math.min(1, f.y)));
+  const bank = Math.atan2(right.y, up.y);
+  const hdg = (Math.atan2(f.x, -f.z) * R2D + 360) % 360;
+  const gs = Math.hypot(ac.vel.x, ac.vel.z) / KT;
+  const trk = gs > 2 ? (Math.atan2(ac.vel.x, -ac.vel.z) * R2D + 360) % 360 : hdg;
+  const qi = ac.quat.clone().invert(), vb = ac.vel.clone().applyQuaternion(qi);
+  const atm = atmosphere(ac.pos.y, S.atmo);
+  const w = windAt(ac.pos), wkt = Math.hypot(w[0], w[2]) / KT;
+  const e = cfg.engine, n = ac.eng.n;
+  const rpm = e.rpmIdle + (e.rpmMax - e.rpmIdle) * Math.min(1, n * 1.8 + o.ias / 160);
+  const pIn = atm.p / 100 / HPA_PER_INHG;
+  const agl = (ac.pos.y - (ac.ground ? ac.ground(ac.pos.x, ac.pos.z).h : 0)) / M_PER_FT - 3.5;
+  const flaps = cfg.aero.flaps;
+  // airspace pills
+  const st = S.status, pills = [];
+  if (st) {
+    for (const v of st.inside.slice(0, 3)) pills.push({ text: (v.layer === 'TFR' ? 'IN TFR ' + v.tfr.id : v.layer === 'PR' ? 'IN ' + v.name : v.sub + ' · ' + v.name) + '  ' + v.lo.tag + '–' + v.hi.tag, color: COLORS[v.layer], warn: v.layer === 'TFR' || v.layer === 'PR' });
+    if (!st.inside.some((v) => ['B', 'C', 'D', 'E'].includes(v.layer))) pills.unshift({ text: st.classA ? 'Class A (IFR only)' : 'Class E / G', color: '#9fb3c8' });
+    if (st.ahead) pills.push({ text: 'Entering ' + (st.ahead.v.layer === 'TFR' ? 'TFR ' + st.ahead.v.tfr.id : st.ahead.v.sub + ' · ' + st.ahead.v.name) + ' in ' + st.ahead.s + ' s', color: COLORS[st.ahead.v.layer], warn: ['TFR', 'PR', 'B'].includes(st.ahead.v.layer) });
+  }
+  // top-left info
+  const near = airports.nearest(ac.pos.x, ac.pos.z);
+  const info = [S.spawn.apt.id + ' · ' + S.spawn.apt.name + ' · runway ' + (S.spawn.r.ends[S.spawn.ei].id || '')];
+  if (S.metar && S.metar.raw) info.push(S.metar.raw.length > 80 ? S.metar.raw.slice(0, 80) + '…' : S.metar.raw);
+  if (near) info.push('Nearest ' + near.apt.id + ' ' + (near.dist / 1852).toFixed(1) + ' nm · ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3) + (traffic.err ? ' · traffic: ' + traffic.err : ''));
+  const t = traffic.alert;
+  return {
+    pitch, bank, hdg, trk, gs, ias: o.ias / KT || 0, altFt: ac.pos.y / M_PER_FT, vs: ac.vel.y / M_PER_FT * 60,
+    baro: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, slip: -o.beta || 0, alpha: o.alpha || 0,
+    fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)),
+    speedBands: S.def.bands, rpm, map: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, throttle: input.throttle,
+    flapName: flaps[Math.round(ac.flapPos)].name, flapMoving: Math.abs(ac.flapPos - input.flaps) > 0.01, trim: input.trim, brakes: input.brakes, parking: input.parking,
+    wind: wkt >= 0.5 ? { dir: S.windBase.dir, kt: wkt } : null, oat: atm.T - 273.15, g: o.load || 1, agl, stall: o.stall && !ac.onGround,
+    overspeed: o.ias / KT > cfg.limits.vne, airspace: pills, info,
+    traffic: t ? `${(t.a.cs || t.a.hex).toUpperCase()} ${Math.round((((t.brg * R2D - hdg) % 360) + 360) % 360 / 30) || 12} o'clock ${(t.dist / 1852).toFixed(1)} nm ${t.dy >= 0 ? 'above' : 'below'}` : null,
+    paused: S.paused, crashed: ac.crashed, parkingHint: input.parking && input.throttle > 0.15,
+  };
+}
+requestAnimationFrame(frame);
+// for debugging from the browser console
+window.flightsim = { S, scene, camera, terrain, airports, airspace, traffic, input };
