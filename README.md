@@ -110,6 +110,10 @@ python3 -m http.server 8000
 Links use root-relative paths (`/tools/...`), so open the site through a local server
 rather than double-clicking the files.
 
+## Manifesto
+
+I build every project by the principles in my personal manifesto on privacy, freedom, transparency and authenticity. Every tool and game on this site runs in your browser with no accounts, trackers or ads, and the site publishes the manifesto at [/manifesto/](https://bradploeger.com/manifesto/). Read the full text in [MANIFESTO.md](MANIFESTO.md) or at [bradploeger.com/manifesto](https://bradploeger.com/manifesto/).
+
 ## License and policies
 
 Content and code here are [CC BY 4.0](LICENSE.md) unless noted. The site's [privacy policy](https://bradploeger.com/privacy/) and [terms of use](https://bradploeger.com/terms/) live in `privacy/` and `terms/`; keep them in step with each project's own privacy note and disclaimers when either changes.
