@@ -143,17 +143,24 @@ export class Radios {
     if (key === (this.speaking && this.speaking.key)) return;
     speechSynthesis.cancel(); this.speaking = null;
     if (!want) return;
+    // (speaking right after cancel() can clip the start in Chrome, so the loop waits a moment first)
     const sp = this.speaking = { key, stop: false };
     const loop = async () => {
+      await new Promise((r) => setTimeout(r, 250));
       while (this.speaking === sp) {
         const text = await this.broadcastText(want, metarFor);
         if (this.speaking !== sp) return;
-        await new Promise((res) => {
-          const u = new SpeechSynthesisUtterance(text); u.rate = 1.08; u.pitch = 0.95;
-          const v = speechSynthesis.getVoices().find((x) => /en-US/i.test(x.lang) && /male|david|alex|daniel|fred/i.test(x.name)) || speechSynthesis.getVoices().find((x) => /^en/i.test(x.lang));
-          if (v) u.voice = v;
-          u.onend = u.onerror = res; speechSynthesis.speak(u);
-        });
+        // one utterance per sentence: some voices clip or drop words in long utterances, and Chrome stops long ones
+        const voices = speechSynthesis.getVoices();
+        const v = voices.find((x) => /en-US/i.test(x.lang) && /male|david|alex|daniel|fred/i.test(x.name)) || voices.find((x) => /^en/i.test(x.lang));
+        for (const sentence of text.split(/(?<=\.)\s+/)) {
+          if (this.speaking !== sp) return;
+          await new Promise((res) => {
+            const u = new SpeechSynthesisUtterance(sentence); u.rate = 1.05; u.pitch = 0.95;
+            if (v) u.voice = v;
+            u.onend = u.onerror = res; speechSynthesis.speak(u);
+          });
+        }
         await new Promise((r) => setTimeout(r, 2500));
       }
     };
