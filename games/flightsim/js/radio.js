@@ -5,15 +5,13 @@ import { airportFrequencies, fmtMHz } from '../../../tools/airspace/core/frequen
 import { navaidsNear } from '../../../tools/airspace/core/navaids.js';
 import { fetchMetar, fetchDatis } from '../../../tools/airspace/core/weather.js';
 import { toXZ, toLL } from './world.js';
+import { PHON, digits, spokenDatis, spokenMetar } from './atis.js';
 
 const M_PER_FT = 0.3048, NM = 1852, R2D = 180 / Math.PI;
 const norm360 = (a) => ((a % 360) + 360) % 360, norm180 = (a) => ((a + 540) % 360) - 180;
 const sameMHz = (a, b) => Math.abs(a - b) < 0.004;
 // line-of-sight range in nm between two heights (ft) over a smooth earth, plus some refraction
 const losNm = (hFt1, hFt2) => 1.23 * (Math.sqrt(Math.max(0, hFt1)) + Math.sqrt(Math.max(0, hFt2)));
-const PHON = 'Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu'.split(' ');
-const DIG = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
-const digits = (s) => String(s).split('').map((c) => /\d/.test(c) ? DIG[+c] : c === '.' ? 'point' : c).join(' ');
 
 export class Radios {
   constructor() {
@@ -178,7 +176,7 @@ export class Radios {
     const letter = PHON[(t.getUTCHours() + (t.getUTCDate() * 3)) % 26];
     const parts = [];
     parts.push(row.kind === 'ATIS' ? `${name} information ${letter}, ${digits(String(t.getUTCHours()).padStart(2, '0') + '5' + '6')} zulu.` : `${name} automated weather observation, ${digits(String(t.getUTCHours()).padStart(2, '0') + '5' + '6')} zulu.`);
-    parts.push(...weatherWords(d));
+    parts.push(spokenMetar(m.raw));
     if (row.kind === 'ATIS') {
       const rw = metarFor ? metarFor(apt, d) : null;
       if (rw) parts.push(`Landing and departing runway ${digits(rw.replace(/^0/, '').replace(/L$/, ' left').replace(/R$/, ' right').replace(/C$/, ' center'))}.`);
@@ -186,36 +184,5 @@ export class Radios {
     }
     return parts.join(' ');
   }
-}
-const SKYW = { FEW: 'few clouds', SCT: 'scattered', BKN: 'broken', OVC: 'overcast', VV: 'indefinite ceiling, vertical visibility' };
-const hundreds = (ft) => { const th = Math.floor(ft / 1000), h = Math.round((ft % 1000) / 100); return [th ? digits(th) + ' thousand' : '', h ? digits(h) + ' hundred' : ''].filter(Boolean).join(' '); };
-function weatherWords(d) {
-  const p = [];
-  if (d.wind) p.push(d.wind.kt < 3 ? 'Wind calm.' : `Wind ${d.wind.dir == null ? 'variable' : digits(String(Math.round(d.wind.dir / 10) * 10).padStart(3, '0'))} at ${digits(Math.round(d.wind.kt))}${d.wind.gust ? ', gusts ' + digits(Math.round(d.wind.gust)) : ''}.`);
-  if (d.visMi != null) p.push(`Visibility ${d.visMi >= 10 ? 'one zero' : d.visMi < 1 ? 'less than one' : digits(Math.round(d.visMi * 4) / 4 % 1 ? Math.floor(d.visMi) : Math.round(d.visMi))}.`);
-  if (d.wx.length) p.push(d.wx.join(', ') + '.');
-  if (d.clouds.length) {
-    const c = d.clouds.filter((x) => x.ft != null);
-    if (!c.length) p.push('Sky clear.');
-    let ceilSaid = false;
-    for (const x of c) { const ceil = !ceilSaid && /BKN|OVC|VV/.test(x.amt); if (ceil) ceilSaid = true; p.push(`${ceil ? 'Ceiling ' : ''}${hundreds(x.ft)} ${SKYW[x.amt] || ''}.`); }
-  }
-  if (d.tempC != null) p.push(`Temperature ${d.tempC < 0 ? 'minus ' : ''}${digits(Math.abs(Math.round(d.tempC)))}, dewpoint ${d.dewC != null ? (d.dewC < 0 ? 'minus ' : '') + digits(Math.abs(Math.round(d.dewC))) : 'missing'}.`);
-  if (d.hpa) p.push(`Altimeter ${digits(String(Math.round(d.hpa / 33.8639 * 100)).padStart(4, '0'))}.`);
-  return p;
-}
-// D-ATIS text -> something a speech engine reads well
-const ABBR = { RWY: 'runway', RWYS: 'runways', INFO: 'information', APCH: 'approach', APCHS: 'approaches', DEPG: 'departing', DEP: 'departing', LNDG: 'landing', LDG: 'landing', ARR: 'arrival', ARRS: 'arrivals', ALTM: 'altimeter', ALSTG: 'altimeter setting',
-  VIS: 'visibility', SKY: 'sky', KT: 'knots', CLR: 'clear', BKN: 'broken', OVC: 'overcast', SCT: 'scattered', FEW: 'few', TWY: 'taxiway', TWYS: 'taxiways', CLSD: 'closed', NOTAMS: 'notams', ADVS: 'advise', ADZ: 'advise', CTC: 'contact', FREQ: 'frequency',
-  TEMP: 'temperature', DWPT: 'dewpoint', DEWPT: 'dewpoint', WND: 'wind', VRB: 'variable', BTN: 'between', AND: 'and', ILS: 'I L S', RNAV: 'R NAV', VOR: 'V O R', LOC: 'localizer', GS: 'glide slope', BRAKING: 'braking', ACTION: 'action', RMK: 'remarks', ATIS: 'A tis',
-  L: 'left', R: 'right', C: 'center', HAZ: 'hazardous', WX: 'weather', INFOS: 'information', OUT: 'out', OF: 'of', TFC: 'traffic', PTN: 'portion', SVC: 'service', READBACK: 'readback', HOLD: 'hold', SHORT: 'short', LAHSO: 'land and hold short' };
-function spokenDatis(text) {
-  return String(text).replace(/\.\.\./g, '. ').split(/(\s+|\.|,)/).map((w) => {
-    const u = w.toUpperCase();
-    if (ABBR[u]) return ABBR[u];
-    if (/^\d{3,}$/.test(w)) return digits(w);
-    if (/^\d+(L|R|C)$/.test(u)) return digits(u.slice(0, -1)) + ' ' + ABBR[u.slice(-1)];
-    return w;
-  }).join('');
 }
 export { fmtMHz, norm360, norm180 };

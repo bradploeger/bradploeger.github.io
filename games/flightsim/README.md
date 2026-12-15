@@ -32,8 +32,9 @@ and pitch, axis 2 rudder, axis 3 throttle.
 - Frequencies (`tools/airspace/core/frequencies.js`): ATIS from the FAA open data, everything else from OurAirports.
   Navaids (`tools/airspace/core/navaids.js`): VORs, DMEs and NDBs from the FAA NavaidComponents layer, with magnetic
   variation. Stations are only received within line-of-sight range for your altitude.
-- ATIS/AWOS (`js/radio.js`): the station on a listened COM radio is read aloud by the browser's voice, from the
+- ATIS/AWOS (`js/radio.js`, `js/atis.js`): the station on a listened COM radio is read aloud by the browser's voice, from the
   airport's D-ATIS when it has one, otherwise built from the METAR (information letter, wind, weather, runway in use).
+  The METAR groups are decoded and the abbreviations spelled out, so it reads the way a controller would say it.
   K mutes. A recorded voice for this and for ATC comes later.
 - Navigation on the PFD: VOR course needle with TO/FROM, radial and DME (O / Shift+O turn the course), GPS course
   needle with distance, bearing and time to go, and GPS approaches. The FAA open data has no ILS frequencies, so an
