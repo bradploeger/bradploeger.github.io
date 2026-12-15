@@ -60,6 +60,25 @@ export class Hud {
       const fx = Math.max(-130, Math.min(130, s.fpmX * R2D * ppd)), fy = Math.max(-100, Math.min(100, -s.fpmY * R2D * ppd));
       g.strokeStyle = '#3cff8a'; g.lineWidth = 2; g.beginPath(); g.arc(fx, fy, 7, 0, Math.PI * 2); g.moveTo(fx - 16, fy); g.lineTo(fx - 7, fy); g.moveTo(fx + 7, fy); g.lineTo(fx + 16, fy); g.moveTo(fx, fy - 7); g.lineTo(fx, fy - 14); g.stroke(); g.restore();
     }
+    // ---- course deviation (NAV or GPS) along the bottom of the attitude display, glide path on its right edge
+    if (s.nav) {
+      const n = s.nav, cyb = ay + AH - 36, col = n.src === 'GPS' ? '#e066e4' : '#3cff8a';
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(-110, cyb - 9, 220, 18);
+      g.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) if (i) { g.beginPath(); g.arc(i * 44, cyb, 3, 0, Math.PI * 2); g.fill(); }
+      g.fillRect(-1, cyb - 8, 2, 16);
+      if (n.needle != null) { g.fillStyle = col; g.fillRect(n.needle * 88 - 3, cyb - 8, 6, 16); }
+      else if (n.src !== 'GPS') this.text(g, 'NO SIGNAL', 0, cyb, { size: 11, color: '#ff5b4f', align: 'center' });
+      if (n.toFrom) this.text(g, n.toFrom, 96, cyb, { size: 11, color: col, align: 'center', weight: 700 });
+      if (n.gsNeedle != null) {
+        const gx = ax + AW - 14; g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(gx - 8, ay + AH / 2 - 70, 16, 140);
+        g.fillStyle = '#fff'; for (let i = -2; i <= 2; i++) if (i) { g.beginPath(); g.arc(gx, ay + AH / 2 + i * 28, 3, 0, Math.PI * 2); g.fill(); }
+        const yy = ay + AH / 2 - n.gsNeedle * 56;
+        g.fillStyle = col; g.beginPath(); g.moveTo(gx, yy - 7); g.lineTo(gx + 6, yy); g.lineTo(gx, yy + 7); g.lineTo(gx - 6, yy); g.closePath(); g.fill();
+      }
+      // source and numbers above the display
+      this.box(g, -230, ay - 46, 460, 26, 0.6);
+      this.text(g, n.line, 0, ay - 33, { size: 14, color: col, align: 'center', font: MONO, weight: 600 });
+    }
     // ---- speed tape
     this.tape(g, ax - 86, ay, 76, AH, s.ias, 10, 4, (v) => String(v), s.speedBands, 'left');
     this.text(g, 'IAS KT', ax - 48, ay - 6, { size: 11, color: '#9fb3c8', align: 'center' });
@@ -84,8 +103,8 @@ export class Hud {
       if (h % 30 === 0) { const n = ((h % 360) + 360) % 360; this.text(g, ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' })[n] || String(n / 10), x, hy + 20, { size: 13, align: 'center' }); }
     }
     g.restore();
-    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-26, hy - 22, 52, 22, 4); g.fill(); g.stroke();
-    this.text(g, pad3(s.hdg) + '°', 0, hy - 11, { size: 15, align: 'center', font: MONO, weight: 600 });
+    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(-32, hy - 22, 64, 22, 4); g.fill(); g.stroke();
+    this.text(g, pad3(s.hdg) + '°M', 0, hy - 11, { size: 15, align: 'center', font: MONO, weight: 600 });
     // track bug
     const tx = Math.max(-hw / 2, Math.min(hw / 2, ((s.trk - s.hdg + 540) % 360 - 180) * ppdH));
     g.fillStyle = '#e066e4'; g.beginPath(); g.moveTo(tx, hy + 30); g.lineTo(tx - 5, hy + 22); g.lineTo(tx + 5, hy + 22); g.fill();
@@ -110,10 +129,11 @@ export class Hud {
     rrow('G', s.g.toFixed(1), ry + 56, Math.abs(s.g) > 3.8 ? '#ff5b4f' : '#e6eef8');
     rrow('AGL FT', s.agl < 2500 ? String(Math.round(s.agl / 10) * 10) : '—', ry + 78);
     rrow('AOA', (s.alpha * R2D).toFixed(1) + '°', ry + 100, s.stall ? '#ff5b4f' : '#e6eef8');
+    rrow('XPDR', s.xpdr || '', ry + 122, s.xpdrWarn ? '#ff5b4f' : '#e6eef8');
     if (s.wind && s.wind.kt >= 1) {
-      g.save(); g.translate(rx + 70, ry + 150); g.rotate(((s.wind.dir + 180 - s.hdg) / R2D));
+      g.save(); g.translate(rx + 70, ry + 165); g.rotate(((s.wind.dir + 180 - s.hdg) / R2D));
       g.strokeStyle = '#5fd0ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 18); g.lineTo(0, -18); g.moveTo(-7, -9); g.lineTo(0, -18); g.lineTo(7, -9); g.stroke(); g.restore();
-      this.text(g, 'wind, relative', rx + 70, ry + 180, { size: 11, color: '#9fb3c8', align: 'center' });
+      this.text(g, 'wind, relative', rx + 70, ry + 195, { size: 11, color: '#9fb3c8', align: 'center' });
     }
   }
   tape(g, x, y, w, h, val, step, ppu, fmt, bands, side) {

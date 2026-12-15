@@ -14,6 +14,10 @@ import { Aircraft, KT } from './fdm.js';
 import { atmosphere } from './atmos.js';
 import { sr22Model } from './model.js';
 import SR22 from './aircraft/sr22.js';
+import { Radios, norm360 } from './radio.js';
+import { RadioPanel } from './panel.js';
+import { MovingMap } from './map.js';
+import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
@@ -32,6 +36,9 @@ const traffic = new Traffic(scene);
 const skies = new Skies(scene, renderer);
 const hud = new Hud($('hud'));
 const input = new Input($('scene'));
+const radios = new Radios();
+const map = new MovingMap(); map.c.style.display = 'none';
+let panel = null;
 $('keys').innerHTML = KEYS_HELP.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); hud.resize(); }
 addEventListener('resize', resize); resize();
@@ -104,6 +111,7 @@ async function start() {
   loading(null);
   newAircraft();
   S.running = true;
+  setupRadios(apt);
   // the rest of the world loads while you fly
   S.areaCenter = { lat: apt.lat, lon: apt.lon };
   loadArea(apt.lat, apt.lon, apt.elev, true);
@@ -130,7 +138,63 @@ async function loadArea(lat, lon, refFt, first) {
       airspace.loadAround(lat, lon, refFt, 120).catch((e) => console.warn('airspace', e)),
     ]);
     S.areaCenter = { lat, lon };
+    // frequencies for the nearest airports, and the navaids around
+    const [x0, z0] = toXZ(lat, lon);
+    const near = airports.list.map((a) => { const [x, z] = toXZ(a.lat, a.lon); return { a, d: Math.hypot(x - x0, z - z0) }; }).sort((p, q) => p.d - q.d).slice(0, 14);
+    radios.loadNavaids(lat, lon, 150);
+    for (const { a } of near) await radios.loadAirport(a);
   } finally { S.areaBusy = false; }
+}
+// ------------------------------------------------------------ radios
+async function setupRadios(apt) {
+  if (!panel) panel = new RadioPanel(radios, { directTo, approach, nearby });
+  panel.el.style.display = ''; map.c.style.display = map.on ? 'block' : 'none';
+  const { rows } = await radios.loadAirport(apt);
+  const pick = (re) => (rows.find((r) => re.test(r.kind)) || {}).mhz || 0;
+  radios.com[0].act = pick(/ATIS|AWOS/) || pick(/Tower|CTAF/); radios.com[0].stby = pick(/Ground|CTAF|UNICOM/) || pick(/Tower/);
+  radios.com[1].act = pick(/Tower|CTAF|UNICOM/); radios.com[1].stby = pick(/Approach|Departure/);
+  await radios.loadNavaids(apt.lat, apt.lon, 150);
+  const vors = nearby().navs;
+  if (vors[0]) { radios.nav[0].act = vors[0].n.mhz; radios.nav[0].obs = Math.round(norm360(vors[0].brg + 180 - radios.magvarAt(apt.lat, apt.lon))); }
+  if (vors[1]) radios.nav[1].stby = vors[1].n.mhz;
+  radios.changed();
+}
+// the runway in use for an ATIS: the end most into the wind
+function runwayInUse(apt, d) {
+  if (!apt.runways.length) return null;
+  const w = d && d.wind && d.wind.dir != null ? d.wind : { dir: 0, kt: 0 };
+  let best = null, bs = -Infinity;
+  for (const r of apt.runways) for (const e of r.ends) { const sc = Math.cos((w.dir - e.hdg) / R2D) * w.kt + r.len / 1e5; if (sc > bs) { bs = sc; best = e.id; } }
+  return best;
+}
+function nearby() {
+  const p = S.ac ? S.ac.pos : { x: 0, z: 0 };
+  const apts = [...radios.stations.values()].map((st) => { const [x, z] = toXZ(st.apt.lat, st.apt.lon); return { ...st, nm: Math.hypot(x - p.x, z - p.z) / 1852 }; })
+    .filter((x) => x.nm < 50).sort((a, b) => a.nm - b.nm).slice(0, 10);
+  const navs = radios.navaids.filter((n) => n.mhz && n.kind !== 'NDB').map((n) => { const [x, z] = toXZ(n.lat, n.lon); return { n, nm: Math.hypot(x - p.x, z - p.z) / 1852, brg: Math.atan2(p.x - x, -(p.z - z)) * R2D }; })
+    .filter((x) => x.nm < 90).sort((a, b) => a.nm - b.nm).slice(0, 10);
+  return { apts, navs };
+}
+async function directTo(q) {
+  const id = q.toUpperCase().trim();
+  let apt = airports.list.find((a) => [a.id, a.ident, a.icao].includes(id) || (id.length === 4 && id[0] === 'K' && a.ident === id.slice(1)));
+  if (!apt) {
+    const nav = radios.navaids.find((n) => n.id === id);
+    if (nav) { radios.directTo({ id: nav.id, name: nav.name + ' ' + nav.kind, lat: nav.lat, lon: nav.lon }, S.ac.pos); return true; }
+    try {
+      const a = await lookupAirport(id); if (!a) return false;
+      const list = await airportsNear(a.LATITUDE, a.LONGITUDE, 5);
+      apt = list.find((x) => x.gid === a.GLOBAL_ID) || list[0]; if (!apt) return false;
+      airports.set(list); radios.loadAirport(apt);
+    } catch (e) { return false; }
+  }
+  radios.directTo({ id: apt.id, name: apt.name, lat: apt.lat, lon: apt.lon, elevFt: apt.elev, apt }, S.ac.pos);
+  return true;
+}
+function approach(v) {
+  const wp = radios.gps.wp; if (!wp || !wp.apt) return;
+  const [ri, ei] = v.split('|').map(Number), rw = wp.apt.runways[ri], e = rw && rw.ends[ei]; if (!e) return;
+  radios.directTo({ ...wp, lat: e.at.lat, lon: e.at.lon, approach: { rwy: e.id, hdg: e.hdg } }, S.ac.pos);
 }
 
 // ------------------------------------------------------------ wind: METAR surface wind, stronger with height, with gusts
@@ -156,6 +220,13 @@ function handleKeys() {
       case 'KeyT': traffic.visible = !traffic.visible; break;
       case 'KeyR': newAircraft(); S.paused = false; break;
       case 'KeyH': $('help').classList.toggle('on'); break;
+      case 'KeyN': radios.cdi = ({ GPS: 'NAV1', NAV1: 'NAV2', NAV2: 'GPS' })[radios.cdi]; radios.changed(); break;
+      case 'KeyO': { const i = radios.cdi === 'NAV2' ? 1 : 0; radios.nav[i].obs = norm360(radios.nav[i].obs + (p.shift ? -5 : 5)); radios.changed(); break; }
+      case 'KeyM': map.toggle(); break;
+      case 'KeyZ': map.zoom(-1); break;
+      case 'KeyX': map.zoom(1); break;
+      case 'KeyC': if (panel) panel.toggle(); break;
+      case 'KeyK': radios.muted = !radios.muted; break;
     }
   }
 }
@@ -198,8 +269,11 @@ function frame(now) {
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
+  clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); }
   renderer.render(scene, camera);
-  hud.draw(instruments(ll), dt);
+  const inst = instruments(ll);
+  hud.draw(inst, dt);
+  map.draw(dt, { ac, airspace, airports, radios, traffic, hdgTrue: inst.hdgTrue, gps: true, size: Math.round(Math.min(260, Math.max(180, innerWidth * 0.2))) });
 }
 function placeCamera(dt) {
   const ac = S.ac;
@@ -229,9 +303,10 @@ function instruments(ll) {
   const f = ac.forward(new THREE.Vector3()), right = new THREE.Vector3(1, 0, 0).applyQuaternion(ac.quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(ac.quat);
   const pitch = Math.asin(Math.max(-1, Math.min(1, f.y)));
   const bank = Math.atan2(right.y, up.y);
-  const hdg = (Math.atan2(f.x, -f.z) * R2D + 360) % 360;
+  const hdgTrue = (Math.atan2(f.x, -f.z) * R2D + 360) % 360, magvar = radios.magvarAt(ll.lat, ll.lon);
+  const hdg = norm360(hdgTrue - magvar);
   const gs = Math.hypot(ac.vel.x, ac.vel.z) / KT;
-  const trk = gs > 2 ? (Math.atan2(ac.vel.x, -ac.vel.z) * R2D + 360) % 360 : hdg;
+  const trk = gs > 2 ? norm360(Math.atan2(ac.vel.x, -ac.vel.z) * R2D - magvar) : hdg;
   const qi = ac.quat.clone().invert(), vb = ac.vel.clone().applyQuaternion(qi);
   const atm = atmosphere(ac.pos.y, S.atmo);
   const w = windAt(ac.pos), wkt = Math.hypot(w[0], w[2]) / KT;
@@ -247,6 +322,21 @@ function instruments(ll) {
     if (!st.inside.some((v) => ['B', 'C', 'D', 'E'].includes(v.layer))) pills.unshift({ text: st.classA ? 'Class A (IFR only)' : 'Class E / G', color: '#9fb3c8' });
     if (st.ahead) pills.push({ text: 'Entering ' + (st.ahead.v.layer === 'TFR' ? 'TFR ' + st.ahead.v.tfr.id : st.ahead.v.sub + ' · ' + st.ahead.v.name) + ' in ' + st.ahead.s + ' s', color: COLORS[st.ahead.v.layer], warn: ['TFR', 'PR', 'B'].includes(st.ahead.v.layer) });
   }
+  // transponder: required in Class B and C, inside the Mode C veil and above 10,000 ft
+  const needX = st && (st.inside.some((v) => ['B', 'C', 'VEIL'].includes(v.layer)) || st.ft > 10000);
+  const xpdrWarn = needX && radios.xpdr.mode !== 'ALT';
+  if (xpdrWarn) pills.unshift({ text: 'Transponder required: set ALT', color: '#ff5b4f', warn: true });
+  // course deviation source
+  let nav = null; const fmtT = (s) => s == null ? '--:--' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  if (radios.cdi === 'GPS') {
+    const g = radios.gpsSolution(ac.pos, ac.vel, magvar);
+    nav = g ? { src: 'GPS', needle: g.needle, gsNeedle: g.gsNeedle, line: `GPS ${g.approach ? 'APPR ' + g.id + ' RWY ' + g.approach : g.id}  DTK ${String(Math.round(g.dtk)).padStart(3, '0')}°  ${g.dist.toFixed(1)} NM  ETE ${fmtT(g.ete)}` }
+      : { src: 'GPS', needle: null, line: 'GPS  no destination: type one in the radio panel' };
+  } else {
+    const i = radios.cdi === 'NAV2' ? 1 : 0, r = radios.nav[i], v = radios.navSolution(i, ac.pos);
+    nav = v && v.vor ? { src: radios.cdi, needle: v.needle, toFrom: v.from ? 'FR' : 'TO', line: `${radios.cdi} ${v.id} ${fmtMHz(r.act)}  CRS ${String(Math.round(r.obs)).padStart(3, '0')}°  R-${String(Math.round(v.radial)).padStart(3, '0')}${v.dme != null ? '  DME ' + v.dme.toFixed(1) : ''}` }
+      : { src: radios.cdi, needle: null, line: `${radios.cdi} ${r.act ? fmtMHz(r.act) : '---'}  CRS ${String(Math.round(r.obs)).padStart(3, '0')}°${v && v.dme != null ? '  DME ' + v.dme.toFixed(1) : ''}` };
+  }
   // top-left info
   const near = airports.nearest(ac.pos.x, ac.pos.z);
   const info = [S.spawn.apt.id + ' · ' + S.spawn.apt.name + ' · runway ' + (S.spawn.r.ends[S.spawn.ei].id || '')];
@@ -254,7 +344,7 @@ function instruments(ll) {
   if (near) info.push('Nearest ' + near.apt.id + ' ' + (near.dist / 1852).toFixed(1) + ' nm · ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3) + (traffic.err ? ' · traffic: ' + traffic.err : ''));
   const t = traffic.alert;
   return {
-    pitch, bank, hdg, trk, gs, ias: o.ias / KT || 0, altFt: ac.pos.y / M_PER_FT, vs: ac.vel.y / M_PER_FT * 60,
+    pitch, bank, hdg, hdgTrue, trk, gs, nav, xpdr: radios.xpdr.code + ' ' + radios.xpdr.mode, xpdrWarn, ias: o.ias / KT || 0, altFt: ac.pos.y / M_PER_FT, vs: ac.vel.y / M_PER_FT * 60,
     baro: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, slip: -o.beta || 0, alpha: o.alpha || 0,
     fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)),
     speedBands: S.def.bands, rpm, map: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, throttle: input.throttle,
@@ -267,4 +357,4 @@ function instruments(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, scene, camera, terrain, airports, airspace, traffic, input };
+window.flightsim = { S, scene, camera, terrain, airports, airspace, traffic, input, radios, map };

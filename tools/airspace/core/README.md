@@ -11,3 +11,5 @@ with no build step. The viewer page still carries its own copy of this logic; it
 | `tfr.js` | TFRs from the TFR relay (with the repo copy as fallback) as airspace volumes |
 | `weather.js` | METAR and D-ATIS through the TFR worker (weather.gov fallback), METAR decoder |
 | `traffic.js` | Live ADS-B traffic from the forecaster feed |
+| `frequencies.js` | Airport frequencies: FAA ATIS plus OurAirports tower, ground, CTAF, AWOS and more |
+| `navaids.js` | VORs, DMEs and NDBs near a point (FAA NavaidComponents) |
