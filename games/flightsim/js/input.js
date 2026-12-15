@@ -4,7 +4,7 @@ export const KEYS_HELP = [
   ['↑ / ↓', 'Nose down / up (elevator)'], ['← / →', 'Roll left / right (ailerons)'], ['Q / E', 'Rudder left / right (and nosewheel)'],
   ['+ / −  or  PgUp / PgDn', 'Throttle up / down'], ['F / Shift+F', 'Flaps down / up a notch'], ['[ / ]', 'Trim nose down / up'],
   ['B (hold)', 'Brakes'], ['P', 'Parking brake'], ['V', 'Cockpit / chase view'], ['Drag mouse', 'Look around'],
-  ['C', 'Show or hide the radio panel'], ['N', 'CDI source: GPS, NAV1, NAV2'], ['O / Shift+O', 'Course (OBS) +5° / −5°'], ['M', 'Moving map'], ['Z / X', 'Map zoom in / out'], ['K', 'Mute ATIS audio'],
+  ['C', 'Show or hide the radio panel'], ['N', 'CDI source: GPS, NAV1, NAV2'], ['O / Shift+O', 'Course (OBS) +5° / −5°'], ['M', 'Moving map'], ['Z / X', 'Map zoom in / out'], ['K', 'Mute ATIS audio'], ['I', 'Instrument overlay in the cockpit view'],
   ['Space', 'Pause'], ['A', 'Show or hide airspace'], ['T', 'Show or hide traffic'], ['R', 'Restart on the runway'], ['H', 'This help'],
 ];
 

@@ -13,8 +13,8 @@ import { Input, KEYS_HELP } from './input.js';
 import { KT } from './fdm.js';
 import { createDynamics } from './sim/dynamics.js';
 import { atmosphere } from './atmos.js';
-import { sr22Model } from './model.js';
-import SR22 from './aircraft/sr22.js';
+import { AIRCRAFT, AIRCRAFT_LIST } from './aircraft/index.js';
+import { Cockpit } from './cockpit/cockpit.js';
 import { Radios, norm360 } from './radio.js';
 import { RadioPanel } from './panel.js';
 import { MovingMap } from './map.js';
@@ -23,7 +23,6 @@ import { newState, ecef } from './sim/state.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
-const AIRCRAFT = { SR22: { cfg: SR22, model: sr22Model, bands: [[60, 110, '#e8e8e8'], [70, 176, '#3ccf6e'], [176, 205, '#e8c83a'], [205, 400, '#e5675a']] } };
 
 // ------------------------------------------------------------ renderer and scene
 const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
@@ -48,7 +47,7 @@ addEventListener('resize', resize); resize();
 camera.position.set(0, 1500, 0); camera.lookAt(1000, 1400, -3000);
 
 // ------------------------------------------------------------ state
-const S = { apt: null, rwys: [], metar: null, wx: null, ac: null, model: null, kind: 'SR22', spawn: null, view: 'cockpit', paused: false, running: false,
+const S = { apt: null, rwys: [], metar: null, wx: null, ac: null, model: null, kind: AIRCRAFT[localStorage.getItem('flightsim:aircraft')] ? localStorage.getItem('flightsim:aircraft') : 'C150', config: null, cockpit: null, overlay: false, spawn: null, view: 'cockpit', paused: false, running: false,
   areaCenter: null, areaBusy: false, status: null, statusAt: 0, chase: null, help: false };
 const status = (t, err) => { $('status').textContent = t || ''; $('status').style.color = err ? 'var(--bad)' : 'var(--warn)'; };
 const loading = (t) => { $('loading').style.display = t ? 'block' : 'none'; $('loading').textContent = t || ''; };
@@ -82,6 +81,18 @@ async function findAirport() {
     localStorage.setItem('flightsim:where', q);
   } catch (e) { status('Lookup failed: ' + e.message, true); }
 }
+// the hangar: aircraft and their panel configurations
+const SOON = [['Bell 206 JetRanger', 'Coming in milestone 4'], ['Citation CJ4', 'Coming in milestone 3'], ['Boeing 737 MAX 8', 'Coming in milestone 3'], ['Lockheed SR-71', 'Coming in milestone 5']];
+function hangar() {
+  $('aircraft').innerHTML = AIRCRAFT_LIST.map((id) => `<button data-id="${id}" aria-pressed="${id === S.kind}">${AIRCRAFT[id].name}<small>${AIRCRAFT[id].sub}</small></button>`).join('')
+    + SOON.map(([n, w]) => `<button disabled>${n}<small>${w}</small></button>`).join('');
+  const def = AIRCRAFT[S.kind], saved = localStorage.getItem('flightsim:config:' + S.kind);
+  $('config').innerHTML = def.configs.map((c) => `<option value="${c.id}"${c.id === saved ? ' selected' : ''}>${c.name}</option>`).join('');
+  S.config = $('config').value;
+}
+$('aircraft').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (!b) return; S.kind = b.dataset.id; localStorage.setItem('flightsim:aircraft', S.kind); hangar(); });
+$('config').addEventListener('change', () => { S.config = $('config').value; localStorage.setItem('flightsim:config:' + S.kind, S.config); });
+hangar();
 $('find').onclick = findAirport;
 $('where').addEventListener('keydown', (e) => { if (e.key === 'Enter') findAirport(); });
 $('go').onclick = () => start().catch((e) => { console.error(e); status('Could not start: ' + e.message, true); loading(null); });
@@ -120,7 +131,7 @@ async function start() {
   traffic.start(() => { const ll = toLL(S.ac.pos.x, S.ac.pos.z); return ll; });
 }
 function newAircraft() {
-  const def = AIRCRAFT[S.kind], ac = createDynamics(def.cfg);
+  const def = AIRCRAFT[S.kind], ac = createDynamics(def.fdm);
   ac.ground = (x, z) => { const h = terrain.heightAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: airports.surfaceAt(x, z) }; };
   ac.wind = windAt; ac.wx = S.atmo;
   const sp = lineUp(S.spawn.apt, S.spawn.r, S.spawn.ei);
@@ -130,6 +141,10 @@ function newAircraft() {
   input.throttle = 0; input.trim = 0.15; input.flaps = 1; input.parking = true; input.axes.pitch = input.axes.roll = input.axes.yaw = 0;
   if (S.model) scene.remove(S.model);
   S.model = def.model(); scene.add(S.model);
+  // the cockpit for the chosen panel configuration
+  const cfgId = S.config || localStorage.getItem('flightsim:config:' + def.id), conf = def.configs.find((c) => c.id === cfgId) || def.configs[0];
+  if (S.cockpit) scene.remove(S.cockpit.group);
+  S.cockpit = new Cockpit(def, conf); scene.add(S.cockpit.group); S.configName = conf.name;
   S.ac = ac; S.def = def; S.chase = null;
 }
 async function loadArea(lat, lon, refFt, first) {
@@ -214,7 +229,7 @@ function windAt(p) {
 function handleKeys() {
   for (const p of input.takePresses()) {
     switch (p.code) {
-      case 'KeyF': input.flaps = p.shift ? Math.max(0, input.flaps - 1) : Math.min(S.def.cfg.aero.flaps.length - 1, input.flaps + 1); break;
+      case 'KeyF': input.flaps = p.shift ? Math.max(0, input.flaps - 1) : Math.min(S.def.fdm.aero.flaps.length - 1, input.flaps + 1); break;
       case 'KeyV': S.view = S.view === 'cockpit' ? 'chase' : 'cockpit'; input.look.yaw = input.look.pitch = 0; S.chase = null; break;
       case 'Space': S.paused = !S.paused; break;
       case 'KeyP': input.parking = !input.parking; break;
@@ -229,6 +244,7 @@ function handleKeys() {
       case 'KeyX': map.zoom(1); break;
       case 'KeyC': if (panel) panel.toggle(); break;
       case 'KeyK': radios.muted = !radios.muted; break;
+      case 'KeyI': S.overlay = !S.overlay; break;
     }
   }
 }
@@ -272,10 +288,13 @@ function frame(now) {
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
   clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); }
-  renderer.render(scene, camera);
   const inst = buildState(ll);
   inst.t += dt;
-  hud.draw(inst, dt);
+  const inside = S.view === 'cockpit';
+  S.cockpit.group.visible = inside;
+  if (inside) { S.cockpit.group.position.copy(ac.pos); S.cockpit.group.quaternion.copy(ac.quat); S.cockpit.update(inst, { ac, airspace, airports, radios, traffic, mapRange: map.range }, dt); }
+  renderer.render(scene, camera);
+  hud.draw(inst, dt, { strip: !inside || S.overlay });
   map.draw(dt, { ac, airspace, airports, radios, traffic, hdgTrue: inst.att.hdgTrue, gps: true, size: Math.round(Math.min(260, Math.max(180, innerWidth * 0.2))) });
 }
 function placeCamera(dt) {
@@ -283,11 +302,11 @@ function placeCamera(dt) {
   const inside = S.view === 'cockpit';
   for (const m of S.model.children) { if (m.userData.exterior) m.visible = !inside; if (m.userData.interior) m.visible = inside && ac.eng.n > 0.05; }
   if (inside) {
-    const eye = tmpV.set(...S.def.cfg.eye).applyQuaternion(ac.quat).add(ac.pos);
+    const eye = tmpV.set(...S.def.fdm.eye).applyQuaternion(ac.quat).add(ac.pos);
     camera.position.copy(eye);
-    eul.set(input.look.pitch - 0.08, input.look.yaw, 0, 'YXZ');
+    eul.set(input.look.pitch - (S.overlay ? 0.08 : (S.def.cockpit.viewPitch ?? 0.14)), input.look.yaw, 0, 'YXZ');
     camera.quaternion.copy(ac.quat).multiply(tmpQ.setFromEuler(eul));
-    camera.near = 0.25;
+    camera.near = 0.03;
   } else {
     const f = ac.forward(new THREE.Vector3()); const hdg = Math.atan2(f.x, -f.z);
     const yaw = hdg + Math.PI + input.look.yaw, dist = 16, up = 4 + input.look.pitch * 10;
@@ -302,7 +321,7 @@ function placeCamera(dt) {
 
 // ------------------------------------------------------------ instrument readings
 function buildState(ll) {
-  const ac = S.ac, o = ac.out, cfg = S.def.cfg;
+  const ac = S.ac, o = ac.out, cfg = S.def.fdm;
   const f = ac.forward(new THREE.Vector3()), right = new THREE.Vector3(1, 0, 0).applyQuaternion(ac.quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(ac.quat);
   const pitch = Math.asin(Math.max(-1, Math.min(1, f.y)));
   const bank = Math.atan2(right.y, up.y);
@@ -364,4 +383,4 @@ function buildState(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, AIRCRAFT, scene, camera, terrain, airports, airspace, traffic, input, radios, map };

@@ -91,13 +91,9 @@ canvas#map { position: fixed; right: 10px; top: 46px; z-index: 2; }
   <label for="rwy">Runway</label>
   <select id="rwy" disabled><option>Find an airport first</option></select>
   <label>Aircraft</label>
-  <div class="ac" id="aircraft">
-    <button data-id="SR22" aria-pressed="true">Cirrus SR22<small>Piston single</small></button>
-    <button disabled>Bell 206 JetRanger<small>Coming in milestone 4</small></button>
-    <button disabled>Citation CJ4<small>Coming in milestone 3</small></button>
-    <button disabled>Boeing 737 MAX 8<small>Coming in milestone 3</small></button>
-    <button disabled>Lockheed SR-71<small>Coming in milestone 5</small></button>
-  </div>
+  <div class="ac" id="aircraft"></div>
+  <label for="config">Panel</label>
+  <select id="config"></select>
   <button class="primary" id="go" disabled>Fly</button>
   <div id="status"></div>
   <div class="credit">Airspace, airports and runways: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA AIS open data</a>. Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles on AWS</a>. Imagery: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>. Traffic: community ADS-B feeds via <a href="https://github.com/bradploeger/aircraft-position-forecaster" target="_blank" rel="noopener">the position forecaster</a>. Weather: aviationweather.gov / weather.gov. Not for real-world navigation.</div>

@@ -46,6 +46,23 @@ and pitch, axis 2 rudder, axis 3 throttle.
 - Moving map (`js/map.js`, M hides it, Z/X zoom): north up, airspace, airports and runways, VORs, traffic and the GPS
   course.
 
+## Milestone 2.5: modular aircraft
+
+- One sim state (`js/sim/state.js`, versioned): position (lat/lon, altitude and Earth-centred XYZ), attitude, air data,
+  engines, systems, controls, nav and radios. The flight model writes it once a frame; everything else only reads it.
+- Flight dynamics are pluggable (`js/sim/dynamics.js`), chosen by the aircraft's `kind`. Fixed wing today; rotorcraft,
+  gliders and spacecraft get their own entries later without touching instruments or cockpits.
+- Instruments are a library (`js/instruments/`): round gauges (airspeed, attitude, altimeter, turn coordinator, heading,
+  vertical speed, tach, CDI) and glass screens (PFD, MFD with map and engine strip). Each one draws the sim state into
+  its own canvas. Original designs, not copies of any maker's avionics.
+- Aircraft packages (`js/aircraft/index.js`) name a flight model, an exterior, a cockpit (interior, panel slots,
+  controls) and the panel configurations a player can pick. A configuration fills slots with instruments, or replaces a
+  group of slots with one screen (the Cessna 150's six-pack becomes a glass PFD).
+- The cockpit (`js/cockpit/`) frames the view with posts, roof, doors and the cowling, shows the panel with live
+  instruments, and moves the controls with the pilot's hands on them: side yoke in the SR22, control wheel in the 150.
+  I brings back the full-screen instrument overlay on top of the cockpit.
+- New aircraft: Cessna 150, the free starter, with a six-pack or a glass retrofit (pick it under Panel in the hangar).
+
 ## Coming next
 
 The Citation CJ4 and 737 MAX 8, the Bell 206, the SR-71, and ATC with a recorded voice.

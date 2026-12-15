@@ -28,6 +28,5 @@ export default {
   hardPoints: [{ name: 'Propeller strike', pos: [0, -0.86, -2.4] }, { name: 'Left wingtip strike', pos: [-5.8, -0.55, 0.25] }, { name: 'Right wingtip strike', pos: [5.8, -0.55, 0.25] },
     { name: 'Tail strike', pos: [0, 0.1, 5.2], bump: true }, { name: 'Crashed (inverted)', pos: [0, 1.2, 0] }],
   limits: { vs0: 60, vs1: 70, vfe: 110, vno: 176, vne: 205, vr: 72, vy: 101, maxGearKt: null, ceilingFt: 17500 },
-  eye: [0, 0.55, -0.35],
-  panel: 'glass',
+  eye: [-0.27, 0.55, -0.35],
 };
