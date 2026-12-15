@@ -45,20 +45,10 @@ export class Aircraft {
   }
   forward(out = v3()) { return out.set(0, 0, -1).applyQuaternion(this.quat); }
 
-  step(dt) {
-    if (this.crashed) return;
+  // Aerodynamic and propulsive forces and moments in body axes (three style). Writes this.air for the readouts.
+  // Other dynamics modules (rotorcraft) override this and share the gear, contacts and integration.
+  forces(dt) {
     const c = this.cfg, A = c.aero, W = c.wing, T = this._t, ctl = this.ctl;
-    // ---- actuators
-    const flapTarget = Math.round(ctl.flaps);
-    this.flapPos += Math.sign(flapTarget - this.flapPos) * Math.min(Math.abs(flapTarget - this.flapPos), dt / 4);   // ~4 s per notch
-    const thr = this.eng.running ? ctl.throttle : 0;
-    this.eng.n += (thr - this.eng.n) * Math.min(1, dt / c.engine.spool);
-    if (c.retract) {   // retractable gear: about retract.time seconds each way, and it will not retract with weight on the wheels
-      const want = ctl.gear ? 1 : (this.onGround ? this.gearPos : 0);
-      this.gearPos += Math.sign(want - this.gearPos) * Math.min(Math.abs(want - this.gearPos), dt / (c.retract.time || 7));
-    }
-    this.spoilerPos += Math.sign(ctl.spoilers - this.spoilerPos) * Math.min(Math.abs(ctl.spoilers - this.spoilerPos), dt / 1.5);
-
     // ---- air data
     const atm = atmosphere(this.pos.y, this.wx);
     const wv = this.wind(this.pos);
@@ -130,6 +120,27 @@ export class Aircraft {
     Fb.z -= thrust;
     this.out.thrust = thrust; this.out.power = power;
 
+    this.air = { alpha, beta, V, atm, mach, hAgl, gh, stall: sig > 0.2 || (CLatt > CLmax * 0.92 && V > 5 && !this.onGround) };
+    return { Fb, Mb };
+  }
+
+  step(dt) {
+    if (this.crashed) return;
+    const c = this.cfg, A = c.aero, W = c.wing, T = this._t, ctl = this.ctl;
+    // ---- actuators
+    const flapTarget = Math.round(ctl.flaps);
+    this.flapPos += Math.sign(flapTarget - this.flapPos) * Math.min(Math.abs(flapTarget - this.flapPos), dt / 4);   // ~4 s per notch
+    const thr = this.eng.running ? ctl.throttle : 0;
+    this.eng.n += (thr - this.eng.n) * Math.min(1, dt / c.engine.spool);
+    if (c.retract) {   // retractable gear: about retract.time seconds each way, and it will not retract with weight on the wheels
+      const want = ctl.gear ? 1 : (this.onGround ? this.gearPos : 0);
+      this.gearPos += Math.sign(want - this.gearPos) * Math.min(Math.abs(want - this.gearPos), dt / (c.retract.time || 7));
+    }
+    this.spoilerPos += Math.sign(ctl.spoilers - this.spoilerPos) * Math.min(Math.abs(ctl.spoilers - this.spoilerPos), dt / 1.5);
+
+    const { Fb, Mb } = this.forces(dt);
+    const { alpha, beta, V, atm, mach, hAgl, gh } = this.air;
+
     // ---- to world, add gravity
     const Fw = T.b.copy(Fb).applyQuaternion(this.quat);
     Fw.y -= c.mass * G;
@@ -153,7 +164,7 @@ export class Aircraft {
         if (g.steer) { const s = (ctl.tiller || ctl.yaw) * g.steer * Math.max(0.2, 1 - Math.hypot(this.vel.x, this.vel.z) / 40); const cs = Math.cos(s), sn = Math.sin(s); [hx, hz] = [hx * cs - hz * sn, hx * sn + hz * cs]; }
         const sx = -hz, sz = hx;                                   // right of the wheel
         const vl = vp.x * hx + vp.z * hz, vs = vp.x * sx + vp.z * sz;
-        const roll = gr.surface === 'grass' ? 0.07 : 0.015;
+        const roll = g.skid ? 0.4 : gr.surface === 'grass' ? 0.07 : 0.015;   // skids slide, wheels roll
         const brake = g.brake ? Math.max(ctl.brakes, ctl.parking ? 1 : 0) * 0.7 : 0;
         const mu = roll + brake;
         const fl = -mu * N * Math.tanh(vl / 0.15), fs = -0.85 * N * Math.tanh(vs / 0.25);
@@ -196,7 +207,7 @@ export class Aircraft {
     // ---- readouts
     const o = this.out;
     o.alpha = alpha; o.beta = beta; o.tas = V; o.ias = V * Math.sqrt(atm.rho / RHO0); o.mach = mach; o.rho = atm.rho; o.agl = hAgl;
-    o.stall = sig > 0.2 || (CLatt > CLmax * 0.92 && V > 5 && !this.onGround);
+    o.stall = this.air.stall;
     o.flap = this.flapPos; o.n = this.eng.n; o.gear = c.retract ? this.gearPos : 1; o.spoilers = this.spoilerPos;
     if (o.ias / KT > (c.limits.vne || 1e9) * 1.15 && !this.crashed) this.crash('Structural failure (overspeed)');
   }

@@ -176,3 +176,40 @@ export function b38mModel() {
   ], grey, dark);
   return g;
 }
+
+// A low-poly light turbine helicopter in the JetRanger's proportions: rounded cabin, tail boom, two-blade rotor, skids.
+export function b206Model() {
+  const g = new THREE.Group();
+  const paint = lam(0xe9e6df), stripe = lam(0x2a6a3f), glass = lam(0x1a2430), dark = lam(0x222428), metal = lam(0x9a9da1);
+  const cabin = latheBody([[0, -2.15], [0.45, -2.0], [0.72, -1.55], [0.82, -0.8], [0.82, 0.2], [0.7, 0.9], [0.45, 1.3], [0, 1.4]], paint, 16);
+  cabin.scale.set(0.95, 1.15, 1); cabin.position.y = 0.05; g.add(cabin);
+  const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), glass); bubble.scale.set(0.98, 0.9, 1.3); bubble.position.set(0, 0.1, -1.1); bubble.userData.exterior = true; g.add(bubble);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 3.0), stripe); band.position.set(0, -0.45, -0.4); band.userData.exterior = true; g.add(band);
+  // engine fairing and mast
+  const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 1.8), paint); cowl.position.set(0, 0.95, 0.4); g.add(cowl);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), metal); mast.position.set(0, 1.45, 0); g.add(mast);
+  // tail boom, fins, tail rotor
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.3, 5.6, 10), paint); boom.rotation.x = Math.PI / 2; boom.position.set(0, 0.45, 4.0); g.add(boom);
+  const fin = vsurface({ y0: 0.4, z0: 6.7, height: 1.2, root: 0.9, tip: 0.6, sweep: 0.5, t: 0.06 }, paint); g.add(fin);
+  for (const sx of [-1, 1]) g.add(surface(sx, { x0: 0.1, y0: 0.45, z0: 5.0, half: 0.85, root: 0.45, tip: 0.35, t: 0.05 }, paint));
+  const tr = new THREE.Group(); tr.position.set(-0.22, 0.75, 7.1);
+  for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.6, 0.12), dark); const arm = new THREE.Group(); arm.rotation.x = i * Math.PI; b.position.y = 0.4; arm.add(b); tr.add(arm); }
+  g.add(tr); g.userData.tailRotor = tr;
+  // main rotor: two blades on a teetering hub
+  const rotor = new THREE.Group(); rotor.position.set(0, 1.75, 0);
+  for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.04, 4.9), dark); b.position.z = 2.55; const arm = new THREE.Group(); arm.rotation.y = i * Math.PI; arm.add(b); rotor.add(arm); }
+  const hubM = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10), metal); rotor.add(hubM);
+  g.add(rotor); g.userData.rotor = rotor;
+  // skids and cross tubes
+  for (const sx of [-1, 1]) {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.9, 8), metal); skid.rotation.x = Math.PI / 2; skid.position.set(sx * 1.0, -1.21, -0.15); g.add(skid);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.35, 8), metal); tip.position.set(sx * 1.0, -1.1, -1.65); tip.rotation.x = 0.9; g.add(tip);
+  }
+  for (const z of [-1.0, 0.8]) {
+    const a = new THREE.Vector3(-1.0, -1.21, z), b = new THREE.Vector3(1.0, -1.21, z);
+    for (const [p, q] of [[a, new THREE.Vector3(-0.55, -0.6, z)], [new THREE.Vector3(-0.55, -0.6, z), new THREE.Vector3(0.55, -0.6, z)], [new THREE.Vector3(0.55, -0.6, z), b]]) {
+      const L = p.distanceTo(q), m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 8), metal); m.position.copy(p).add(q).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()); g.add(m);
+    }
+  }
+  return g;
+}

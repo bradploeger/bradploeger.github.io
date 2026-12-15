@@ -75,6 +75,18 @@ and pitch, axis 2 rudder, axis 3 throttle.
   A landing with the gear up is a crash. Speed brakes (/) add drag and spoil lift.
 - Twin throttle levers and a gear handle in the cockpit; the chase camera backs off for bigger aircraft.
 
+## Milestone 4: Bell 206 JetRanger
+
+- A second dynamics module, `js/sim/rotor.js` (kind `rotor`), sharing the rigid body, contacts and integration with
+  the fixed-wing model: rotor thrust from the collective, limited by the turbine's power (which falls with altitude);
+  less thrust climbing into the rotor's own downwash, more in ground effect and through translational lift; disc
+  blowback with speed; main rotor torque against the tail rotor and pedals; fin and stabilizer at the tail; skids.
+- Controls: arrows are the cyclic, + / − the collective, Q / E the pedals. Keyboards center themselves, so a
+  stability assist holds the attitude you let go at (lean the nose forward and release to fly forward).
+- Checked headless: hovers at about 70% torque, about 105 KIAS flat out at sea level.
+- Instruments: torque and a rotor/turbine dual tach join the library; the state carries torque, TOT, Ng, Nr and N2.
+- Cockpit from the right seat with a low panel and a big view, cyclic and collective. A glass retrofit is offered.
+
 ## Coming next
 
-The Bell 206, the SR-71, and ATC with a recorded voice.
+The SR-71, and ATC with a recorded voice.

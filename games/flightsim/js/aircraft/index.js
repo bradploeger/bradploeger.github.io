@@ -4,7 +4,8 @@ import SR22 from './sr22.js';
 import C150 from './c150.js';
 import CJ4 from './cj4.js';
 import B38M from './b38m.js';
-import { sr22Model, c150Model, cj4Model, b38mModel } from '../model.js';
+import B206 from './bell206.js';
+import { sr22Model, c150Model, cj4Model, b38mModel, b206Model } from '../model.js';
 
 export const AIRCRAFT = {
   SR22: {
@@ -74,4 +75,24 @@ AIRCRAFT.B38M = {
   },
   configs: [{ id: 'glass5', name: 'Five wide screens', slots: { pfd1: 'glass.pfd', nd1: 'glass.mfd', eicas: 'glass.eicas', nd2: 'glass.mfd', pfd2: 'glass.pfd' } }],
 };
-export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M'];
+AIRCRAFT.B206 = {
+  id: 'B206', name: 'Bell 206 JetRanger', sub: 'Turbine helicopter', fdm: B206, model: b206Model,
+  bands: [[0, 110, '#3ccf6e'], [110, 130, '#e8c83a'], [130, 400, '#e5675a']],
+  cockpit: {
+    eye: B206.eye, viewPitch: 0.3, cabinHalfWidth: 0.72, roofY: 0.95, sillY: -0.15, glareDepth: 0.12, doorPostZ: 0.5, centerPost: true, postRadius: 0.025, frameColor: 0x2b2d30,
+    windshield: { baseZ: -1.95, topZ: -1.1 },
+    panel: { center: [0.06, -0.06, -1.62], width: 0.68, height: 0.27, tilt: 0.35, color: 0x3a3c40,
+      slots: [
+        { id: 'asi', kind: 'round', x: 0.13, y: 0.06, w: 0.082 }, { id: 'ai', kind: 'round', x: 0.23, y: 0.06, w: 0.082 }, { id: 'alt', kind: 'round', x: 0.33, y: 0.06, w: 0.082 },
+        { id: 'tq', kind: 'round', x: 0.13, y: -0.045, w: 0.082 }, { id: 'hi', kind: 'round', x: 0.23, y: -0.045, w: 0.082 }, { id: 'vsi', kind: 'round', x: 0.33, y: -0.045, w: 0.082 },
+        { id: 'nr', kind: 'round', x: 0.0, y: 0.06, w: 0.082 }, { id: 'cdi', kind: 'round', x: 0.0, y: -0.045, w: 0.082 },
+      ],
+      groups: { sixpack: { slots: ['asi', 'ai', 'alt', 'tq', 'hi', 'vsi'], screen: { x: 0.23, y: 0.006, w: 0.28, h: 0.21 } } } },
+    controls: { cyclic: { pos: [0.35, -0.65, -1.2], length: 0.55 }, collective: { pos: [0.0, -0.4, -0.75], length: 0.5 }, pedals: { pos: [0.35, -0.6, -1.75] } },
+  },
+  configs: [
+    { id: 'six', name: 'Round gauges', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', tq: 'steam.tq', hi: 'steam.hi', vsi: 'steam.vsi', nr: 'steam.nr', cdi: 'steam.cdi' } },
+    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { nr: 'steam.nr', cdi: 'steam.tq' } },
+  ],
+};
+export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M', 'B206'];
