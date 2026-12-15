@@ -5,6 +5,8 @@
 export default {
   id: 'B38M', name: '737 MAX 8', kind: 'fixed',
   mass: 65000,                         // kg (about 143,000 lb: a typical domestic load)
+  lights: { left: [-17.9, 0.9, 3.6], right: [17.9, 0.9, 3.6], tail: [0, 0.5, 16.5], beacon: [0, 2.05, -2.0], beaconLow: [0, -2.1, 0.5], landing: [-2.6, -0.9, -1.2] },
+  fuel: { capLb: 45900, startLb: 26000, tanks: ['L', 'CTR', 'R'] },   // about 6,850 US gal of Jet A
   inertia: { pitch: 2.8e6, yaw: 4.2e6, roll: 1.5e6 },
   wing: { S: 127.0, b: 35.9, c: 3.96 },
   aero: {

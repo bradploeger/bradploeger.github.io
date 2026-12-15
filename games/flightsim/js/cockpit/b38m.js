@@ -42,6 +42,9 @@ const ndEng = { id: 'b737.ndeng', name: 'Navigation and engine display', fits: [
   s.engines.slice(0, 2).forEach((e, i) => { const cx = 500 + i * 170; dial(cx, 140, 70, e.n1 || 0, 110, e.n1Max || 104, 'N1', (e.n1 || 0).toFixed(1)); dial(cx, 330, 60, e.itt || 0, 1100, e.ittMax || 950, 'EGT', String(Math.round(e.itt || 0))); });
   const ff = s.engines.reduce((a, e) => a + (e.ffPph || 0), 0); g.font = `600 18px ${FONT}`; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(`FF ${(ff / 2 / 1000).toFixed(2)}  ${(ff / 2 / 1000).toFixed(2)} KGH x1000`, 600, 470);
   g.fillText(`FLAPS ${s.systems.flaps.name}   GEAR ${s.systems.gear ? (s.systems.gear.pos > 0.98 ? 'DOWN' : s.systems.gear.pos < 0.02 ? 'UP' : 'TRANSIT') : ''}`, 600, 520);
+  { const ee = s.engines.slice(0, 2), f = s.systems.fuel; g.font = `600 17px ${FONT}`; g.fillStyle = '#e8f0f8'; g.textAlign = 'center';
+    g.fillText(`OIL P ${ee.map((e) => Math.round(e.oilPsi || 0)).join('  ')}   OIL T ${ee.map((e) => Math.round(e.oilTempC || 0)).join('  ')}`, 600, 556);
+    if (f) g.fillText('FUEL ' + (f.tanks || []).map((t) => `${t.name} ${(t.lb / 2204.6).toFixed(1)}`).join('  ') + '  KG x1000', 600, 586); }
 } };
 // a control display unit: the FMC progress page over its keypad
 const cdu = { id: 'b737.cdu', name: 'Control display unit', fits: ['screen'], draw(g, w, h, s) {
@@ -130,10 +133,11 @@ export function b38mInterior({ THREE, mat, box, rod }) {
 const D = (id, x) => ({ id, kind: 'screen', x, y: 0.03, w: 0.3, h: 0.225 });
 export const B38M_PANEL = {
   center: [0, 0.34, -16.45], width: 2.1, height: 0.36, tilt: 0.1, color: 0x6d7279,
-  slots: [D('pfd1', -0.78), D('nd1', -0.44), D('nd2', 0.44), D('pfd2', 0.78), { id: 'isfd', kind: 'screen', x: 0, y: 0.09, w: 0.085, h: 0.085 }],
+  slots: [D('pfd1', -0.78), D('nd1', -0.44), D('nd2', 0.44), D('pfd2', 0.78), { id: 'isfd', kind: 'screen', x: 0, y: 0.09, w: 0.085, h: 0.085 },
+    { id: 'clock1', kind: 'round', x: -0.995, y: 0.1, w: 0.075 }, { id: 'clock2', kind: 'round', x: 0.995, y: 0.1, w: 0.075 }],
 };
 export const B38M_GLARE = { center: [0, 0.59, -16.352], width: 1.04, height: 0.115, tilt: 0.25, color: 0x4a4e54,
   slots: [{ id: 'mcp', kind: 'screen', x: 0, y: 0, w: 1.0, h: 0.1 }] };
 export const B38M_CDU = (x) => ({ center: [x, 0.17, -16.1], width: 0.17, height: 0.24, tilt: 0.9, color: 0x34373c,
   slots: [{ id: 'cdu' + (x < 0 ? 1 : 2), kind: 'screen', x: 0, y: 0, w: 0.15, h: 0.21 }] });
-export const B38M_SLOTS = { pfd1: 'glass.pfd', nd1: 'b737.ndeng', nd2: 'glass.mfd', pfd2: 'glass.pfd', isfd: 'glass.pfd', mcp: 'b737.mcp', cdu1: 'b737.cdu', cdu2: 'b737.cdu' };
+export const B38M_SLOTS = { pfd1: 'glass.pfd', nd1: 'b737.ndeng', nd2: 'glass.mfd', pfd2: 'glass.pfd', isfd: 'glass.pfd', mcp: 'b737.mcp', cdu1: 'b737.cdu', cdu2: 'b737.cdu', clock1: 'sr71.clock', clock2: 'sr71.clock' };

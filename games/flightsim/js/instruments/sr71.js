@@ -106,6 +106,9 @@ const adi = { id: 'sr71.adi', name: 'Attitude director indicator', fits: ['round
   if (n && n.needle != null) { g.fillStyle = '#e8e8e8'; const x = clamp(n.needle, -1, 1) * 32; g.beginPath(); g.moveTo(x, 82); g.lineTo(x - 6, 92); g.lineTo(x + 6, 92); g.fill(); }
   g.fillStyle = '#000'; g.fillRect(-26, 62, 52, 12); g.fillStyle = '#ddd'; g.fillRect(-8, 62, 1.5, 12); g.fillRect(6.5, 62, 1.5, 12);
   g.fillStyle = '#f2f2ee'; g.beginPath(); g.arc(clamp(-(s.air.slip || 0) * 120, -20, 20), 68, 5, 0, Math.PI * 2); g.fill();
+  // rate-of-turn pointer over the slip ball (doghouses at standard rate)
+  for (const k of [-1, 1]) { g.fillStyle = '#ddd'; g.fillRect(k * 14 - 3, 52, 6, 4); }
+  g.fillStyle = '#f2f2ee'; g.beginPath(); const tx = clamp((s.att.turnRate || 0) / 3 * 14, -24, 24); g.moveTo(tx, 58); g.lineTo(tx - 4, 51); g.lineTo(tx + 4, 51); g.fill();
   label(g, 'CMD', -70, -76, 9); glass(g);
 } };
 

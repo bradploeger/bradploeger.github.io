@@ -83,6 +83,28 @@ export class Cockpit {
     if (c.cowl) { const cw = new THREE.Mesh(new THREE.CylinderGeometry(c.cowl.r, c.cowl.r * 1.05, c.cowl.len, 20, 1, false, -Math.PI / 2, Math.PI), mat(c.cowl.color || 0xf3f4f2)); cw.rotation.x = Math.PI / 2; cw.rotation.y = Math.PI; cw.position.set(0, c.cowl.y, c.cowl.z); this.group.add(cw); }
     this.controls = buildControls(c.controls || {});
     this.group.add(this.controls.group);
+    if (c.compass) this.group.add(this.buildCompass(c.compass));
+  }
+  // the magnetic direction indicator (14 CFR 91.205(b)(3)): a whiskey compass whose card turns with the heading.
+  // The card reads the way a real one does: numbers increase to the left of the lubber line.
+  buildCompass(o) {
+    const g = new THREE.Group(); g.position.set(...o.pos); if (o.yaw) g.rotation.y = o.yaw;
+    const BLACK = mat(0x141416);
+    g.add(box(0.075, 0.06, 0.035, BLACK, 0, 0, -0.02));                                    // the case, open at the window
+    for (const sy of [-1, 1]) g.add(box(0.075, 0.019, 0.05, BLACK, 0, sy * 0.0205, 0.0));
+    for (const sx of [-1, 1]) g.add(box(0.012, 0.06, 0.05, BLACK, sx * 0.0315, 0, 0.0));
+    g.add(box(0.03, 0.03, 0.03, BLACK, 0, 0.045, -0.02));                                  // its mount
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 96; const k = cv.getContext('2d');
+    k.fillStyle = '#0d0d0d'; k.fillRect(0, 0, 1024, 96); k.strokeStyle = '#f2f2ee'; k.fillStyle = '#f2f2ee'; k.textAlign = 'center'; k.textBaseline = 'middle';
+    for (let h = 0; h < 360; h += 5) { const x = (360 - h) % 360 / 360 * 1024; k.lineWidth = h % 10 ? 2 : 3; k.beginPath(); k.moveTo(x, 0); k.lineTo(x, h % 10 ? 18 : 28); k.stroke();
+      if (h % 30 === 0) { k.font = '700 34px Arial, sans-serif'; const t = ({ 0: 'N', 90: 'E', 180: 'S', 270: 'W' })[h] || String(h / 10); for (const dx of [0, 1024]) k.fillText(t, x + dx - (x === 0 && dx ? 0 : 0), 58); } }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const card = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.02, 48, 1, true), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    card.position.set(0, 0, 0); g.add(card); this.compassCard = card;
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.026), new THREE.MeshBasicMaterial({ color: 0x9fb4c0, transparent: true, opacity: 0.12, depthWrite: false })); win.position.set(0, 0, 0.0255); g.add(win);
+    g.add(box(0.0015, 0.026, 0.002, mat(0xe8641c), 0, 0, 0.026));                          // lubber line
+    g.add(box(0.06, 0.012, 0.004, mat(0x2a2a2c), 0, -0.022, 0.026));                         // correction card holder
+    return g;
   }
   addSlot(pg, s, trim) {
     const ins = instrument(s.instrument), round = s.kind !== 'screen';
@@ -98,6 +120,7 @@ export class Cockpit {
   // redraw the instruments (about 30 times a second) and move the controls
   update(state, ctx, dt) {
     this.controls.update(state, dt);
+    if (this.compassCard) this.compassCard.rotation.y = (state.att.hdgMag || 0) * Math.PI / 180;
     this.t += dt; if (this.t < 1 / 30) return; this.t = 0;
     for (const sc of this.screens) {
       const g = sc.g; g.setTransform(1, 0, 0, 1, 0, 0);

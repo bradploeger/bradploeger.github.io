@@ -17,6 +17,7 @@ export const AIRCRAFT = {
     id: 'SR22', name: 'Cirrus SR22', sub: 'Piston single, side yoke', fdm: SR22, model: sr22Model,
     bands: [[60, 110, '#e8e8e8'], [70, 176, '#3ccf6e'], [176, 205, '#e8c83a'], [205, 400, '#e5675a']],
     cockpit: {
+    compass: { pos: [0, 0.98, -0.8] },
       eye: SR22.eye, viewPitch: 0.18, cabinHalfWidth: 0.62, roofY: 1.05, sillY: 0.2, glareDepth: 0.3, doorPostZ: 0.5,
       windshield: { baseZ: -1.38, topZ: -0.78 },
       panel: { center: [0, 0.25, -1.05], width: 1.15, height: 0.27, tilt: 0.14, color: 0x34373b,
@@ -31,6 +32,7 @@ export const AIRCRAFT = {
     id: 'C150', name: 'Cessna 150', sub: 'Trainer, control wheel', fdm: C150, model: c150Model,
     bands: [[42, 85, '#e8e8e8'], [48, 107, '#3ccf6e'], [107, 141, '#e8c83a'], [141, 400, '#e5675a']],
     cockpit: {
+    compass: { pos: [0, 0.9, -0.66] },
       eye: C150.eye, viewPitch: 0.22, cabinHalfWidth: 0.53, roofY: 0.98, sillY: 0.12, glareDepth: 0.22, doorPostZ: 0.45, highWing: true, frameColor: 0xe6e3da,
       windshield: { baseZ: -1.08, topZ: -0.62 },
       panel: { center: [0, 0.17, -0.82], width: 1.0, height: 0.32, tilt: 0.08, color: 0x4a4c50,
@@ -38,6 +40,8 @@ export const AIRCRAFT = {
           { id: 'asi', kind: 'round', x: -0.35, y: 0.06, w: 0.095 }, { id: 'ai', kind: 'round', x: -0.24, y: 0.06, w: 0.095 }, { id: 'alt', kind: 'round', x: -0.13, y: 0.06, w: 0.095 },
           { id: 'tc', kind: 'round', x: -0.35, y: -0.05, w: 0.095 }, { id: 'hi', kind: 'round', x: -0.24, y: -0.05, w: 0.095 }, { id: 'vsi', kind: 'round', x: -0.13, y: -0.05, w: 0.095 },
           { id: 'cdi', kind: 'round', x: -0.005, y: 0.06, w: 0.095 }, { id: 'tach', kind: 'round', x: -0.005, y: -0.05, w: 0.095 },
+          { id: 'clock', kind: 'round', x: 0.1, y: 0.075, w: 0.065 }, { id: 'fuel', kind: 'round', x: 0.19, y: 0.07, w: 0.075 },
+          { id: 'oil', kind: 'round', x: 0.19, y: -0.04, w: 0.075 }, { id: 'amps', kind: 'round', x: 0.28, y: -0.04, w: 0.06 },
         ],
         // the six-pack can be replaced by one screen (a glass retrofit)
         groups: { sixpack: { slots: ['asi', 'ai', 'alt', 'tc', 'hi', 'vsi'], screen: { x: -0.24, y: 0.005, w: 0.31, h: 0.225 } } } },
@@ -45,8 +49,8 @@ export const AIRCRAFT = {
       controls: { wheel: { pos: [-0.24, 0.07, -0.64] }, throttle: { type: 'knob', pos: [0.08, 0.06, -0.8] }, pedals: { pos: [-0.24, -0.38, -0.95] } },
     },
     configs: [
-      { id: 'six', name: 'Six-pack (round gauges)', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', tc: 'steam.tc', hi: 'steam.hi', vsi: 'steam.vsi', cdi: 'steam.cdi', tach: 'steam.tach' } },
-      { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { cdi: 'steam.cdi', tach: 'steam.tach' } },
+      { id: 'six', name: 'Six-pack (round gauges)', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', tc: 'steam.tc', hi: 'steam.hi', vsi: 'steam.vsi', cdi: 'steam.cdi', tach: 'steam.tach', clock: 'steam.clock', fuel: 'steam.fuel', oil: 'steam.oil', amps: 'steam.amps' } },
+      { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { cdi: 'steam.cdi', tach: 'steam.tach', clock: 'steam.clock', fuel: 'steam.fuel', oil: 'steam.oil', amps: 'steam.amps' } },
     ],
   },
 };
@@ -56,6 +60,7 @@ AIRCRAFT.CJ4 = {
   id: 'CJ4', name: 'Citation CJ4', sub: 'Light jet, two engines', fdm: CJ4, model: cj4Model,
   bands: [[85, 200, '#e8e8e8'], [100, 305, '#3ccf6e'], [305, 600, '#e5675a']],
   cockpit: {
+    compass: { pos: [0, 0.85, -6.04] },
     eye: CJ4.eye, viewPitch: 0.13, cabin: false, interior: cj4Interior, trimColor: 0x55595f,
     panel: CJ4_PANEL, extraPanels: [CJ4_GLARE],
     controls: { wheel: [{ style: 'ramshorn', pos: [-0.42, 0.05, -5.95], floorY: -0.5 }, { style: 'ramshorn', pos: [0.42, 0.05, -5.95], floorY: -0.5, hand: false }],
@@ -68,6 +73,7 @@ AIRCRAFT.B38M = {
   id: 'B38M', name: '737 MAX 8', sub: 'Airliner, two engines', fdm: B38M, model: b38mModel,
   bands: [[108, 250, '#e8e8e8'], [150, 340, '#3ccf6e'], [340, 600, '#e5675a']],
   cockpit: {
+    compass: { pos: [0, 1.06, -16.2] },
     eye: B38M.eye, viewPitch: 0.14, cabin: false, interior: b38mInterior, trimColor: 0x5b6066,
     panel: B38M_PANEL, extraPanels: [B38M_GLARE, B38M_CDU(-0.12), B38M_CDU(0.12)],
     controls: { wheel: [{ pos: [-0.55, 0.28, -16.15] }, { pos: [0.55, 0.28, -16.15], hand: false }], throttle: { type: 'lever', count: 2, spacing: 0.07, length: 0.2, pos: [0, 0.15, -15.85] },
@@ -79,6 +85,7 @@ AIRCRAFT.B206 = {
   id: 'B206', name: 'Bell 206 JetRanger', sub: 'Turbine helicopter', fdm: B206, model: b206Model,
   bands: [[0, 110, '#3ccf6e'], [110, 130, '#e8c83a'], [130, 400, '#e5675a']],
   cockpit: {
+    compass: { pos: [0, 0.72, -1.32] },
     eye: B206.eye, viewPitch: 0.3, cabin: false, interior: b206Interior, trimColor: 0x2a2c30,
     panel: B206_PANEL, extraPanels: [B206_TABLET],
     // pilot in the right seat: cyclic between the knees, collective at the left hand; dual controls on the left
@@ -95,6 +102,7 @@ AIRCRAFT.SR71 = {
   id: 'SR71', name: 'SR-71', sub: 'Mach 3, 80,000 ft', fdm: SR71, model: sr71Model,
   bands: [[150, 450, '#3ccf6e'], [450, 900, '#e5675a']],
   cockpit: {
+    compass: { pos: [0, 1.0, -11.54] },
     eye: SR71.eye, viewPitch: 0.24, cabin: false, interior: sr71Interior, trimColor: 0x1d2025,
     panel: SR71_PANEL,
     cowl: { r: 0.62, len: 5.5, y: 0.22, z: -14.6, color: 0x1c1f26 },

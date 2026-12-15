@@ -65,8 +65,7 @@ export function cj4Interior({ THREE, mat, box, rod }) {
   // side windows; cream trim around them; the headliner
   const HY = 0.97, HZ = -5.97;
   G.add(rod([0, 0.36, Z - 0.3], [0, HY, HZ], 0.022, METAL));
-  G.add(box(0.06, 0.07, 0.05, BLACK, 0, 0.85, -6.07));                                // whiskey compass
-  G.add(box(0.04, 0.012, 0.01, mat(0xf2f2f2), 0, 0.855, -6.04));
+                                                                                     // (the compass is the cockpit's own, on the post)
   G.add(box(1.5, 0.09, 0.14, CREAM, 0, HY + 0.03, HZ + 0.02));                         // header
   G.add(box(1.7, 0.04, 1.6, CREAM2, 0, 1.06, -5.2));                                   // headliner
   for (const sx of [-1, 1]) {
