@@ -10,7 +10,8 @@ import { Traffic } from './traffic.js';
 import { Skies } from './sky.js';
 import { Hud } from './hud.js';
 import { Input, KEYS_HELP } from './input.js';
-import { Aircraft, KT } from './fdm.js';
+import { KT } from './fdm.js';
+import { createDynamics } from './sim/dynamics.js';
 import { atmosphere } from './atmos.js';
 import { sr22Model } from './model.js';
 import SR22 from './aircraft/sr22.js';
@@ -18,6 +19,7 @@ import { Radios, norm360 } from './radio.js';
 import { RadioPanel } from './panel.js';
 import { MovingMap } from './map.js';
 import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
+import { newState, ecef } from './sim/state.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
@@ -118,7 +120,7 @@ async function start() {
   traffic.start(() => { const ll = toLL(S.ac.pos.x, S.ac.pos.z); return ll; });
 }
 function newAircraft() {
-  const def = AIRCRAFT[S.kind], ac = new Aircraft(def.cfg);
+  const def = AIRCRAFT[S.kind], ac = createDynamics(def.cfg);
   ac.ground = (x, z) => { const h = terrain.heightAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: airports.surfaceAt(x, z) }; };
   ac.wind = windAt; ac.wx = S.atmo;
   const sp = lineUp(S.spawn.apt, S.spawn.r, S.spawn.ei);
@@ -234,7 +236,7 @@ function handleKeys() {
 // ------------------------------------------------------------ frame
 const clock = { last: performance.now(), terr: 0, air: 0 };
 const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), eul = new THREE.Euler();
-let hudState = null;
+const state = newState();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - clock.last) / 1000); clock.last = now;
@@ -271,9 +273,10 @@ function frame(now) {
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
   clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); }
   renderer.render(scene, camera);
-  const inst = instruments(ll);
+  const inst = buildState(ll);
+  inst.t += dt;
   hud.draw(inst, dt);
-  map.draw(dt, { ac, airspace, airports, radios, traffic, hdgTrue: inst.hdgTrue, gps: true, size: Math.round(Math.min(260, Math.max(180, innerWidth * 0.2))) });
+  map.draw(dt, { ac, airspace, airports, radios, traffic, hdgTrue: inst.att.hdgTrue, gps: true, size: Math.round(Math.min(260, Math.max(180, innerWidth * 0.2))) });
 }
 function placeCamera(dt) {
   const ac = S.ac;
@@ -298,7 +301,7 @@ function placeCamera(dt) {
 }
 
 // ------------------------------------------------------------ instrument readings
-function instruments(ll) {
+function buildState(ll) {
   const ac = S.ac, o = ac.out, cfg = S.def.cfg;
   const f = ac.forward(new THREE.Vector3()), right = new THREE.Vector3(1, 0, 0).applyQuaternion(ac.quat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(ac.quat);
   const pitch = Math.asin(Math.max(-1, Math.min(1, f.y)));
@@ -342,19 +345,23 @@ function instruments(ll) {
   const info = [S.spawn.apt.id + ' · ' + S.spawn.apt.name + ' · runway ' + (S.spawn.r.ends[S.spawn.ei].id || '')];
   if (S.metar && S.metar.raw) info.push(S.metar.raw.length > 80 ? S.metar.raw.slice(0, 80) + '…' : S.metar.raw);
   if (near) info.push('Nearest ' + near.apt.id + ' ' + (near.dist / 1852).toFixed(1) + ' nm · ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3) + (traffic.err ? ' · traffic: ' + traffic.err : ''));
-  const t = traffic.alert;
-  return {
-    pitch, bank, hdg, hdgTrue, trk, gs, nav, xpdr: radios.xpdr.code + ' ' + radios.xpdr.mode, xpdrWarn, ias: o.ias / KT || 0, altFt: ac.pos.y / M_PER_FT, vs: ac.vel.y / M_PER_FT * 60,
-    baro: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, slip: -o.beta || 0, alpha: o.alpha || 0,
-    fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)),
-    speedBands: S.def.bands, rpm, map: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, throttle: input.throttle,
-    flapName: flaps[Math.round(ac.flapPos)].name, flapMoving: Math.abs(ac.flapPos - input.flaps) > 0.01, trim: input.trim, brakes: input.brakes, parking: input.parking,
-    wind: wkt >= 0.5 ? { dir: S.windBase.dir, kt: wkt } : null, oat: atm.T - 273.15, g: o.load || 1, agl, stall: o.stall && !ac.onGround,
-    overspeed: o.ias / KT > cfg.limits.vne, airspace: pills, info,
-    traffic: t ? `${(t.a.cs || t.a.hex).toUpperCase()} ${Math.round((((t.brg * R2D - hdg) % 360) + 360) % 360 / 30) || 12} o'clock ${(t.dist / 1852).toFixed(1)} nm ${t.dy >= 0 ? 'above' : 'below'}` : null,
-    paused: S.paused, crashed: ac.crashed, parkingHint: input.parking && input.throttle > 0.15,
-  };
+  const t = traffic.alert, st0 = state;
+  st0.vehicle.id = S.kind; st0.vehicle.name = cfg.name; st0.vehicle.dynamics = cfg.kind || 'fixed';
+  Object.assign(st0.pos, { lat: ll.lat, lon: ll.lon, altM: ac.pos.y, ecef: ecef(ll.lat, ll.lon, ac.pos.y) }); Object.assign(st0.pos.local, { x: ac.pos.x, y: ac.pos.y, z: ac.pos.z });
+  Object.assign(st0.att, { pitch, bank, hdgTrue, hdgMag: hdg, magvar, turnRate: -(ac.omega.y || 0) * R2D, fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)) });
+  Object.assign(st0.air, { iasKt: o.ias / KT || 0, tasKt: Math.hypot(vb.x, vb.y, vb.z) / KT, gsKt: gs, trkMag: trk, vsFpm: ac.vel.y / M_PER_FT * 60, altFt: ac.pos.y / M_PER_FT,
+    baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne });
+  st0.engines[0] = { rpm, mapInHg: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, n, rpmMax: e.rpmMax, rpmIdle: e.rpmIdle };
+  Object.assign(st0.systems, { flaps: { name: flaps[Math.round(ac.flapPos)].name, pos: ac.flapPos, moving: Math.abs(ac.flapPos - input.flaps) > 0.01, notches: flaps.length },
+    trim: input.trim, brakes: input.brakes, parking: input.parking, onGround: ac.onGround, speedBands: S.def.bands, limits: cfg.limits });
+  Object.assign(st0.controls, { pitch: ac.ctl.pitch, roll: ac.ctl.roll, yaw: ac.ctl.yaw, throttle: input.throttle });
+  st0.nav = nav;
+  Object.assign(st0.radios, { xpdr: radios.xpdr.code + ' ' + radios.xpdr.mode, xpdrWarn, com: radios.com, navr: radios.nav });
+  Object.assign(st0.env, { wind: wkt >= 0.5 ? { dir: S.windBase.dir, kt: wkt } : null, airspace: pills, info,
+    traffic: t ? `${(t.a.cs || t.a.hex).toUpperCase()} ${Math.round((((t.brg * R2D - hdg) % 360) + 360) % 360 / 30) || 12} o'clock ${(t.dist / 1852).toFixed(1)} nm ${t.dy >= 0 ? 'above' : 'below'}` : null });
+  Object.assign(st0.sim, { paused: S.paused, crashed: ac.crashed, parkingHint: input.parking && input.throttle > 0.15, view: S.view });
+  return st0;
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
