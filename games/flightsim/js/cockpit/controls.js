@@ -61,7 +61,7 @@ function pedals(o) {
   return { group: g, update(s) { L.position.z = o.pos[2] + s.controls.yaw * 0.05; R.position.z = o.pos[2] - s.controls.yaw * 0.05; } };
 }
 
-// Throttle: a lever on a console (SR22 style) or a push-pull knob in the panel (Cessna style)
+// Throttle: levers on a console (SR22 style, or one per engine in a jet) or a push-pull knob in the panel (Cessna style)
 function throttle(o) {
   const g = new THREE.Group();
   if (o.type === 'knob') {
@@ -70,10 +70,24 @@ function throttle(o) {
     const knob = cyl(0.018, 0.025, BLACK, 'z'); knob.position.z = 0.09; k.add(knob);
     return { group: g, update(s) { k.position.z = o.pos[2] + (1 - s.controls.throttle) * 0.07; } };
   }
-  const pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
-  const lever = box(0.015, 0.16, 0.02, METAL, 0, 0.08, 0); pivot.add(lever);
-  const handle = box(0.06, 0.035, 0.04, BLACK, 0, 0.17, 0); pivot.add(handle);
-  return { group: g, update(s) { pivot.rotation.x = 0.5 - s.controls.throttle * 1.0; } };
+  // one lever per engine, side by side (jets), moving together
+  const n = o.count || 1, pivots = [];
+  for (let i = 0; i < n; i++) {
+    const pivot = new THREE.Group(); pivot.position.set(o.pos[0] + (i - (n - 1) / 2) * (o.spacing || 0.07), o.pos[1], o.pos[2]); g.add(pivot);
+    const L = o.length || 0.16;
+    pivot.add(box(0.015, L, 0.02, METAL, 0, L / 2, 0));
+    pivot.add(n > 1 ? box(0.055, 0.03, 0.035, BLACK, 0, L + 0.01, 0) : box(0.06, 0.035, 0.04, BLACK, 0, L + 0.01, 0));
+    pivots.push(pivot);
+  }
+  return { group: g, update(s) { for (const p of pivots) p.rotation.x = 0.5 - s.controls.throttle * 1.0; } };
+}
+
+// Landing gear handle on the panel: a lever with a wheel-shaped knob, up or down
+function gearHandle(o) {
+  const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
+  pivot.add(box(0.012, 0.012, 0.08, METAL, 0, 0, 0.04));
+  const knob = cyl(0.022, 0.018, mat(0xe8e8e8), 'x'); knob.position.set(0, 0, 0.085); pivot.add(knob);
+  return { group: g, update(s) { const h = s.systems.gear ? s.systems.gear.handle : 1; pivot.rotation.x += ((h ? -0.5 : 0.5) - pivot.rotation.x) * 0.2; } };
 }
 
 export function buildControls(def) {
@@ -82,6 +96,7 @@ export function buildControls(def) {
   if (def.wheel) parts.push(wheel(def.wheel));
   if (def.pedals) parts.push(pedals(def.pedals));
   if (def.throttle) parts.push(throttle(def.throttle));
+  if (def.gearHandle) parts.push(gearHandle(def.gearHandle));
   const group = new THREE.Group(); for (const p of parts) group.add(p.group);
   return { group, update(s) { for (const p of parts) p.update(s); } };
 }

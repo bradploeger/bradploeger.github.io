@@ -2,7 +2,9 @@
 // the panel configurations a player can choose. Instruments come from the shared library (../instruments).
 import SR22 from './sr22.js';
 import C150 from './c150.js';
-import { sr22Model, c150Model } from '../model.js';
+import CJ4 from './cj4.js';
+import B38M from './b38m.js';
+import { sr22Model, c150Model, cj4Model, b38mModel } from '../model.js';
 
 export const AIRCRAFT = {
   SR22: {
@@ -42,4 +44,34 @@ export const AIRCRAFT = {
     ],
   },
 };
-export const AIRCRAFT_LIST = ['C150', 'SR22'];
+// glass screens are 4:3; w is the width in metres
+const scr = (id, x, w, y = 0) => ({ id, kind: 'screen', x, y, w, h: w * 0.75 });
+AIRCRAFT.CJ4 = {
+  id: 'CJ4', name: 'Citation CJ4', sub: 'Light jet, two engines', fdm: CJ4, model: cj4Model,
+  bands: [[85, 200, '#e8e8e8'], [100, 305, '#3ccf6e'], [305, 600, '#e5675a']],
+  cockpit: {
+    eye: CJ4.eye, viewPitch: 0.13, cabinHalfWidth: 0.74, roofY: 0.98, sillY: 0.22, glareDepth: 0.32, doorPostZ: 0.55, centerPost: true, frameColor: 0x3a3d42, trimColor: 0x2c2f34,
+    windshield: { baseZ: -6.55, topZ: -5.95 },
+    panel: { center: [0, 0.12, -6.22], width: 1.46, height: 0.3, tilt: 0.1, color: 0x34373b,
+      slots: [scr('pfd1', -0.42, 0.25), scr('mfd', 0, 0.25), scr('pfd2', 0.42, 0.25)] },
+    console: { pos: [0, -0.2, -5.75], w: 0.3, h: 0.34, d: 0.7 },
+    controls: { wheel: { pos: [-0.42, 0.02, -5.98] }, throttle: { type: 'lever', count: 2, spacing: 0.07, length: 0.12, pos: [0, -0.03, -5.72] }, pedals: { pos: [-0.42, -0.5, -6.4] },
+      gearHandle: { pos: [-0.18, 0.04, -6.2] } },
+  },
+  configs: [{ id: 'glass3', name: 'Three-screen glass', slots: { pfd1: 'glass.pfd', mfd: 'glass.mfd', pfd2: 'glass.pfd' } }],
+};
+AIRCRAFT.B38M = {
+  id: 'B38M', name: '737 MAX 8', sub: 'Airliner, two engines', fdm: B38M, model: b38mModel,
+  bands: [[108, 250, '#e8e8e8'], [150, 340, '#3ccf6e'], [340, 600, '#e5675a']],
+  cockpit: {
+    eye: B38M.eye, viewPitch: 0.12, cabinHalfWidth: 1.3, roofY: 1.5, sillY: 0.5, glareDepth: 0.45, doorPostZ: 0.7, centerPost: true, postRadius: 0.05, frameColor: 0x7d8288, trimColor: 0x5b6066,
+    windshield: { baseZ: -16.75, topZ: -16.05 },
+    panel: { center: [0, 0.34, -16.48], width: 2.2, height: 0.34, tilt: 0.12, color: 0x6b7077,
+      slots: [scr('pfd1', -0.72, 0.31), scr('nd1', -0.38, 0.31), scr('eicas', 0, 0.31), scr('nd2', 0.38, 0.31), scr('pfd2', 0.72, 0.31)] },
+    console: { pos: [0, 0.0, -15.75], w: 0.5, h: 0.5, d: 1.1 },
+    controls: { wheel: { pos: [-0.55, 0.28, -16.15] }, throttle: { type: 'lever', count: 2, spacing: 0.1, length: 0.18, pos: [0, 0.25, -15.85] }, pedals: { pos: [-0.55, -0.35, -16.7] },
+      gearHandle: { pos: [0.2, 0.22, -16.48] } },
+  },
+  configs: [{ id: 'glass5', name: 'Five wide screens', slots: { pfd1: 'glass.pfd', nd1: 'glass.mfd', eicas: 'glass.eicas', nd2: 'glass.mfd', pfd2: 'glass.pfd' } }],
+};
+export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M'];

@@ -39,11 +39,12 @@ const pfd = { id: 'glass.pfd', name: 'Primary flight display', fits: ['screen'],
   g.restore();
   // ---- airspeed tape (left)
   tape(g, 30, 60, 110, 380, s.air.iasKt, 'speed', s.systems.speedBands);
-  txt(g, 'TAS ' + Math.round(s.air.tasKt) + ' KT', 85, 460, { size: 15, align: 'center', font: MONO });
+  txt(g, s.air.mach >= 0.4 ? 'M .' + String(Math.round(s.air.mach * 1000)).padStart(3, '0') : 'TAS ' + Math.round(s.air.tasKt) + ' KT', 85, 460, { size: 15, align: 'center', font: MONO, color: s.air.overspeed ? '#ff5b4f' : '#eef3f8' });
+  if (s.systems.gear && s.systems.gear.warn) txt(g, 'GEAR', 400, 420, { size: 30, color: '#ff5b4f', align: 'center', weight: 700 });
   // ---- altitude tape (right) and vertical speed
   tape(g, 640, 60, 110, 380, s.air.altFt, 'alt');
   g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(752, 90, 40, 320);
-  const vy = Math.max(-1, Math.min(1, s.air.vsFpm / 2000)) * 150; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(752, 250); g.lineTo(790, 250 - vy); g.stroke();
+  const vsFull = (s.engines[0] || {}).type === 'jet' ? 4000 : 2000, vy = Math.max(-1, Math.min(1, s.air.vsFpm / vsFull)) * 150; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(752, 250); g.lineTo(790, 250 - vy); g.stroke();
   txt(g, (s.air.vsFpm >= 0 ? '+' : '') + Math.round(s.air.vsFpm / 10) * 10, 772, 75, { size: 13, align: 'center', font: MONO });
   txt(g, s.air.baroInHg.toFixed(2) + ' IN', 695, 460, { size: 15, align: 'center', font: MONO, color: '#5fd0ff' });
   // ---- heading arc and course deviation (bottom)
@@ -114,16 +115,65 @@ const mfd = { id: 'glass.mfd', name: 'Multi-function display', fits: ['screen'],
     txt(g, label, 14, y, { size: 15, color: '#9fb3c8' }); txt(g, fmt, 186, y, { size: 20, align: 'right', font: MONO, color: warn ? '#ff5b4f' : '#eef3f8' });
     g.fillStyle = '#1d2c3d'; g.fillRect(14, y + 16, 172, 8); g.fillStyle = warn ? '#ff5b4f' : '#3cff8a'; g.fillRect(14, y + 16, 172 * Math.max(0, Math.min(1, val / max)), 8);
   };
-  bar('RPM', e.rpm || 0, (e.rpmMax || 2700) * 1.1, 60, String(Math.round((e.rpm || 0) / 10) * 10), (e.rpm || 0) > (e.rpmMax || 2700) + 20);
-  bar('% POWER', e.powerPct || 0, 100, 120, Math.round(e.powerPct || 0) + '%');
-  bar('MAN IN', e.mapInHg || 0, 32, 180, (e.mapInHg || 0).toFixed(1));
+  if (e.type === 'jet') {
+    bar('N1 %', e.n1, 110, 60, s.engines.map((x) => x.n1.toFixed(1)).join(' '), e.n1 > e.n1Max);
+    bar(e.ittLabel + ' °C', e.itt, e.ittMax * 1.1, 120, String(Math.round(e.itt)), e.itt > e.ittMax);
+    bar('FF PPH', e.ffPph * s.engines.length, e.ffPph * s.engines.length / Math.max(0.05, e.n) * 1.05, 180, String(Math.round(e.ffPph * s.engines.length / 10) * 10));
+  } else {
+    bar('RPM', e.rpm || 0, (e.rpmMax || 2700) * 1.1, 60, String(Math.round((e.rpm || 0) / 10) * 10), (e.rpm || 0) > (e.rpmMax || 2700) + 20);
+    bar('% POWER', e.powerPct || 0, 100, 120, Math.round(e.powerPct || 0) + '%');
+    bar('MAN IN', e.mapInHg || 0, 32, 180, (e.mapInHg || 0).toFixed(1));
+  }
   bar('THROTTLE', s.controls.throttle, 1, 240, Math.round(s.controls.throttle * 100) + '%');
   txt(g, 'FLAPS', 14, 320, { size: 15, color: '#9fb3c8' }); txt(g, sy.flaps.name, 186, 320, { size: 20, align: 'right', font: MONO, color: sy.flaps.moving ? '#ffd24a' : '#eef3f8' });
   txt(g, 'TRIM', 14, 356, { size: 15, color: '#9fb3c8' }); txt(g, (sy.trim > 0.02 ? 'UP ' : sy.trim < -0.02 ? 'DN ' : '') + Math.round(Math.abs(sy.trim) * 100), 186, 356, { size: 20, align: 'right', font: MONO });
   txt(g, 'BRAKES', 14, 392, { size: 15, color: '#9fb3c8' }); txt(g, sy.parking ? 'PARK' : sy.brakes ? 'ON' : 'OFF', 186, 392, { size: 20, align: 'right', font: MONO, color: sy.parking || sy.brakes ? '#ffd24a' : '#eef3f8' });
-  txt(g, 'G', 14, 440, { size: 15, color: '#9fb3c8' }); txt(g, s.air.g.toFixed(1), 186, 440, { size: 20, align: 'right', font: MONO });
+  if (sy.gear) { const gp = sy.gear.pos; txt(g, 'GEAR', 14, 440, { size: 15, color: '#9fb3c8' }); txt(g, gp >= 1 ? 'DOWN' : gp <= 0 ? 'UP' : 'TRANSIT', 186, 440, { size: 20, align: 'right', font: MONO, color: sy.gear.warn ? '#ff5b4f' : gp >= 1 ? '#3cff8a' : gp > 0 ? '#ffd24a' : '#eef3f8' }); }
+  else { txt(g, 'G', 14, 440, { size: 15, color: '#9fb3c8' }); txt(g, s.air.g.toFixed(1), 186, 440, { size: 20, align: 'right', font: MONO }); }
   txt(g, 'GS', 14, 476, { size: 15, color: '#9fb3c8' }); txt(g, Math.round(s.air.gsKt) + ' KT', 186, 476, { size: 20, align: 'right', font: MONO });
   txt(g, 'AGL', 14, 512, { size: 15, color: '#9fb3c8' }); txt(g, s.air.aglFt < 2500 ? String(Math.round(s.air.aglFt / 10) * 10) : '—', 186, 512, { size: 20, align: 'right', font: MONO });
 } };
 
-export const GLASS = [pfd, mfd];
+// ---- engine indicating and crew alerting: round N1 and ITT/EGT dials for each engine, fuel flow, flaps, gear and
+// alerts. Our own layout, for multi-engine jets.
+const eicas = { id: 'glass.eicas', name: 'Engine and alerts display', fits: ['screen'], aspect: 4 / 3, draw(g, w, h, s) {
+  grid(g, w, h);
+  g.fillStyle = '#05080c'; g.fillRect(0, 0, 800, 600);
+  const es = s.engines.length ? s.engines : [{}], sy = s.systems;
+  const dial = (cx, cy, r, v, max, red, label, fmt, warn) => {
+    const a0 = Math.PI * 0.75, span = Math.PI * 1.25, A = (x) => a0 + span * Math.max(0, Math.min(1.08, x / max));
+    g.strokeStyle = '#d8dee6'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, a0, a0 + span); g.stroke();
+    g.strokeStyle = '#ff3b30'; g.lineWidth = 5; g.beginPath(); g.arc(cx, cy, r, A(red), A(red) + 0.05); g.stroke();
+    g.fillStyle = warn ? 'rgba(255,59,48,0.35)' : 'rgba(150,160,170,0.25)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r - 4, a0, A(v)); g.closePath(); g.fill();
+    g.strokeStyle = warn ? '#ff3b30' : '#ffffff'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(A(v)) * (r - 3), cy + Math.sin(A(v)) * (r - 3)); g.stroke();
+    g.fillStyle = '#000'; g.strokeStyle = '#d8dee6'; g.lineWidth = 2; g.fillRect(cx + 6, cy - r * 0.62, r * 0.95, 34); g.strokeRect(cx + 6, cy - r * 0.62, r * 0.95, 34);
+    txt(g, fmt, cx + 6 + r * 0.9, cy - r * 0.62 + 18, { size: 24, align: 'right', font: MONO, color: warn ? '#ff3b30' : '#eef3f8' });
+    txt(g, label, cx, cy + r * 0.55, { size: 16, align: 'center', color: '#5fd0ff' });
+  };
+  es.forEach((e, i) => {
+    const cx = es.length > 1 ? 170 + i * 230 : 230;
+    dial(cx, 130, 85, e.n1 || 0, 110, e.n1Max || 100, 'N1', (e.n1 || 0).toFixed(1), (e.n1 || 0) > (e.n1Max || 100));
+    dial(cx, 330, 70, e.itt || 0, (e.ittMax || 900) * 1.1, e.ittMax || 900, e.ittLabel || 'ITT', String(Math.round(e.itt || 0)), (e.itt || 0) > (e.ittMax || 900));
+    txt(g, 'FF ' + ((e.ffPph || 0) / 1000).toFixed(2) + 'K', cx, 445, { size: 18, align: 'center', font: MONO });
+  });
+  // configuration and alerts column
+  const x = 640; g.fillStyle = '#0c1724'; g.fillRect(x - 60, 0, 220, 600);
+  const line = (l, v, y, c = '#eef3f8') => { txt(g, l, x - 44, y, { size: 16, color: '#9fb3c8' }); txt(g, v, x + 146, y, { size: 22, align: 'right', font: MONO, color: c }); };
+  line('FLAPS', sy.flaps.name, 40, sy.flaps.moving ? '#ffd24a' : '#eef3f8');
+  if (sy.gear) { const gp = sy.gear.pos; line('GEAR', gp >= 1 ? 'DOWN' : gp <= 0 ? 'UP' : 'TRANSIT', 80, sy.gear.warn ? '#ff3b30' : gp >= 1 ? '#3cff8a' : gp > 0 ? '#ffd24a' : '#eef3f8'); }
+  line('SPD BRK', sy.spoilers > 0.05 ? 'EXT' : 'RET', 120, sy.spoilers > 0.05 ? '#ffd24a' : '#eef3f8');
+  line('TRIM', (sy.trim > 0.02 ? 'UP ' : sy.trim < -0.02 ? 'DN ' : '') + Math.round(Math.abs(sy.trim) * 100), 160);
+  line('THR', Math.round(s.controls.throttle * 100) + '%', 200);
+  const alerts = [];
+  if (sy.gear && sy.gear.warn) alerts.push(['GEAR NOT DOWN', '#ff3b30']);
+  if (s.air.overspeed) alerts.push(['OVERSPEED', '#ff3b30']);
+  if (s.air.stall) alerts.push(['STALL', '#ff3b30']);
+  if (sy.parking) alerts.push(['PARKING BRAKE', '#ffd24a']);
+  if (sy.spoilers > 0.05 && !sy.onGround && s.controls.throttle > 0.6) alerts.push(['SPEED BRAKE EXT', '#ffd24a']);
+  if (s.radios.xpdrWarn) alerts.push(['XPDR NOT ALT', '#ffd24a']);
+  alerts.forEach(([t, c], i) => txt(g, t, x - 44, 270 + i * 32, { size: 18, color: c, weight: 700 }));
+  txt(g, 'OAT ' + Math.round(s.air.oatC) + '°C', 30, 575, { size: 16, font: MONO });
+  txt(g, 'GW ' + (s.vehicle.grossLb ? Math.round(s.vehicle.grossLb / 100) * 100 + ' LB' : ''), 330, 575, { size: 16, font: MONO });
+} };
+
+export const GLASS = [pfd, mfd, eicas];

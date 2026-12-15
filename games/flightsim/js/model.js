@@ -80,3 +80,99 @@ export function c150Model() {
   disc.position.set(0, -0.05, -2.12); disc.userData.interior = true; disc.visible = false; g.add(disc);
   return g;
 }
+
+// ---------------------------------------------------------------- jets
+const lam = (color) => new THREE.MeshLambertMaterial({ color });
+function latheBody(prof, mat, seg = 20) {
+  const geo = new THREE.LatheGeometry(prof.map(([r, z]) => new THREE.Vector2(r, z)), seg); geo.rotateX(Math.PI / 2);
+  return new THREE.Mesh(geo, mat);
+}
+// A swept, tapered surface from the root out to the side: chord root -> tip, leading edge moving aft by `sweep` at the
+// tip, rising by `dihedral` metres per metre of span. Root centre at (x0, y0, z0).
+function surface(side, { x0 = 0, y0 = 0, z0 = 0, half, root, tip, sweep = 0, dihedral = 0, t = 0.15 }, mat) {
+  const geo = new THREE.BoxGeometry(half, t, root, 6, 1, 1); geo.translate(half / 2, 0, 0);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), k = x / half, z = pos.getZ(i);           // z in [-root/2, root/2]
+    const c = root + (tip - root) * k, le = -root / 2 + sweep * k;     // leading edge moves aft
+    pos.setZ(i, le + (z + root / 2) / root * c);
+    pos.setY(i, pos.getY(i) * (1 - 0.5 * k) + dihedral * x);
+    pos.setX(i, side * x);
+  }
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat); m.position.set(side * x0, y0, z0); return m;
+}
+function vsurface({ y0 = 0, z0 = 0, height, root, tip, sweep = 0, t = 0.15 }, mat) {   // a fin, upward
+  const m = surface(1, { half: height, root, tip, sweep, t }, mat); m.rotation.z = Math.PI / 2; m.position.set(0, y0, z0); return m;
+}
+// Retractable gear: each leg hinges at its top and folds (nose forward, mains inward) as the gear comes up.
+function gearSet(g, legs, mat, tyre) {
+  const hinges = [];
+  for (const L of legs) {
+    const h = new THREE.Group(); h.position.set(...L.top); g.add(h);
+    const len = L.top[1] - (L.contact[1] + L.r);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(L.r * 0.22, L.r * 0.22, len, 8), mat); leg.position.y = -len / 2; h.add(leg);
+    for (const dx of L.twin ? [-L.r * 0.55, L.r * 0.55] : [0]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(L.r, L.r, L.r * 0.7, 14), tyre); w.rotation.z = Math.PI / 2; w.position.set(dx, -len, 0); h.add(w);
+    }
+    hinges.push({ h, axis: L.nose ? 'x' : 'z', sign: L.nose ? 1 : -Math.sign(L.top[0]) });
+  }
+  g.userData.gear = (pos) => { for (const k of hinges) { k.h.rotation[k.axis] = k.sign * (1 - pos) * Math.PI / 2; k.h.visible = pos > 0.02; } };
+}
+
+// A low-poly Citation CJ4-style light jet: slim fuselage, low swept wing, two engines on the rear fuselage, T-tail.
+export function cj4Model() {
+  const g = new THREE.Group();
+  const white = lam(0xf2f3f4), grey = lam(0x8b9098), dark = lam(0x1d1f22), glass = lam(0x18222e), accent = lam(0x9c7a3c);
+  const body = latheBody([[0, -8.15], [0.32, -7.85], [0.56, -7.2], [0.74, -6.3], [0.82, -5.0], [0.84, -2], [0.84, 1.5], [0.76, 3.5], [0.58, 5.6], [0.36, 7.3], [0.16, 8.15], [0, 8.25]], white);
+  body.scale.set(1, 1.05, 1); g.add(body);
+  const shield = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass); shield.scale.set(1.15, 0.55, 1.3); shield.position.set(0, 0.42, -6.2); shield.userData.exterior = true; g.add(shield);
+  for (const sx of [-1, 1]) for (let i = 0; i < 6; i++) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.32), glass); w.position.set(sx * 0.83, 0.22, -3.6 + i * 0.75); w.userData.exterior = true; g.add(w); }
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.08, 12), accent); stripe.position.set(0, -0.12, -0.6); stripe.userData.exterior = true; g.add(stripe);
+  for (const sx of [-1, 1]) {
+    g.add(surface(sx, { x0: 0.6, y0: -0.55, z0: 0.65, half: 7.15, root: 2.8, tip: 1.05, sweep: 1.5, dihedral: 0.05, t: 0.24 }, white));
+    g.add(surface(sx, { x0: 0, y0: 2.55, z0: 7.45, half: 3.1, root: 1.45, tip: 0.75, sweep: 0.8, dihedral: 0.0, t: 0.1 }, white));
+    // engine on a pylon
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.4, 16), white); nac.rotation.x = Math.PI / 2; nac.position.set(sx * 1.3, 0.55, 3.5); g.add(nac);
+    const inlet = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16), dark); inlet.position.set(sx * 1.3, 0.55, 2.29); inlet.rotation.y = Math.PI; g.add(inlet);
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 1.2), white); pylon.position.set(sx * 0.85, 0.5, 3.6); g.add(pylon);
+  }
+  g.add(vsurface({ y0: 0.55, z0: 6.6, height: 2.05, root: 2.3, tip: 1.45, sweep: 1.25, t: 0.12 }, white));
+  gearSet(g, [
+    { top: [0, -0.6, -5.2], contact: [0, -1.55, -5.2], r: 0.22, nose: true },
+    { top: [-1.7, -0.62, 1.0], contact: [-1.7, -1.55, 1.0], r: 0.3 },
+    { top: [1.7, -0.62, 1.0], contact: [1.7, -1.55, 1.0], r: 0.3 },
+  ], grey, dark);
+  return g;
+}
+
+// A low-poly narrow-body twinjet in the 737 MAX 8's proportions, in a plain livery of our own.
+export function b38mModel() {
+  const g = new THREE.Group();
+  const white = lam(0xf4f5f6), belly = lam(0xb9c0c8), blue = lam(0x24508f), grey = lam(0x8b9098), dark = lam(0x1c1e21), glass = lam(0x141c26);
+  const body = latheBody([[0, -18.3], [0.7, -17.9], [1.25, -17.1], [1.65, -15.9], [1.86, -14.2], [1.9, -12], [1.9, 9], [1.78, 11.5], [1.45, 14.5], [1.0, 17.5], [0.55, 20.2], [0.2, 21.4], [0, 21.5]], white, 24);
+  body.scale.set(1, 1.04, 1); g.add(body);
+  const bel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 26), belly); bel.position.set(0, -1.45, -1.5); bel.userData.exterior = true; g.add(bel);
+  const cheat = new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.22, 30), blue); cheat.position.set(0, -0.35, -2.5); cheat.userData.exterior = true; g.add(cheat);
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.42, 0.9), glass); shield.position.set(0, 0.85, -16.6); shield.rotation.x = -0.5; shield.userData.exterior = true; g.add(shield);
+  for (const sx of [-1, 1]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 27), glass); win.position.set(sx * 1.9, 0.45, -1.5); win.userData.exterior = true; g.add(win);
+    g.add(surface(sx, { x0: 1.7, y0: -1.25, z0: -1.0, half: 16.25, root: 7.0, tip: 1.35, sweep: 7.6, dihedral: 0.1, t: 0.5 }, white));
+    // split-tip winglet
+    const wl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 1.2), white); wl.position.set(sx * 17.95, 1.55, 7.3); wl.rotation.x = -0.45; g.add(wl);
+    const wl2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, 0.8), white); wl2.position.set(sx * 17.95, -0.05, 6.8); wl2.rotation.x = 0.5; g.add(wl2);
+    g.add(surface(sx, { x0: 0.6, y0: 0.6, z0: 18.6, half: 6.6, root: 3.9, tip: 1.2, sweep: 3.2, dihedral: 0.12, t: 0.18 }, white));
+    // engine nacelle ahead of and below the wing
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 0.8, 4.7, 20), white); nac.rotation.x = Math.PI / 2; nac.position.set(sx * 4.9, -1.95, -4.4); g.add(nac);
+    const inlet = new THREE.Mesh(new THREE.CircleGeometry(0.92, 20), dark); inlet.position.set(sx * 4.9, -1.95, -6.76); inlet.rotation.y = Math.PI; g.add(inlet);
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.9, 4.0), white); pylon.position.set(sx * 4.9, -1.1, -2.6); g.add(pylon);
+  }
+  const fin = vsurface({ y0: 1.4, z0: 16.5, height: 7.0, root: 6.0, tip: 2.2, sweep: 5.2, t: 0.3 }, white); g.add(fin);
+  const finBand = vsurface({ y0: 4.0, z0: 18.6, height: 2.4, root: 3.6, tip: 2.9, sweep: 1.8, t: 0.32 }, blue); finBand.userData.exterior = true; g.add(finBand);
+  gearSet(g, [
+    { top: [0, -1.4, -14.4], contact: [0, -3.3, -14.4], r: 0.38, nose: true, twin: true },
+    { top: [-2.86, -1.3, 1.2], contact: [-2.86, -3.3, 1.2], r: 0.56, twin: true },
+    { top: [2.86, -1.3, 1.2], contact: [2.86, -3.3, 1.2], r: 0.56, twin: true },
+  ], grey, dark);
+  return g;
+}

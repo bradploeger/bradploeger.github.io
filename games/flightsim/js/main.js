@@ -82,7 +82,7 @@ async function findAirport() {
   } catch (e) { status('Lookup failed: ' + e.message, true); }
 }
 // the hangar: aircraft and their panel configurations
-const SOON = [['Bell 206 JetRanger', 'Coming in milestone 4'], ['Citation CJ4', 'Coming in milestone 3'], ['Boeing 737 MAX 8', 'Coming in milestone 3'], ['Lockheed SR-71', 'Coming in milestone 5']];
+const SOON = [['Bell 206 JetRanger', 'Coming in milestone 4'], ['Lockheed SR-71', 'Coming in milestone 5']];
 function hangar() {
   $('aircraft').innerHTML = AIRCRAFT_LIST.map((id) => `<button data-id="${id}" aria-pressed="${id === S.kind}">${AIRCRAFT[id].name}<small>${AIRCRAFT[id].sub}</small></button>`).join('')
     + SOON.map(([n, w]) => `<button disabled>${n}<small>${w}</small></button>`).join('');
@@ -138,7 +138,9 @@ function newAircraft() {
   const h = terrain.heightAt(sp.x, sp.z);
   ac.place(sp.x, h == null ? sp.elevM : h, sp.z, sp.hdg);
   ac.ctl.parking = true;
-  input.throttle = 0; input.trim = 0.15; input.flaps = 1; input.parking = true; input.axes.pitch = input.axes.roll = input.axes.yaw = 0;
+  const to = def.fdm.takeoff || { flaps: 1, trim: 0.15 };
+  ac.flapPos = to.flaps;
+  input.throttle = 0; input.trim = to.trim; input.flaps = to.flaps; input.parking = true; input.gear = 1; input.spoilers = 0; input.axes.pitch = input.axes.roll = input.axes.yaw = 0;
   if (S.model) scene.remove(S.model);
   S.model = def.model(); scene.add(S.model);
   // the cockpit for the chosen panel configuration
@@ -230,6 +232,8 @@ function handleKeys() {
   for (const p of input.takePresses()) {
     switch (p.code) {
       case 'KeyF': input.flaps = p.shift ? Math.max(0, input.flaps - 1) : Math.min(S.def.fdm.aero.flaps.length - 1, input.flaps + 1); break;
+      case 'KeyG': if (S.def.fdm.retract) input.gear = input.gear ? 0 : 1; break;
+      case 'Slash': if (S.def.fdm.aero.spoiler) input.spoilers = input.spoilers ? 0 : 1; break;
       case 'KeyV': S.view = S.view === 'cockpit' ? 'chase' : 'cockpit'; input.look.yaw = input.look.pitch = 0; S.chase = null; break;
       case 'Space': S.paused = !S.paused; break;
       case 'KeyP': input.parking = !input.parking; break;
@@ -260,7 +264,7 @@ function frame(now) {
   const ac = S.ac;
   input.update(dt); handleKeys();
   // controls -> aircraft
-  Object.assign(ac.ctl, { pitch: input.axes.pitch, roll: input.axes.roll, yaw: input.axes.yaw, throttle: input.throttle, flaps: input.flaps, brakes: input.brakes, parking: input.parking, trim: input.trim });
+  Object.assign(ac.ctl, { pitch: input.axes.pitch, roll: input.axes.roll, yaw: input.axes.yaw, throttle: input.throttle, flaps: input.flaps, brakes: input.brakes, parking: input.parking, trim: input.trim, gear: input.gear, spoilers: input.spoilers });
   if (!S.paused && !ac.crashed) {
     gustPhase += dt;
     const n = Math.ceil(dt / (1 / 240)), h = dt / n;
@@ -282,6 +286,7 @@ function frame(now) {
   // model and camera
   S.model.position.copy(ac.pos); S.model.quaternion.copy(ac.quat);
   if (S.model.userData.prop) S.model.userData.prop.rotation.z += dt * (8 + 180 * ac.eng.n);
+  if (S.model.userData.gear) S.model.userData.gear(ac.gearPos);
   placeCamera(dt);
   skies.follow(camera.position);
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
@@ -309,7 +314,7 @@ function placeCamera(dt) {
     camera.near = 0.03;
   } else {
     const f = ac.forward(new THREE.Vector3()); const hdg = Math.atan2(f.x, -f.z);
-    const yaw = hdg + Math.PI + input.look.yaw, dist = 16, up = 4 + input.look.pitch * 10;
+    const yaw = hdg + Math.PI + input.look.yaw, k = Math.max(1, S.def.fdm.wing.b / 11), dist = 16 * k, up = (4 + input.look.pitch * 10) * k;
     const want = new THREE.Vector3(ac.pos.x + Math.sin(yaw) * dist, ac.pos.y + up, ac.pos.z - Math.cos(yaw) * dist);
     if (!S.chase) S.chase = want.clone(); else S.chase.lerp(want, 1 - Math.exp(-dt * 4));
     const g = terrain.heightAt(S.chase.x, S.chase.z); if (g != null && S.chase.y < g + 2) S.chase.y = g + 2;
@@ -365,14 +370,25 @@ function buildState(ll) {
   if (S.metar && S.metar.raw) info.push(S.metar.raw.length > 80 ? S.metar.raw.slice(0, 80) + '…' : S.metar.raw);
   if (near) info.push('Nearest ' + near.apt.id + ' ' + (near.dist / 1852).toFixed(1) + ' nm · ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3) + (traffic.err ? ' · traffic: ' + traffic.err : ''));
   const t = traffic.alert, st0 = state;
-  st0.vehicle.id = S.kind; st0.vehicle.name = cfg.name; st0.vehicle.dynamics = cfg.kind || 'fixed';
+  st0.vehicle.id = S.kind; st0.vehicle.name = cfg.name; st0.vehicle.grossLb = cfg.mass * 2.20462; st0.vehicle.dynamics = cfg.kind || 'fixed';
   Object.assign(st0.pos, { lat: ll.lat, lon: ll.lon, altM: ac.pos.y, ecef: ecef(ll.lat, ll.lon, ac.pos.y) }); Object.assign(st0.pos.local, { x: ac.pos.x, y: ac.pos.y, z: ac.pos.z });
   Object.assign(st0.att, { pitch, bank, hdgTrue, hdgMag: hdg, magvar, turnRate: -(ac.omega.y || 0) * R2D, fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)) });
   Object.assign(st0.air, { iasKt: o.ias / KT || 0, tasKt: Math.hypot(vb.x, vb.y, vb.z) / KT, gsKt: gs, trkMag: trk, vsFpm: ac.vel.y / M_PER_FT * 60, altFt: ac.pos.y / M_PER_FT,
-    baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne });
-  st0.engines[0] = { rpm, mapInHg: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, n, rpmMax: e.rpmMax, rpmIdle: e.rpmIdle };
+    baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne || (cfg.limits.mmo && o.mach > cfg.limits.mmo), mach: o.mach || 0 });
+  if (e.type === 'jet') {
+    // turbofans: N1 follows the spool, ITT/EGT and fuel flow follow the thrust
+    st0.engines.length = e.count || 1;
+    const n1 = e.n1Idle + (e.n1Max - e.n1Idle) * Math.pow(n, 0.75), per = o.thrustPer || 0;
+    for (let i = 0; i < st0.engines.length; i++) st0.engines[i] = { type: 'jet', n, n1, n1Max: e.n1Max, itt: e.ittIdle + (e.ittMax - e.ittIdle) * Math.pow(n, 1.3) + (atm.T - 288) * 0.6,
+      ittMax: e.ittMax, ittLabel: e.egtLabel || 'ITT', ffPph: Math.max(e.staticThrust * 0.012, per / 4.448 * e.tsfc), thrustPct: per / e.staticThrust * 100 };
+  } else {
+    st0.engines.length = 1;
+    st0.engines[0] = { type: 'piston', rpm, mapInHg: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, n, rpmMax: e.rpmMax, rpmIdle: e.rpmIdle };
+  }
   Object.assign(st0.systems, { flaps: { name: flaps[Math.round(ac.flapPos)].name, pos: ac.flapPos, moving: Math.abs(ac.flapPos - input.flaps) > 0.01, notches: flaps.length },
-    trim: input.trim, brakes: input.brakes, parking: input.parking, onGround: ac.onGround, speedBands: S.def.bands, limits: cfg.limits });
+    trim: input.trim, brakes: input.brakes, parking: input.parking, onGround: ac.onGround, speedBands: S.def.bands, limits: cfg.limits,
+    gear: cfg.retract ? { pos: ac.gearPos, handle: input.gear, warn: !ac.onGround && ac.gearPos < 1 && agl < 800 && input.throttle < 0.3 } : null,
+    spoilers: cfg.aero.spoiler ? ac.spoilerPos : null });
   Object.assign(st0.controls, { pitch: ac.ctl.pitch, roll: ac.ctl.roll, yaw: ac.ctl.yaw, throttle: input.throttle });
   st0.nav = nav;
   Object.assign(st0.radios, { xpdr: radios.xpdr.code + ' ' + radios.xpdr.mode, xpdrWarn, com: radios.com, navr: radios.nav });
