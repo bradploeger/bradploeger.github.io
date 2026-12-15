@@ -67,6 +67,7 @@ function sideYoke(o) {
 
 // Control wheel on a column out of the panel: pushes and pulls for pitch, turns for roll.
 function wheel(o) {
+  if (o.style === 'ramshorn') return ramshorn(o);
   const g = new THREE.Group(), col = new THREE.Group(); col.position.set(...o.pos); g.add(col);
   const shaft = cyl(0.014, 0.35, METAL, 'z'); shaft.position.z = -0.17; col.add(shaft);
   const turn = new THREE.Group(); col.add(turn);
@@ -75,6 +76,28 @@ function wheel(o) {
   for (const sx of [-1, 1]) { const horn = box(0.035, 0.12, 0.035, BLACK, sx * 0.15, 0.05, 0.005); turn.add(horn); }
   if (o.hand !== false) { const h = hand(-1, 'y', { forearm: [-0.08, -0.2, 0.26] }); h.position.set(-0.15, 0.05, 0.005); turn.add(h); }
   return { group: g, update(s) { col.position.z = o.pos[2] + s.controls.pitch * 0.07; turn.rotation.z = -s.controls.roll * 0.8; } };
+}
+
+// A ram's-horn yoke (business jet style) on a column that rises from the floor: a center hub with a pad, two horns
+// that sweep out, down and up into the grips. The column tilts fore and aft about the floor for pitch; the yoke
+// turns for roll. o.pos is the hub; o.floorY the floor. The pilot's left hand is on the left horn.
+function ramshorn(o) {
+  const g = new THREE.Group(), piv = new THREE.Group(), H = o.pos[1] - (o.floorY != null ? o.floorY : o.pos[1] - 0.5);
+  piv.position.set(o.pos[0], o.pos[1] - H, o.pos[2] + 0.05); g.add(piv);
+  piv.add(box(0.07, H - 0.04, 0.05, BLACK, 0, (H - 0.04) / 2, 0));                          // the column
+  piv.add(box(0.1, 0.12, 0.09, mat(0x101010), 0, 0.06, 0));                                 // its boot at the floor
+  const turn = new THREE.Group(); turn.position.set(0, H, -0.05); piv.add(turn);
+  turn.add(box(0.05, 0.05, 0.07, BLACK, 0, 0, 0.02));
+  turn.add(box(0.15, 0.085, 0.035, mat(0x26282b), 0, 0.005, 0.055));                       // the center pad
+  turn.add(box(0.05, 0.012, 0.002, mat(0x777a80), 0, 0.02, 0.074));                          // its emblem
+  for (const sx of [-1, 1]) {
+    const path = new THREE.CatmullRomCurve3([[0.04, -0.02], [0.1, -0.045], [0.145, -0.02], [0.16, 0.05], [0.145, 0.12]].map(([x, y]) => new THREE.Vector3(sx * x, y, 0.05)));
+    turn.add(new THREE.Mesh(new THREE.TubeGeometry(path, 20, 0.017, 10), BLACK));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 8), BLACK); cap.position.set(sx * 0.145, 0.12, 0.05); turn.add(cap);
+    turn.add(box(0.012, 0.012, 0.008, mat(0x3a3a3a), sx * 0.15, 0.13, 0.04));               // trim and AP disconnect switches
+  }
+  if (o.hand !== false) { const h = hand(-1, 'y', { forearm: [-0.08, -0.2, 0.26] }); h.position.set(-0.155, 0.055, 0.05); turn.add(h); }
+  return { group: g, update(s) { piv.rotation.x = s.controls.pitch * 0.12; turn.rotation.z = -s.controls.roll * 0.8; } };
 }
 
 // Rudder pedals on the floor
@@ -99,7 +122,8 @@ function throttle(o) {
     const pivot = new THREE.Group(); pivot.position.set(o.pos[0] + (i - (n - 1) / 2) * (o.spacing || 0.07), o.pos[1], o.pos[2]); g.add(pivot);
     const L = o.length || 0.16;
     pivot.add(box(0.015, L, 0.02, METAL, 0, L / 2, 0));
-    pivot.add(n > 1 ? box(0.055, 0.03, 0.035, BLACK, 0, L + 0.01, 0) : box(0.06, 0.035, 0.04, BLACK, 0, L + 0.01, 0));
+    if (o.grip) { const gr = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.022, 4, 10), mat(o.grip)); gr.rotation.z = Math.PI / 2; gr.position.set(0, L + 0.01, 0); pivot.add(gr); }
+    else pivot.add(n > 1 ? box(0.055, 0.03, 0.035, BLACK, 0, L + 0.01, 0) : box(0.06, 0.035, 0.04, BLACK, 0, L + 0.01, 0));
     pivots.push(pivot);
   }
   return { group: g, update(s) { for (const p of pivots) p.rotation.x = 0.5 - s.controls.throttle * 1.0; } };

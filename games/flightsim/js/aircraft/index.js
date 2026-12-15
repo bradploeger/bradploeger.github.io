@@ -8,6 +8,7 @@ import B206 from './bell206.js';
 import SR71 from './sr71.js';
 import { b38mInterior, B38M_PANEL, B38M_GLARE, B38M_CDU, B38M_SLOTS } from '../cockpit/b38m.js';
 import { b206Interior, B206_PANEL, B206_SLOTS, B206_GLASS, B206_TABLET } from '../cockpit/b206.js';
+import { cj4Interior, CJ4_PANEL, CJ4_GLARE, CJ4_SLOTS } from '../cockpit/cj4.js';
 import { sr71Interior, SR71_PANEL, SR71_SLOTS } from '../cockpit/sr71.js';
 import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
 
@@ -55,15 +56,13 @@ AIRCRAFT.CJ4 = {
   id: 'CJ4', name: 'Citation CJ4', sub: 'Light jet, two engines', fdm: CJ4, model: cj4Model,
   bands: [[85, 200, '#e8e8e8'], [100, 305, '#3ccf6e'], [305, 600, '#e5675a']],
   cockpit: {
-    eye: CJ4.eye, viewPitch: 0.13, cabinHalfWidth: 0.74, roofY: 0.98, sillY: 0.22, glareDepth: 0.32, doorPostZ: 0.55, centerPost: true, frameColor: 0x3a3d42, trimColor: 0x2c2f34,
-    windshield: { baseZ: -6.55, topZ: -5.95 },
-    panel: { center: [0, 0.12, -6.22], width: 1.46, height: 0.3, tilt: 0.1, color: 0x34373b,
-      slots: [scr('pfd1', -0.42, 0.25), scr('mfd', 0, 0.25), scr('pfd2', 0.42, 0.25)] },
-    console: { pos: [0, -0.2, -5.75], w: 0.3, h: 0.34, d: 0.7 },
-    controls: { wheel: { pos: [-0.42, 0.02, -5.98] }, throttle: { type: 'lever', count: 2, spacing: 0.07, length: 0.12, pos: [0, -0.03, -5.72] }, pedals: { pos: [-0.42, -0.5, -6.4] },
-      gearHandle: { pos: [-0.18, 0.04, -6.2] } },
+    eye: CJ4.eye, viewPitch: 0.13, cabin: false, interior: cj4Interior, trimColor: 0x55595f,
+    panel: CJ4_PANEL, extraPanels: [CJ4_GLARE],
+    controls: { wheel: [{ style: 'ramshorn', pos: [-0.42, 0.05, -5.95], floorY: -0.5 }, { style: 'ramshorn', pos: [0.42, 0.05, -5.95], floorY: -0.5, hand: false }],
+      throttle: { type: 'lever', count: 2, spacing: 0.065, length: 0.12, pos: [0, -0.1, -5.76], grip: 0xe8e6e0 },
+      pedals: [{ pos: [-0.42, -0.45, -6.35] }, { pos: [0.42, -0.45, -6.35] }], gearHandle: { pos: [-0.6, -0.08, -6.16] } },
   },
-  configs: [{ id: 'glass3', name: 'Three-screen glass', slots: { pfd1: 'glass.pfd', mfd: 'glass.mfd', pfd2: 'glass.pfd' } }],
+  configs: [{ id: 'glass3', name: 'Three-screen glass (Pro Line style)', slots: CJ4_SLOTS }],
 };
 AIRCRAFT.B38M = {
   id: 'B38M', name: '737 MAX 8', sub: 'Airliner, two engines', fdm: B38M, model: b38mModel,

@@ -1,4 +1,4 @@
-// The SR-71 front cockpit around the instrument panel: the heavy canopy and windscreen frames with their bolt heads,
+// The SR-71 front cockpit around the instrument panel: the heavy canopy and windscreen frames with their dark bolt heads (the red sealant dots seen in museum photos are hidden when the canopy is closed),
 // gray-blue sidewalls, the long side consoles full of switch panels, the throttle quadrant, the drag chute and
 // gear handles, the knee well and the red ejection D-ring guard. Modeled after photographs of the real cockpit;
 // the switch panels are original drawings, not copies of the placards. Body axes: x right, y up, z aft (metres).
@@ -48,7 +48,7 @@ export function switchTexture(THREE, w, h, seed, { color = '#1c1d20', dials = 0.
 
 export function sr71Interior({ THREE, mat, box, rod }) {
   const G = new THREE.Group();
-  const WALL = mat(0x4b5566), DARK = mat(0x202226), FRAME = mat(0x2b2d31), BLACK = mat(0x111214), BOLT = mat(0xd8582a), RED = mat(0xc8231c), YEL = mat(0xe8b81c), GLARE = mat(0x17181b);
+  const WALL = mat(0x4b5566), DARK = mat(0x202226), FRAME = mat(0x2b2d31), BLACK = mat(0x111214), BOLT = mat(0x3c3f44), RED = mat(0xc8231c), YEL = mat(0xe8b81c), GLARE = mat(0x17181b);
   const panelMat = (w, h, seed, o) => new THREE.MeshLambertMaterial({ map: switchTexture(THREE, w, h, seed, o), emissive: 0xffffff, emissiveIntensity: 0.0 });
   // a textured plate with a slight lift off what it sits on
   const plate = (w, h, seed, o) => { const m = panelMat(w, h, seed, o); m.emissiveMap = m.map; m.emissiveIntensity = 0.22; m.color.setScalar(0.8); return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); };
@@ -84,7 +84,7 @@ export function sr71Interior({ THREE, mat, box, rod }) {
     G.add(rod(a, b, r, FRAME));
     if (!bolts) return; const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = Math.max(3, Math.round(A.distanceTo(B) / 0.055));
     const toEye = new THREE.Vector3(...EYE).sub(A.clone().lerp(B, 0.5)).normalize().multiplyScalar(r + 0.004);
-    for (let i = 1; i < n; i++) { const p = A.clone().lerp(B, i / n), s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), BOLT); s.position.copy(p).add(toEye); G.add(s); }
+    for (let i = 1; i < n; i++) { const p = A.clone().lerp(B, i / n), s = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 4), BOLT); s.position.copy(p).add(toEye); G.add(s); }
   };
   const APEX = [0, 1.3, -11.42], TWR = [0, 0.96, -11.6];
   const glass = new THREE.MeshBasicMaterial({ color: 0x1d2a30, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
