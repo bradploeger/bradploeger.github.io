@@ -115,7 +115,11 @@ const mfd = { id: 'glass.mfd', name: 'Multi-function display', fits: ['screen'],
     txt(g, label, 14, y, { size: 15, color: '#9fb3c8' }); txt(g, fmt, 186, y, { size: 20, align: 'right', font: MONO, color: warn ? '#ff5b4f' : '#eef3f8' });
     g.fillStyle = '#1d2c3d'; g.fillRect(14, y + 16, 172, 8); g.fillStyle = warn ? '#ff5b4f' : '#3cff8a'; g.fillRect(14, y + 16, 172 * Math.max(0, Math.min(1, val / max)), 8);
   };
-  if (e.type === 'jet') {
+  if (e.type === 'turboshaft') {
+    bar('TORQUE %', e.tqPct, 110, 60, String(Math.round(e.tqPct)), e.tqPct > 100);
+    bar('TOT °C', e.tot, 810, 120, String(Math.round(e.tot)), e.tot > e.totMax);
+    bar('NR / N2 %', e.nr, 110, 180, Math.round(e.nr) + ' / ' + Math.round(e.n2));
+  } else if (e.type === 'jet') {
     bar('N1 %', e.n1, 110, 60, s.engines.map((x) => x.n1.toFixed(1)).join(' '), e.n1 > e.n1Max);
     bar(e.ittLabel + ' °C', e.itt, e.ittMax * 1.1, 120, String(Math.round(e.itt)), e.itt > e.ittMax);
     bar('FF PPH', e.ffPph * s.engines.length, e.ffPph * s.engines.length / Math.max(0.05, e.n) * 1.05, 180, String(Math.round(e.ffPph * s.engines.length / 10) * 10));
@@ -124,7 +128,7 @@ const mfd = { id: 'glass.mfd', name: 'Multi-function display', fits: ['screen'],
     bar('% POWER', e.powerPct || 0, 100, 120, Math.round(e.powerPct || 0) + '%');
     bar('MAN IN', e.mapInHg || 0, 32, 180, (e.mapInHg || 0).toFixed(1));
   }
-  bar('THROTTLE', s.controls.throttle, 1, 240, Math.round(s.controls.throttle * 100) + '%');
+  bar(s.vehicle.dynamics === 'rotor' ? 'COLLECTIVE' : 'THROTTLE', s.controls.throttle, 1, 240, Math.round(s.controls.throttle * 100) + '%');
   txt(g, 'FLAPS', 14, 320, { size: 15, color: '#9fb3c8' }); txt(g, sy.flaps.name, 186, 320, { size: 20, align: 'right', font: MONO, color: sy.flaps.moving ? '#ffd24a' : '#eef3f8' });
   txt(g, 'TRIM', 14, 356, { size: 15, color: '#9fb3c8' }); txt(g, (sy.trim > 0.02 ? 'UP ' : sy.trim < -0.02 ? 'DN ' : '') + Math.round(Math.abs(sy.trim) * 100), 186, 356, { size: 20, align: 'right', font: MONO });
   txt(g, 'BRAKES', 14, 392, { size: 15, color: '#9fb3c8' }); txt(g, sy.parking ? 'PARK' : sy.brakes ? 'ON' : 'OFF', 186, 392, { size: 20, align: 'right', font: MONO, color: sy.parking || sy.brakes ? '#ffd24a' : '#eef3f8' });

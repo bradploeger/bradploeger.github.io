@@ -82,6 +82,26 @@ function throttle(o) {
   return { group: g, update(s) { for (const p of pivots) p.rotation.x = 0.5 - s.controls.throttle * 1.0; } };
 }
 
+// Helicopter cyclic: a stick up from the floor between the knees, tilting with the cyclic, the right hand on its grip
+function cyclic(o) {
+  const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
+  const L = o.length || 0.55;
+  const shaft = cyl(0.014, L, METAL); shaft.position.y = L / 2; pivot.add(shaft);
+  const grip = box(0.04, 0.12, 0.045, BLACK, 0, L + 0.04, 0); pivot.add(grip);
+  if (o.hand !== false) { const h = hand(1, 'y', { forearm: [0.06, -0.14, 0.28] }); h.position.set(0, L + 0.04, 0); pivot.add(h); }
+  return { group: g, update(s) { pivot.rotation.x = s.controls.pitch * 0.18; pivot.rotation.z = -s.controls.roll * 0.18; } };
+}
+
+// Helicopter collective: a lever beside the seat on the left, raised with the collective, the left hand on it
+function collective(o) {
+  const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
+  const L = o.length || 0.5;
+  const arm = box(0.035, 0.035, L, METAL, 0, 0, -L / 2); pivot.add(arm);
+  const grip = cyl(0.022, 0.13, BLACK, 'z'); grip.position.z = -L + 0.03; pivot.add(grip);
+  if (o.hand !== false) { const h = hand(-1, 'x', { forearm: [-0.05, 0.02, 0.3] }); h.position.set(0, 0.03, -L + 0.03); h.rotation.x = Math.PI / 2; pivot.add(h); }
+  return { group: g, update(s) { pivot.rotation.x = 0.05 + s.controls.throttle * 0.35; } };
+}
+
 // Landing gear handle on the panel: a lever with a wheel-shaped knob, up or down
 function gearHandle(o) {
   const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
@@ -97,6 +117,8 @@ export function buildControls(def) {
   if (def.pedals) parts.push(pedals(def.pedals));
   if (def.throttle) parts.push(throttle(def.throttle));
   if (def.gearHandle) parts.push(gearHandle(def.gearHandle));
+  if (def.cyclic) parts.push(cyclic(def.cyclic));
+  if (def.collective) parts.push(collective(def.collective));
   const group = new THREE.Group(); for (const p of parts) group.add(p.group);
   return { group, update(s) { for (const p of parts) p.update(s); } };
 }

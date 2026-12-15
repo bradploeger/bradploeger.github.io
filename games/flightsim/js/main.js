@@ -82,7 +82,7 @@ async function findAirport() {
   } catch (e) { status('Lookup failed: ' + e.message, true); }
 }
 // the hangar: aircraft and their panel configurations
-const SOON = [['Bell 206 JetRanger', 'Coming in milestone 4'], ['Lockheed SR-71', 'Coming in milestone 5']];
+const SOON = [['Lockheed SR-71', 'Coming in milestone 5']];
 function hangar() {
   $('aircraft').innerHTML = AIRCRAFT_LIST.map((id) => `<button data-id="${id}" aria-pressed="${id === S.kind}">${AIRCRAFT[id].name}<small>${AIRCRAFT[id].sub}</small></button>`).join('')
     + SOON.map(([n, w]) => `<button disabled>${n}<small>${w}</small></button>`).join('');
@@ -287,6 +287,7 @@ function frame(now) {
   S.model.position.copy(ac.pos); S.model.quaternion.copy(ac.quat);
   if (S.model.userData.prop) S.model.userData.prop.rotation.z += dt * (8 + 180 * ac.eng.n);
   if (S.model.userData.gear) S.model.userData.gear(ac.gearPos);
+  if (S.model.userData.rotor) { S.model.userData.rotor.rotation.y += dt * 41.3 * 0.25; S.model.userData.tailRotor.rotation.x += dt * 41.3 * 1.2; }   // shown slower than real, to read as spinning
   placeCamera(dt);
   skies.follow(camera.position);
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
@@ -375,7 +376,12 @@ function buildState(ll) {
   Object.assign(st0.att, { pitch, bank, hdgTrue, hdgMag: hdg, magvar, turnRate: -(ac.omega.y || 0) * R2D, fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)) });
   Object.assign(st0.air, { iasKt: o.ias / KT || 0, tasKt: Math.hypot(vb.x, vb.y, vb.z) / KT, gsKt: gs, trkMag: trk, vsFpm: ac.vel.y / M_PER_FT * 60, altFt: ac.pos.y / M_PER_FT,
     baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne || (cfg.limits.mmo && o.mach > cfg.limits.mmo), mach: o.mach || 0 });
-  if (e.type === 'jet') {
+  if (e.type === 'turboshaft') {
+    // governed turbine: rotor and power turbine at 100%, torque and TOT follow the power drawn
+    st0.engines.length = 1; const tq = (o.torque || 0) * 100;
+    st0.engines[0] = { type: 'turboshaft', n, tqPct: tq, tot: e.totIdle + (e.totMax - e.totIdle) * Math.pow(Math.min(1.1, tq / 100), 1.3) + (atm.T - 288) * 0.8, totMax: e.totMax,
+      ng: e.ngIdle + (e.ngMax - e.ngIdle) * Math.min(1, tq / 100), nr: ac.nr * 100 * (o.droop ? 0.97 : 1), n2: 100 * (o.droop ? 0.97 : 1) };
+  } else if (e.type === 'jet') {
     // turbofans: N1 follows the spool, ITT/EGT and fuel flow follow the thrust
     st0.engines.length = e.count || 1;
     const n1 = e.n1Idle + (e.n1Max - e.n1Idle) * Math.pow(n, 0.75), per = o.thrustPer || 0;

@@ -134,4 +134,27 @@ const cdi = { id: 'steam.cdi', name: 'Course deviation indicator', fits: ['round
   glass(g);
 } };
 
-export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi];
+// Engine torque, percent (turbine helicopters)
+const tq = { id: 'steam.tq', name: 'Torque', fits: ['round', 'round-small'], draw(g, size, s) {
+  face(g, size);
+  const e = s.engines[0] || {}, max = 120, A = (v) => -135 * D2R + (Math.max(0, Math.min(max, v)) / max) * 270 * D2R;
+  arc(g, A(0), A(85), 79, 6, '#2fb24c'); arc(g, A(85), A(100), 79, 6, '#e3c21b'); tick(g, A(100), 72, 88, 3, '#e23b2e');
+  for (let v = 0; v <= max; v += 5) tick(g, A(v), v % 20 ? 82 : 74, 88, v % 20 ? 1.2 : 2.5);
+  for (let v = 0; v <= max; v += 20) { const a = A(v); txt(g, String(v), Math.sin(a) * 58, -Math.cos(a) * 58, 15); }
+  txt(g, 'TORQUE', 0, 30, 11, '#bbb'); txt(g, '%', 0, 44, 10, '#bbb');
+  needle(g, A(e.tqPct || 0), 82, 4, (e.tqPct || 0) > 100 ? '#ff5b4f' : '#f2f2ee'); glass(g);
+} };
+
+// Dual tachometer: rotor (R) and power turbine (T) speed in percent, on one face
+const nr = { id: 'steam.nr', name: 'Rotor and turbine tach', fits: ['round', 'round-small'], draw(g, size, s) {
+  face(g, size);
+  const e = s.engines[0] || {}, A = (v) => -135 * D2R + (Math.max(0, Math.min(120, v)) / 120) * 270 * D2R;
+  arc(g, A(95), A(104), 79, 6, '#2fb24c'); tick(g, A(90), 72, 88, 3, '#e23b2e'); tick(g, A(107), 72, 88, 3, '#e23b2e');
+  for (let v = 0; v <= 120; v += 5) tick(g, A(v), v % 20 ? 82 : 74, 88, v % 20 ? 1.2 : 2.5);
+  for (let v = 0; v <= 120; v += 20) { const a = A(v); txt(g, String(v), Math.sin(a) * 58, -Math.cos(a) * 58, 15); }
+  txt(g, 'ROTOR', 0, 28, 10, '#bbb'); txt(g, 'TURBINE', 0, 42, 10, '#bbb');
+  needle(g, A(e.n2 || 0), 78, 5, '#e3c21b'); needle(g, A(e.nr || 0), 84, 3); glass(g);
+  txt(g, 'T', Math.sin(A(e.n2 || 0)) * 40, -Math.cos(A(e.n2 || 0)) * 40, 12, '#e3c21b'); txt(g, 'R', Math.sin(A(e.nr || 0)) * 52, -Math.cos(A(e.nr || 0)) * 52, 12, '#f2f2ee');
+} };
+
+export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr];

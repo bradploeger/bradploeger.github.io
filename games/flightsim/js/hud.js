@@ -112,7 +112,11 @@ export class Hud {
     // ---- engine and configuration (left block)
     const ex = -390, ey = ay;
     const row = (label, val, y, color = '#e6eef8') => { this.text(g, label, ex + 6, y, { size: 12, color: '#9fb3c8' }); this.text(g, val, ex + 106, y, { size: 15, color, align: 'right', font: MONO, weight: 600 }); };
-    if (s.jet) {
+    if (s.turboshaft) {
+      row('TORQUE %', String(Math.round(s.tq)), ey + 12, s.tq > 100 ? '#ff5b4f' : '#3cff8a');
+      row('TOT °C', String(Math.round(s.tot)), ey + 34, s.tot > s.totMax ? '#ff5b4f' : '#e6eef8');
+      row('NR %', String(Math.round(s.nr)), ey + 56, s.nr < 95 ? '#ffd24a' : '#e6eef8');
+    } else if (s.jet) {
       row('N1 %', s.n1.toFixed(1), ey + 12, s.n1 > s.n1Max ? '#ff5b4f' : '#3cff8a');
       row(s.ittLabel + ' °C', String(Math.round(s.itt)), ey + 34, s.itt > s.ittMax ? '#ff5b4f' : '#e6eef8');
       row('GEAR', s.gear == null ? '—' : s.gear >= 1 ? 'DOWN' : s.gear <= 0 ? 'UP' : 'TRANSIT', ey + 56, s.gearWarn ? '#ff5b4f' : s.gear > 0 && s.gear < 1 ? '#ffd24a' : s.gear >= 1 ? '#3cff8a' : '#e6eef8');
@@ -121,7 +125,7 @@ export class Hud {
       row('MAN IN', s.map.toFixed(1), ey + 34);
       row('POWER', Math.round(s.powerPct) + '%', ey + 56);
     }
-    row('THROTTLE', Math.round(s.throttle * 100) + '%', ey + 78);
+    row(s.rotor ? 'COLLECTIVE' : 'THROTTLE', Math.round(s.throttle * 100) + '%', ey + 78);
     g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(ex + 6, ey + 92, 100, 6); g.fillStyle = '#3cff8a'; g.fillRect(ex + 6, ey + 92, 100 * s.throttle, 6);
     row('FLAPS', s.flapName, ey + 118, s.flapMoving ? '#ffd24a' : '#e6eef8');
     row('TRIM', (s.trim > 0.02 ? 'UP ' : s.trim < -0.02 ? 'DN ' : '') + Math.round(Math.abs(s.trim) * 100), ey + 140);
@@ -199,7 +203,7 @@ function view(st) {
   return {
     pitch: st.att.pitch, bank: st.att.bank, hdg: st.att.hdgMag, hdgTrue: st.att.hdgTrue, trk: a.trkMag, gs: a.gsKt, nav: st.nav, xpdr: st.radios.xpdr, xpdrWarn: st.radios.xpdrWarn,
     ias: a.iasKt, altFt: a.altFt, vs: a.vsFpm, baro: a.baroInHg, slip: a.slip, alpha: a.alpha, fpmX: st.att.fpmX, fpmY: st.att.fpmY, speedBands: y.speedBands,
-    rpm: e.rpm || 0, map: e.mapInHg || 0, powerPct: e.powerPct || 0, jet: e.type === 'jet', n1: e.n1 || 0, n1Max: e.n1Max || 100, itt: e.itt || 0, ittMax: e.ittMax || 900, ittLabel: e.ittLabel || 'ITT',
+    rpm: e.rpm || 0, map: e.mapInHg || 0, powerPct: e.powerPct || 0, jet: e.type === 'jet', turboshaft: e.type === 'turboshaft', rotor: st.vehicle.dynamics === 'rotor', tq: e.tqPct || 0, tot: e.tot || 0, totMax: e.totMax || 800, nr: e.nr || 0, n1: e.n1 || 0, n1Max: e.n1Max || 100, itt: e.itt || 0, ittMax: e.ittMax || 900, ittLabel: e.ittLabel || 'ITT',
     gear: y.gear ? y.gear.pos : null, gearWarn: !!(y.gear && y.gear.warn), spoilers: !!(y.spoilers && y.spoilers > 0.05), mach: a.mach || 0, throttle: st.controls.throttle, flapName: y.flaps.name, flapMoving: y.flaps.moving, trim: y.trim,
     brakes: y.brakes, parking: y.parking, wind: st.env.wind, oat: a.oatC, g: a.g, agl: a.aglFt, stall: a.stall, overspeed: a.overspeed, airspace: st.env.airspace,
     info: st.env.info, traffic: st.env.traffic, paused: st.sim.paused, crashed: st.sim.crashed, parkingHint: st.sim.parkingHint,
