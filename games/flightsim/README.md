@@ -35,7 +35,9 @@ and pitch, axis 2 rudder, axis 3 throttle.
 - ATIS/AWOS (`js/radio.js`, `js/atis.js`): the station on a listened COM radio is read aloud by the browser's voice, from the
   airport's D-ATIS when it has one, otherwise built from the METAR (information letter, wind, weather, runway in use).
   The METAR groups are decoded and the abbreviations spelled out, so it reads the way a controller would say it.
-  K mutes. A recorded voice for this and for ATC comes later.
+  K mutes. "Load voice…" in the radio panel takes a Piper voice (the `.onnx` and its `.onnx.json`, picked together):
+  it is kept in that browser's IndexedDB, never uploaded, and run in a worker (`js/piper-worker.js`, onnxruntime-web
+  and the piper_phonemize WebAssembly build from jsDelivr), with a band-pass radio sound. "Forget" removes it.
 - Navigation on the PFD: VOR course needle with TO/FROM, radial and DME (O / Shift+O turn the course), GPS course
   needle with distance, bearing and time to go, and GPS approaches. The FAA open data has no ILS frequencies, so an
   approach is a GPS-style 3° glide path to 50 ft over the chosen runway's threshold, with a glide path diamond.

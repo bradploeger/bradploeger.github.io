@@ -6,6 +6,7 @@ import { navaidsNear } from '../../../tools/airspace/core/navaids.js';
 import { fetchMetar, fetchDatis } from '../../../tools/airspace/core/weather.js';
 import { toXZ, toLL } from './world.js';
 import { PHON, digits, spokenDatis, spokenMetar } from './atis.js';
+import { playPcm } from './piper.js';
 
 const M_PER_FT = 0.3048, NM = 1852, R2D = 180 / Math.PI;
 const norm360 = (a) => ((a % 360) + 360) % 360, norm180 = (a) => ((a + 540) % 360) - 180;
@@ -24,7 +25,7 @@ export class Radios {
     this.navaids = [];
     this.monitor = [true, false];     // COM audio on
     this.wxCache = new Map();
-    this.speaking = null; this.muted = false;
+    this.speaking = null; this.muted = false; this.voice = null;   // voice: a PiperVoice when one is loaded
     this.listeners = [];
   }
   onChange(f) { this.listeners.push(f); }
@@ -133,15 +134,16 @@ export class Radios {
     this.audio(metarFor);
   }
 
-  // ---- ATIS / AWOS, spoken by the browser's voice until a recorded one exists
+  // ---- ATIS / AWOS, in the loaded Piper voice, or the browser's voice when there is none
+  hush() { if ('speechSynthesis' in window) speechSynthesis.cancel(); playPcm.stop(); }
   audio(metarFor) {
-    if (!('speechSynthesis' in window)) return;
+    if (!('speechSynthesis' in window) && !this.voice) return;
     let want = null;
     for (const [i, r] of this.com.entries()) if (this.monitor[i] && r.rx && /ATIS|AWOS/.test(r.rx.row.kind)) { want = r.rx; break; }
     const key = want ? want.apt.id + want.row.kind : null;
-    if (this.muted) { if (this.speaking) { speechSynthesis.cancel(); this.speaking = null; } return; }
+    if (this.muted) { if (this.speaking) { this.hush(); this.speaking = null; } return; }
     if (key === (this.speaking && this.speaking.key)) return;
-    speechSynthesis.cancel(); this.speaking = null;
+    this.hush(); this.speaking = null;
     if (!want) return;
     // (speaking right after cancel() can clip the start in Chrome, so the loop waits a moment first)
     const sp = this.speaking = { key, stop: false };
@@ -150,21 +152,39 @@ export class Radios {
       while (this.speaking === sp) {
         const text = await this.broadcastText(want, metarFor);
         if (this.speaking !== sp) return;
-        // one utterance per sentence: some voices clip or drop words in long utterances, and Chrome stops long ones
-        const voices = speechSynthesis.getVoices();
-        const v = voices.find((x) => /en-US/i.test(x.lang) && /male|david|alex|daniel|fred/i.test(x.name)) || voices.find((x) => /^en/i.test(x.lang));
-        for (const sentence of text.split(/(?<=\.)\s+/)) {
-          if (this.speaking !== sp) return;
-          await new Promise((res) => {
-            const u = new SpeechSynthesisUtterance(sentence); u.rate = 1.05; u.pitch = 0.95;
-            if (v) u.voice = v;
-            u.onend = u.onerror = res; speechSynthesis.speak(u);
-          });
+        const sentences = text.split(/(?<=\.)\s+/).filter(Boolean);
+        if (this.voice) { if (!(await this.speakPiper(sentences, sp))) return; }
+        else {
+          // one utterance per sentence: some voices clip or drop words in long utterances, and Chrome stops long ones
+          const voices = speechSynthesis.getVoices();
+          const v = voices.find((x) => /en-US/i.test(x.lang) && /male|david|alex|daniel|fred/i.test(x.name)) || voices.find((x) => /^en/i.test(x.lang));
+          for (const sentence of sentences) {
+            if (this.speaking !== sp) return;
+            await new Promise((res) => {
+              const u = new SpeechSynthesisUtterance(sentence); u.rate = 1.05; u.pitch = 0.95;
+              if (v) u.voice = v;
+              u.onend = u.onerror = res; speechSynthesis.speak(u);
+            });
+          }
         }
         await new Promise((r) => setTimeout(r, 2500));
       }
     };
     loop();
+  }
+  setVoice(v) { if (this.voice && this.voice !== v) this.voice.close(); this.voice = v; this.hush(); this.speaking = null; }
+  // the next sentence is synthesized while the current one plays; false if the broadcast was cut off
+  async speakPiper(sentences, sp) {
+    const voice = this.voice, rate = voice.config.audio.sample_rate;
+    let next = voice.synth(sentences[0]).catch((e) => { console.warn('voice', e); return null; });
+    for (let i = 0; i < sentences.length; i++) {
+      const pcm = await next;
+      if (this.speaking !== sp || this.voice !== voice) return false;
+      if (i + 1 < sentences.length) next = voice.synth(sentences[i + 1]).catch((e) => { console.warn('voice', e); return null; });
+      if (pcm) await playPcm(pcm, rate);
+      if (this.speaking !== sp) return false;
+    }
+    return true;
   }
   async weather(icao) {
     const c = this.wxCache.get(icao);

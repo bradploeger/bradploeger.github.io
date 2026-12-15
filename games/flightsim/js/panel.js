@@ -1,6 +1,7 @@
 // The radio panel: an HTML overlay for tuning (typing a frequency, swapping active and standby, picking a
 // nearby station), the transponder, the CDI source and the GPS direct-to and approach.
 import { fmtMHz } from './radio.js';
+import { PiperVoice, savedVoice, saveVoice, forgetVoice } from './piper.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -18,6 +19,7 @@ export class RadioPanel {
       <div class="rrow"><span class="lab">GPS</span><input id="dto" placeholder="Direct to: KHPN, CMK" spellcheck="false"><button id="dtogo">Go</button></div>
       <div class="rrow"><span class="lab"></span><select id="appr"><option value="">Approach: pick a runway</option></select><button id="gpsclr">Clear</button></div>
       <div class="rrow"><span class="lab">Tune</span><select id="near"></select></div>
+      <div class="rrow"><span class="lab">Voice</span><span class="rx" id="voicest">Browser voice</span><button id="voiceload" title="Pick a Piper .onnx and its .onnx.json">Load voice…</button><button id="voiceforget" hidden>Forget</button><input type="file" id="voicefile" accept=".onnx,.json" multiple hidden></div>
 `;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => {
@@ -43,6 +45,10 @@ export class RadioPanel {
       this.r[kind][+i].stby = +mhz; this.r.changed(); e.target.value = ''; e.target.blur();
     });
     for (const inp of el.querySelectorAll('input')) inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') inp.blur(); });
+    $('voiceload').addEventListener('click', () => $('voicefile').click());
+    $('voicefile').addEventListener('change', (e) => { this.loadVoiceFiles([...e.target.files]); e.target.value = ''; });
+    $('voiceforget').addEventListener('click', async () => { await forgetVoice().catch(() => {}); this.r.setVoice(null); this.voiceStatus('Browser voice'); });
+    savedVoice().then((v) => v && this.useVoice(v, false));
     radios.onChange(() => this.render());
     this.render();
   }
@@ -60,6 +66,25 @@ export class RadioPanel {
     $('dto').blur();
     const ok = await this.h.directTo(q);
     if (!ok) { $('dto').value = ''; $('dto').placeholder = 'Not found: ' + q.toUpperCase(); }
+  }
+  voiceStatus(t, loaded) { $('voicest').textContent = t; $('voiceforget').hidden = !loaded; }
+  // a Piper voice: the .onnx model and its .onnx.json, picked together; kept in this browser only
+  async loadVoiceFiles(files) {
+    const onnx = files.find((f) => /\.onnx$/i.test(f.name)), json = files.find((f) => /\.json$/i.test(f.name));
+    if (!onnx || !json) { this.voiceStatus('Pick both the .onnx and the .onnx.json'); return; }
+    this.voiceStatus('Reading ' + onnx.name + '…');
+    try {
+      const v = { name: onnx.name.replace(/\.onnx$/i, ''), model: await onnx.arrayBuffer(), config: JSON.parse(await json.text()) };
+      if (await this.useVoice(v, true)) await saveVoice(v).catch((e) => console.warn('saving voice', e));
+    } catch (e) { console.warn(e); this.voiceStatus('Could not read those files'); }
+  }
+  async useVoice(v, fresh) {
+    this.voiceStatus((fresh ? 'Loading ' : 'Loading saved voice ') + v.name + '…');
+    try {
+      const voice = await PiperVoice.create(v.model, v.config);
+      this.r.setVoice(voice); this.voiceStatus(v.name.replace(/^[a-z]{2}_[A-Z]{2}-/, '').replace(/-(x_low|low|medium|high)$/, '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), true);
+      return true;
+    } catch (e) { console.warn('voice', e); this.voiceStatus('Voice failed to load, using the browser voice'); return false; }
   }
   toggle() { this.el.classList.toggle('off'); }
   render() {
