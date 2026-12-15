@@ -24,7 +24,7 @@ export function newState() {
     vehicle: { id: '', name: '', config: '', dynamics: '' },
     pos: { lat: 0, lon: 0, altM: 0, ecef: [0, 0, 0], local: { x: 0, y: 0, z: 0 } },
     att: { pitch: 0, bank: 0, hdgTrue: 0, hdgMag: 0, magvar: 0, turnRate: 0, fpmX: 0, fpmY: 0 },   // radians, degrees for headings
-    air: { iasKt: 0, tasKt: 0, gsKt: 0, trkMag: 0, vsFpm: 0, altFt: 0, baroInHg: 29.92, oatC: 15, alpha: 0, slip: 0, g: 1, aglFt: 0, stall: false, overspeed: false, mach: 0 },
+    air: { iasKt: 0, tasKt: 0, gsKt: 0, trkMag: 0, vsFpm: 0, altFt: 0, baroInHg: 29.92, oatC: 15, alpha: 0, slip: 0, g: 1, aglFt: 0, stall: false, overspeed: false, mach: 0, citC: 15 },
     engines: [],            // [{ rpm, mapInHg, powerPct, n, rpmMax }]
     systems: { flaps: { name: 'UP', pos: 0, moving: false, notches: 1 }, trim: 0, brakes: 0, parking: false, onGround: true, speedBands: [], limits: {}, gear: null, spoilers: null },
     controls: { pitch: 0, roll: 0, yaw: 0, throttle: 0 },

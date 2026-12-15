@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { atmosphere, RHO0 } from './atmos.js';
 
-const KT = 0.514444, G = 9.80665;
+const KT = 0.514444, G = 9.80665, R_EARTH = 6371008.8;
 const v3 = () => new THREE.Vector3();
 const sigmoidStall = (a, a0, M) => {   // Beard & McLain blend: 0 attached flow, 1 fully stalled
   const e1 = Math.exp(-M * (a - a0)), e2 = Math.exp(M * (a + a0));
@@ -80,13 +80,19 @@ export class Aircraft {
 
     // ---- coefficients
     const sig = sigmoidStall(alpha, a0, A.stallBlend);
-    const CLatt = CL0 + A.CLa * alpha;
+    // lift slope with Mach (Prandtl-Glauert below, Ackeret's 4/sqrt(M²-1) above), for aircraft that go supersonic
+    const CLa = A.supersonic ? (mach < 0.9 ? A.CLa / Math.sqrt(1 - mach * mach * 0.8) : mach < 1.2 ? A.CLa * 1.15 : Math.min(A.CLa * 1.15, 4 / Math.sqrt(mach * mach - 1) * A.supersonic.chine)) : A.CLa;
+    const CLatt = CL0 + CLa * alpha;
     const CLflat = 2 * Math.sign(alpha) * Math.sin(alpha) ** 2 * Math.cos(alpha);
     let CL = (1 - sig) * CLatt + sig * CLflat + A.CLq * q * W.c / (2 * Vs) + A.CLde * de;
     if (ge < 1) CL *= 1 + 0.08 * (1 - ge);
-    const AR = W.b * W.b / W.S, k = ge / (Math.PI * A.e * AR);
+    const AR = W.b * W.b / W.S;
+    let k = ge / (Math.PI * A.e * AR);
+    if (A.supersonic && mach > 1) k = Math.max(k, Math.sqrt(mach * mach - 1) / (4 * A.supersonic.chine));
     let CD = A.CD0 + lerp('dCD') + k * Math.min(CLatt, CLmax * 1.1) ** 2 + sig * 1.2 * Math.sin(alpha) ** 2 + 0.3 * beta * beta;
-    if (A.mcrit) { const dm = mach - A.mcrit; if (dm > 0) CD += 20 * dm ** 4 + (dm > 0.08 ? 6 * (dm - 0.08) ** 2 : 0); }   // wave drag past the critical Mach
+    if (A.supersonic) {   // transonic drag rise peaking near Mach 1.1, then easing off
+      const S2 = A.supersonic; CD += mach < 0.85 ? 0 : mach < 1.1 ? S2.peak * ((mach - 0.85) / 0.25) ** 2 : S2.peak * Math.pow(1.1 / mach, 1.5);
+    } else if (A.mcrit) { const dm = mach - A.mcrit; if (dm > 0) CD += 20 * dm ** 4 + (dm > 0.08 ? 6 * (dm - 0.08) ** 2 : 0); }   // wave drag past the critical Mach
     if (c.retract) CD += c.retract.dCD * this.gearPos;
     if (A.spoiler) { CL -= A.spoiler.dCL * this.spoilerPos; CD += A.spoiler.dCD * this.spoilerPos; }
     const CY = A.CYb * beta + A.CYdr * dr;
@@ -113,7 +119,11 @@ export class Aircraft {
       Mb.y += thrust * 0.06 * Math.max(0, 1 - V / 60);         // P-factor and torque: a left yaw at high power and low speed
     } else if (e.type === 'jet') {
       // turbofan: thrust from idle to takeoff along the spool, falling with air density and with Mach
-      const per = e.staticThrust * (e.idleThrust + (1 - e.idleThrust) * this.eng.n ** 1.4) * sigma ** 0.75 * Math.max(0.2, 1 - (e.machLapse || 0.6) * mach * Math.sqrt(sigma));   // ram recovery offsets more of the lapse up high
+      const nMil = e.ab ? Math.min(1, this.eng.n / e.ab.from) : this.eng.n;
+      let per = e.staticThrust * (e.idleThrust + (1 - e.idleThrust) * nMil ** 1.4) * sigma ** (e.densityExp || 0.75);
+      if (e.ram) per *= (1 + e.ram.a * mach + e.ram.b * mach * mach) * (mach > e.ram.max ? Math.max(0, 1 - (mach - e.ram.max) / 0.3) : 1);   // inlet ram recovery (high-Mach turbojet)
+      else per *= Math.max(0.2, 1 - (e.machLapse || 0.6) * mach * Math.sqrt(sigma));   // ram recovery offsets more of the lapse up high
+      if (e.ab && this.eng.n > e.ab.from) per *= 1 + e.ab.gain * (this.eng.n - e.ab.from) / (1 - e.ab.from);   // afterburner
       thrust = per * (e.count || 1);
       this.out.thrustPer = per;
     }
@@ -201,6 +211,14 @@ export class Aircraft {
     om.x += (Mtot.x - gyro.x) / I.x * dt; om.y += (Mtot.y - gyro.y) / I.y * dt; om.z += (Mtot.z - gyro.z) / I.z * dt;
     const ang = om.length() * dt;
     if (ang > 0) { T.q.setFromAxisAngle(T.d.copy(om).normalize(), ang); this.quat.multiply(T.q).normalize(); }
+    // round Earth: the scene is the Earth unrolled (y is height above sea level), so moving over the curved surface
+    // turns the local vertical. Turn the aircraft and its velocity the other way to match: a straight line in space
+    // climbs away from the surface (at Mach 3 that is ~0.01°/s, and the centrifugal relief is ~1.6% of g).
+    const vhx = this.vel.x, vhz = this.vel.z, vh = Math.hypot(vhx, vhz);
+    if (vh > 1 && !this.onGround) {
+      T.q.setFromAxisAngle(T.d.set(-vhz / vh, 0, vhx / vh), vh * dt / R_EARTH);   // axis = horizontal velocity × up
+      this.quat.premultiply(T.q).normalize(); this.vel.applyQuaternion(T.q);
+    }
     // parked: kill creep
     if (this.onGround && ctl.parking && this.vel.lengthSq() < 0.01) { this.vel.set(0, this.vel.y, 0); }
 

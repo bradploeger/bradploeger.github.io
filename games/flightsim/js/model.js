@@ -213,3 +213,32 @@ export function b206Model() {
   }
   return g;
 }
+
+// A low-poly Mach 3 reconnaissance aircraft in the SR-71's layout: long chined fuselage, thin delta wing, two big
+// nacelles at mid-span with inlet spikes, two canted fins. Dark blue-black.
+export function sr71Model() {
+  const g = new THREE.Group();
+  const skin = lam(0x1c1f26), dark = lam(0x0e0f12), metal = lam(0x5d6168), glass = lam(0x2a3a4c), grey = lam(0x8b9098);
+  const body = latheBody([[0, -17], [0.25, -16], [0.55, -14], [0.8, -11.5], [0.95, -8], [1.0, -3], [0.95, 4], [0.8, 10], [0.55, 14], [0.35, 15.8], [0, 16]], skin, 16);
+  body.scale.set(1, 0.85, 1); body.userData.exterior = true; g.add(body);   // the pilot sits above the fuselage line: the cockpit draws its own nose
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass); canopy.scale.set(0.9, 0.9, 3.4); canopy.position.set(0, 0.55, -10.2); canopy.userData.exterior = true; g.add(canopy);
+  for (const sx of [-1, 1]) {
+    // chine: a thin blade along the forward fuselage, blending into the wing
+    g.add(surface(sx, { x0: 0.6, y0: -0.05, z0: -6.5, half: 1.6, root: 14, tip: 2.5, sweep: 10, t: 0.12 }, skin));
+    // delta wing
+    g.add(surface(sx, { x0: 0.8, y0: -0.25, z0: 6.5, half: 7.7, root: 17, tip: 1.3, sweep: 14.2, t: 0.35 }, skin));
+    // nacelle with its inlet spike and exhaust
+    const nac = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.0, 18, 16), skin); nac.rotation.x = Math.PI / 2; nac.position.set(sx * 4.4, -0.3, 5.5); g.add(nac);
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.75, 3.2, 14), metal); spike.rotation.x = -Math.PI / 2; spike.position.set(sx * 4.4, -0.3, -4.8); g.add(spike);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.95, 1.4, 16, 1, true), dark); nozzle.rotation.x = Math.PI / 2; nozzle.position.set(sx * 4.4, -0.3, 15.2); g.add(nozzle);
+    // fin on top of each nacelle, canted inward
+    const fin = vsurface({ y0: 0.6, z0: 12.6, height: 2.4, root: 4.2, tip: 1.6, sweep: 2.6, t: 0.12 }, skin); fin.position.x = sx * 4.4; fin.rotation.y = 0; fin.rotation.z = Math.PI / 2 + sx * 0.26; g.add(fin);
+  }
+  const band = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 3), grey); band.position.set(0, 0.2, -2); band.visible = false; g.add(band);
+  gearSet(g, [
+    { top: [0, -0.7, -9.0], contact: [0, -2.15, -9.0], r: 0.38, nose: true, twin: true },
+    { top: [-2.6, -0.5, 1.2], contact: [-2.6, -2.15, 1.2], r: 0.48, twin: true },
+    { top: [2.6, -0.5, 1.2], contact: [2.6, -2.15, 1.2], r: 0.48, twin: true },
+  ], metal, dark);
+  return g;
+}

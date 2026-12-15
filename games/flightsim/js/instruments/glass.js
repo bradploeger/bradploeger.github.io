@@ -74,7 +74,7 @@ const pfd = { id: 'glass.pfd', name: 'Primary flight display', fits: ['screen'],
   g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, 800, 34);
   txt(g, n ? n.line : '', 400, 17, { size: 16, align: 'center', font: MONO, color: col });
   // bottom corners
-  txt(g, 'OAT ' + Math.round(s.air.oatC) + '°C', 20, 585, { size: 15, font: MONO });
+  txt(g, s.air.mach > 1 ? 'CIT ' + Math.round(s.air.citC) + '°C' : 'OAT ' + Math.round(s.air.oatC) + '°C', 20, 585, { size: 15, font: MONO, color: s.air.mach > 1 && s.air.citC > (s.systems.limits.citMax || 999) ? '#ff5b4f' : '#eef3f8' });
   txt(g, 'XPDR ' + s.radios.xpdr, 780, 585, { size: 15, font: MONO, align: 'right', color: s.radios.xpdrWarn ? '#ff5b4f' : '#eef3f8' });
   if (s.env.wind) txt(g, 'WIND ' + pad3(s.env.wind.dir) + '°/' + Math.round(s.env.wind.kt), 20, 560, { size: 15, font: MONO, color: '#5fd0ff' });
   if (s.air.stall) txt(g, 'STALL', 400, 380, { size: 34, color: '#ff5b4f', align: 'center', weight: 700 });

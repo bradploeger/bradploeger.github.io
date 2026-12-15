@@ -157,4 +157,16 @@ const nr = { id: 'steam.nr', name: 'Rotor and turbine tach', fits: ['round', 'ro
   txt(g, 'T', Math.sin(A(e.n2 || 0)) * 40, -Math.cos(A(e.n2 || 0)) * 40, 12, '#e3c21b'); txt(g, 'R', Math.sin(A(e.nr || 0)) * 52, -Math.cos(A(e.nr || 0)) * 52, 12, '#f2f2ee');
 } };
 
-export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr];
+// Machmeter, 0 to 3.5, with the inlet temperature (CIT) in a window: the limit at Mach 3 is heat, not speed
+const mach = { id: 'steam.mach', name: 'Machmeter', fits: ['round', 'round-small'], draw(g, size, s) {
+  face(g, size);
+  const max = 3.5, A = (v) => -135 * D2R + (Math.max(0, Math.min(max, v)) / max) * 270 * D2R, L = s.systems.limits || {};
+  if (L.mmo) tick(g, A(L.mmo), 72, 88, 3, '#e23b2e');
+  for (let v = 0; v <= max + 1e-6; v += 0.1) { const r = Math.round(v * 10); tick(g, A(v), r % 5 ? 82 : 74, 88, r % 5 ? 1.2 : 2.5); }
+  for (let v = 0; v <= max + 1e-6; v += 0.5) { const a = A(v); txt(g, v.toFixed(1).replace('.0', ''), Math.sin(a) * 58, -Math.cos(a) * 58, 14); }
+  txt(g, 'MACH', 0, -28, 11, '#bbb');
+  const cit = s.air.citC || 0; g.fillStyle = '#000'; g.fillRect(-30, 26, 60, 18); txt(g, 'CIT ' + Math.round(cit), 0, 35, 11, cit > (L.citMax || 999) ? '#ff5b4f' : '#ddd');
+  needle(g, A(s.air.mach || 0), 82); glass(g);
+} };
+
+export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr, mach];

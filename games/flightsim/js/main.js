@@ -1,5 +1,6 @@
 // Flight Sim: wires the world (terrain, airports, airspace, traffic, sky), the aircraft and the instruments together.
 import * as THREE from 'three';
+import { planetFloor } from './curve.js';   // patches three's shaders for Earth curvature: keep it first
 import { lookupAirport, airportsNear } from '../../../tools/airspace/core/faa.js';
 import { fetchMetar } from '../../../tools/airspace/core/weather.js';
 import { W, setOrigin, toXZ, toLL } from './world.js';
@@ -29,12 +30,13 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true, 
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.55;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 450000);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 1.3e6);
 const terrain = new Terrain(scene);
 const airports = new Airports(scene, terrain);
 const airspace = new Airspace(scene, terrain);
 const traffic = new Traffic(scene);
 const skies = new Skies(scene, renderer);
+const floor = planetFloor(scene);
 const hud = new Hud($('hud'));
 const input = new Input($('scene'));
 const radios = new Radios();
@@ -82,7 +84,7 @@ async function findAirport() {
   } catch (e) { status('Lookup failed: ' + e.message, true); }
 }
 // the hangar: aircraft and their panel configurations
-const SOON = [['Lockheed SR-71', 'Coming in milestone 5']];
+const SOON = [];
 function hangar() {
   $('aircraft').innerHTML = AIRCRAFT_LIST.map((id) => `<button data-id="${id}" aria-pressed="${id === S.kind}">${AIRCRAFT[id].name}<small>${AIRCRAFT[id].sub}</small></button>`).join('')
     + SOON.map(([n, w]) => `<button disabled>${n}<small>${w}</small></button>`).join('');
@@ -273,8 +275,13 @@ function frame(now) {
   // floating origin: re-center when far from it
   if (Math.hypot(ac.pos.x, ac.pos.z) > 25000) {
     const ll = toLL(ac.pos.x, ac.pos.z);
+    // true north here, as the old projection draws it; the new projection draws it straight up, so turn the
+    // aircraft and its velocity by the difference (meridians converge: this matters on long fast legs)
+    const [nx, nz] = toXZ(ll.lat + 0.01, ll.lon), conv = Math.atan2(nx - ac.pos.x, -(nz - ac.pos.z));
     setOrigin(ll.lat, ll.lon);
     const [x, z] = toXZ(ll.lat, ll.lon); ac.pos.x = x; ac.pos.z = z;
+    const qc = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), conv);
+    ac.quat.premultiply(qc); ac.vel.applyQuaternion(qc);
     S.chase = null;
   }
   // more of the world when far from where it was loaded
@@ -289,7 +296,7 @@ function frame(now) {
   if (S.model.userData.gear) S.model.userData.gear(ac.gearPos);
   if (S.model.userData.rotor) { S.model.userData.rotor.rotation.y += dt * 41.3 * 0.25; S.model.userData.tailRotor.rotation.x += dt * 41.3 * 1.2; }   // shown slower than real, to read as spinning
   placeCamera(dt);
-  skies.follow(camera.position);
+  skies.follow(camera.position); floor.follow(camera.position);
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
@@ -375,7 +382,8 @@ function buildState(ll) {
   Object.assign(st0.pos, { lat: ll.lat, lon: ll.lon, altM: ac.pos.y, ecef: ecef(ll.lat, ll.lon, ac.pos.y) }); Object.assign(st0.pos.local, { x: ac.pos.x, y: ac.pos.y, z: ac.pos.z });
   Object.assign(st0.att, { pitch, bank, hdgTrue, hdgMag: hdg, magvar, turnRate: -(ac.omega.y || 0) * R2D, fpmX: Math.atan2(vb.x, -vb.z), fpmY: Math.atan2(vb.y, Math.max(0.1, -vb.z)) });
   Object.assign(st0.air, { iasKt: o.ias / KT || 0, tasKt: Math.hypot(vb.x, vb.y, vb.z) / KT, gsKt: gs, trkMag: trk, vsFpm: ac.vel.y / M_PER_FT * 60, altFt: ac.pos.y / M_PER_FT,
-    baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne || (cfg.limits.mmo && o.mach > cfg.limits.mmo), mach: o.mach || 0 });
+    baroInHg: (S.atmo.qnhHpa || 1013.25) / HPA_PER_INHG, oatC: atm.T - 273.15, alpha: o.alpha || 0, slip: -o.beta || 0, g: o.load || 1, aglFt: agl, stall: !!(o.stall && !ac.onGround), overspeed: o.ias / KT > cfg.limits.vne || (cfg.limits.mmo && o.mach > cfg.limits.mmo) || (cfg.limits.citMax && atm.T * (1 + 0.2 * o.mach * o.mach) - 273.15 > cfg.limits.citMax),
+    mach: o.mach || 0, citC: atm.T * (1 + 0.2 * (o.mach || 0) ** 2) - 273.15 });
   if (e.type === 'turboshaft') {
     // governed turbine: rotor and power turbine at 100%, torque and TOT follow the power drawn
     st0.engines.length = 1; const tq = (o.torque || 0) * 100;

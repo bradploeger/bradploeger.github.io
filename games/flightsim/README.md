@@ -87,6 +87,19 @@ and pitch, axis 2 rudder, axis 3 throttle.
 - Instruments: torque and a rotor/turbine dual tach join the library; the state carries torque, TOT, Ng, Nr and N2.
 - Cockpit from the right seat with a low panel and a big view, cyclic and collective. A glass retrofit is offered.
 
+## Milestone 5: SR-71 and the round Earth
+
+- The world is the Earth unrolled around the floating origin (y is height above sea level). Every vertex drawn with
+  three's materials drops by d²/2R from the camera (`js/curve.js`), so the ground falls away to a true horizon, and a
+  sea-level floor reaches it beyond the loaded terrain. Up high the haze opens out and the sky darkens.
+- The flight model turns the aircraft and its velocity with the local vertical as it travels over the curve
+  (centrifugal relief is about 1.6% of g at Mach 3), and re-centering the origin corrects for converging meridians.
+- Supersonic aerodynamics: lift slope by Prandtl-Glauert below Mach 1 and Ackeret above, supersonic drag due to lift,
+  a transonic drag rise that eases off above Mach 1.1.
+- High-Mach turbojets: inlet ram recovery that grows with Mach to about 3.3, afterburner above 80% throttle.
+- SR-71: holds Mach 3.2 at 80,000 ft at full afterburner; lifts off near 230 KIAS. Limits are 450 KEAS, Mach 3.3
+  and 427 °C inlet temperature (CIT), shown on a new Machmeter and on the PFD above Mach 1.
+
 ## Coming next
 
-The SR-71, and ATC with a recorded voice.
+ATC with recorded voices.
