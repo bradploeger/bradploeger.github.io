@@ -77,29 +77,38 @@ export function sr71Interior({ THREE, mat, box, rod }) {
     const sp = new THREE.Group(); sp.position.set(sx * 0.44, 0.55, -11.36); sp.rotation.set(-0.3, sx * -0.8, 0, 'YXZ'); G.add(sp);
     sp.add(box(0.15, 0.2, 0.03, DARK, 0, 0, -0.016)); const pp = plate(0.14, 0.19, sx < 0 ? 55 : 66, { dials: 0.5 }); pp.position.z = 0.001; sp.add(pp);
   }
-  // ---- glareshield: a hood over the panel and the narrow instrument tower under the windscreen
-  G.add(box(0.82, 0.03, 0.2, GLARE, 0, 0.735, -11.56));
-  G.add(box(0.26, 0.03, 0.16, GLARE, 0, 0.85, -11.58));
-  for (const sx of [-1, 1]) { const s = box(0.3, 0.03, 0.16, GLARE, sx * 0.26, 0.79, -11.58); s.rotation.z = sx * -0.42; G.add(s); }
-  // ---- windscreen and canopy frames, with the rows of bolt heads
+  // ---- windscreen: an A-frame. Two heavy frames rise from the sills to an apex high over the nose, a center bar runs
+  // down from the apex to the instrument tower, and the black coaming climbs toward the tower in an inverted V.
+  // Between them two small, steep panes: there is very little to see straight ahead; you look out the sides.
   const frame = (a, b, r = 0.022, bolts = true) => {
     G.add(rod(a, b, r, FRAME));
-    if (!bolts) return; const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = Math.max(3, Math.round(A.distanceTo(B) / 0.06));
-    for (let i = 1; i < n; i++) { const p = A.clone().lerp(B, i / n), s = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 4), BOLT); s.position.copy(p).add(new THREE.Vector3(0, 0, 0.018)); G.add(s); }
+    if (!bolts) return; const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = Math.max(3, Math.round(A.distanceTo(B) / 0.055));
+    const toEye = new THREE.Vector3(...EYE).sub(A.clone().lerp(B, 0.5)).normalize().multiplyScalar(r + 0.004);
+    for (let i = 1; i < n; i++) { const p = A.clone().lerp(B, i / n), s = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 4), BOLT); s.position.copy(p).add(toEye); G.add(s); }
   };
-  // windscreen: a narrow, steep front pane between two heavy posts, closed at the top by the canopy bow
-  const wsL = [-0.2, 0.86, -11.62], wsR = [0.2, 0.86, -11.62], wtL = [-0.13, 1.2, -11.2], wtR = [0.13, 1.2, -11.2];
-  frame(wsL, wtL, 0.03); frame(wsR, wtR, 0.03); frame(wtL, wtR, 0.03, false);
-  // canopy: arches back from the windscreen, sill rails, the side-window frames
-  const canopy = [[-0.13, 1.2, -11.2], [-0.24, 1.25, -10.8], [-0.3, 1.24, -10.3]];
+  const APEX = [0, 1.3, -11.42], TWR = [0, 0.96, -11.6];
+  const glass = new THREE.MeshBasicMaterial({ color: 0x1d2a30, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+  const tri = (a, b, c, m) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c], 3)); g.computeVertexNormals(); return new THREE.Mesh(g, m); };
   for (const sx of [-1, 1]) {
-    const pts = canopy.map(([x, y, z]) => [sx * Math.abs(x), y, z]);
-    frame(pts[0], pts[1], 0.03); frame(pts[1], pts[2], 0.03, false);
-    frame([sx * 0.2, 0.86, -11.62], [sx * 0.5, 0.82, -11.2], 0.025);          // lower edge of the front quarter window
-    frame([sx * 0.5, 0.82, -11.2], [sx * 0.5, 0.82, -10.0], 0.03, false);      // canopy sill rail
-    frame([sx * 0.5, 0.82, -11.2], [sx * 0.24, 1.25, -10.8], 0.02);            // quarter window post
+    const foot = [sx * 0.52, 0.8, -11.32], coam = [sx * 0.42, 0.86, -11.46];
+    frame(foot, APEX, 0.034);                                                    // the main windscreen frame, bolted
+    G.add(tri(APEX, foot, TWR, glass));                                          // its pane
+    // coaming: a black deck from the panel's top edge up to the tower, under the panes
+    G.add(tri([sx * 0.41, 0.735, -11.48], TWR, [0, 0.74, -11.48], GLARE)); G.add(tri([sx * 0.41, 0.735, -11.48], coam, TWR, GLARE));
+    G.add(tri(coam, foot, TWR, mat(0x16171a, { side: THREE.DoubleSide })));
+    // canopy: arches back from the apex over the side windows, the sill rails, a bolted quarter-window post
+    const top = [sx * 0.26, 1.27, -10.9], aft = [sx * 0.3, 1.24, -10.3];
+    frame(APEX, top, 0.03, false); frame(top, aft, 0.03, false);
+    frame(foot, [sx * 0.5, 0.8, -10.0], 0.03, false);
+    frame(foot, top, 0.022);
+    // the silver flexible hoses along the sills
+    const hose = new THREE.CatmullRomCurve3([new THREE.Vector3(sx * 0.48, 0.74, -11.25), new THREE.Vector3(sx * 0.475, 0.7, -11.0), new THREE.Vector3(sx * 0.47, 0.69, -10.75), new THREE.Vector3(sx * 0.44, 0.62, -10.55)]);
+    G.add(new THREE.Mesh(new THREE.TubeGeometry(hose, 20, 0.012, 8), mat(0xaeb2b6)));
   }
-  frame([-0.24, 1.25, -10.8], [0.24, 1.25, -10.8], 0.025, false);
+  G.add(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.02, 0.12).translate(0, 0.735, -11.52), GLARE));
+  frame(APEX, TWR, 0.026, false);                                                // the center bar
+  G.add(box(0.16, 0.1, 0.14, GLARE, 0, 0.92, -11.62));                         // hood over the tower
+  frame([-0.26, 1.27, -10.9], [0.26, 1.27, -10.9], 0.025, false);
   // the opaque canopy roof behind the windows: you see sky only through the glass
   G.add(box(0.52, 0.02, 1.0, mat(0x30333a), 0, 1.27, -10.3));
 
@@ -165,7 +174,7 @@ function face(g, W, H, k) {
 }
 export const SR71_PANEL = {
   center: at(0, -0.33, -0.66), width: 0.78, height: 0.435, tilt: 0.12, color: 0x1a1b1d,
-  boards: [[0, 0.255, 0.22, 0.1], [0, -0.0125, 0.78, 0.435]],
+  boards: [[0, 0.27, 0.2, 0.13], [0, -0.0125, 0.78, 0.435]],
   faces: [{ x: 0, y: -0.0125, w: 0.78, h: 0.435, draw: face }],
   knobs: [
     { x: -0.276, y: 0.069, r: 0.013, skirt: true, a: 0.4 }, { x: -0.317, y: 0.039, r: 0.012, skirt: true, a: -0.6 }, { x: 0.162, y: -0.022, r: 0.012, skirt: true, a: 0.8 },
@@ -176,7 +185,7 @@ export const SR71_PANEL = {
     { x: -0.21, y: 0.005 }, { x: 0.128, y: -0.06 }, { x: 0.34, y: -0.135 }, { x: 0.37, y: -0.12, up: false }, { x: -0.34, y: -0.03 }],
   slots: [
     // tower
-    { id: 'stby', kind: 'round', x: 0.025, y: 0.255, w: 0.07 }, { id: 'clock', kind: 'round', x: -0.06, y: 0.255, w: 0.045 },
+    { id: 'stby', kind: 'round', x: 0.02, y: 0.285, w: 0.065 }, { id: 'clock', kind: 'round', x: -0.06, y: 0.255, w: 0.04 },
     // top row: inlet temperature, Mach/airspeed, ADI, altimeter, the two RPM gauges
     { id: 'cit', kind: 'round', x: -0.142, y: 0.148, w: 0.053 }, { id: 'keas', kind: 'round', x: -0.059, y: 0.158, w: 0.089 },
     { id: 'adi', kind: 'round', x: 0.067, y: 0.157, w: 0.11 }, { id: 'alt', kind: 'round', x: 0.183, y: 0.158, w: 0.09 },
