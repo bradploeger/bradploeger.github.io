@@ -16,6 +16,7 @@ import { createDynamics } from './sim/dynamics.js';
 import { atmosphere } from './atmos.js';
 import { AIRCRAFT, AIRCRAFT_LIST } from './aircraft/index.js';
 import { Cockpit } from './cockpit/cockpit.js';
+import { Atc } from './atc.js';
 import { Radios, norm360 } from './radio.js';
 import { RadioPanel } from './panel.js';
 import { MovingMap } from './map.js';
@@ -40,6 +41,18 @@ const floor = planetFloor(scene);
 const hud = new Hud($('hud'));
 const input = new Input($('scene'));
 const radios = new Radios();
+const atc = new Atc(radios, {
+  aircraftId: () => S.kind,
+  state: () => S.ac && { x: S.ac.pos.x, z: S.ac.pos.z, onGround: S.ac.onGround, altFt: state.air.altFt, hdgTrue: state.att.hdgTrue, trkTrue: norm360(state.air.trkMag + state.att.magvar), gsKt: state.air.gsKt },
+  traffic: () => traffic.alert,
+  runwayFor: async (apt) => {
+    const icao = apt.icao || (apt.ident && apt.ident.length === 3 ? 'K' + apt.ident : apt.ident);
+    let d = null; try { const w = await radios.weather(icao); d = w.m && !w.m.none ? w.m.decoded : null; } catch (e) { /* no weather: still answer */ }
+    const id = runwayInUse(apt, d); if (!id) return null;
+    const end = apt.runways.flatMap((r) => r.ends).find((e) => e.id === id);
+    return { id, end, wind: d && d.wind && d.wind.dir != null ? { dir: d.wind.dir, kt: d.wind.kt } : d && d.wind ? { dir: 0, kt: 0 } : null, altimeter: d && d.hpa ? d.hpa / HPA_PER_INHG : null };
+  },
+});
 const map = new MovingMap(); map.c.style.display = 'none';
 let panel = null;
 $('keys').innerHTML = KEYS_HELP.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
@@ -168,7 +181,7 @@ async function loadArea(lat, lon, refFt, first) {
 }
 // ------------------------------------------------------------ radios
 async function setupRadios(apt) {
-  if (!panel) panel = new RadioPanel(radios, { directTo, approach, nearby });
+  if (!panel) panel = new RadioPanel(radios, { directTo, approach, nearby, atc });
   panel.el.style.display = ''; map.c.style.display = map.on ? 'block' : 'none';
   const { rows } = await radios.loadAirport(apt);
   const pick = (re) => (rows.find((r) => re.test(r.kind)) || {}).mhz || 0;
@@ -241,7 +254,8 @@ function handleKeys() {
       case 'KeyP': input.parking = !input.parking; break;
       case 'KeyA': airspace.visible = !airspace.visible; airspace.group.visible = airspace.visible; break;
       case 'KeyT': traffic.visible = !traffic.visible; break;
-      case 'KeyR': newAircraft(); S.paused = false; break;
+      case 'KeyR': newAircraft(); S.paused = false; atc.reset(); break;
+      case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': { const o = atc.options()[+p.code.slice(5) - 1]; if (o) atc.request(o.id); break; }
       case 'KeyH': $('help').classList.toggle('on'); break;
       case 'KeyN': radios.cdi = ({ GPS: 'NAV1', NAV1: 'NAV2', NAV2: 'GPS' })[radios.cdi]; radios.changed(); break;
       case 'KeyO': { const i = radios.cdi === 'NAV2' ? 1 : 0; radios.nav[i].obs = norm360(radios.nav[i].obs + (p.shift ? -5 : 5)); radios.changed(); break; }
@@ -300,7 +314,7 @@ function frame(now) {
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
-  clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); }
+  clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); atc.update(); }
   const inst = buildState(ll);
   inst.t += dt;
   const inside = S.view === 'cockpit';
@@ -413,4 +427,4 @@ function buildState(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, AIRCRAFT, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airspace, traffic, input, radios, map };

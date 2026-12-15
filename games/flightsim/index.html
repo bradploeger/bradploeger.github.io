@@ -68,6 +68,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 #radios .seg button:last-child { border-radius: 0 6px 6px 0; }
 #radios .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #radios .hint { color: var(--muted); font-size: 11px; }
+#radios .atcbtns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+#radios .atcbtns button { font-size: 12px; padding: 3px 7px; }
+#radios .atcbtns kbd { font: 10px var(--f-mono); color: var(--muted); }
+#radios .atclog { max-height: 150px; overflow: auto; font: 12px/1.35 var(--f-mono); border-top: 1px solid var(--line-strong); padding-top: 4px; }
+#radios .atclog .atc { color: #7fe3a0; } #radios .atclog .pilot { color: #e6eef8; } #radios .atclog .note { color: var(--muted); font-style: italic; }
 canvas#map { position: fixed; right: 10px; top: 46px; z-index: 2; }
 @media (max-height: 760px) { #radios { font-size: 12px; } #radios .rrow { margin: 1px 0; } }
 </style>

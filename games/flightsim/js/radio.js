@@ -138,6 +138,7 @@ export class Radios {
   hush() { if ('speechSynthesis' in window) speechSynthesis.cancel(); playPcm.stop(); }
   audio(metarFor) {
     if (!('speechSynthesis' in window) && !this.voice) return;
+    if (this.atcTalking) return;                  // a controller is talking: the broadcast waits
     let want = null;
     for (const [i, r] of this.com.entries()) if (this.monitor[i] && r.rx && /ATIS|AWOS/.test(r.rx.row.kind)) { want = r.rx; break; }
     const key = want ? want.apt.id + want.row.kind : null;
