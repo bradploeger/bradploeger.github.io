@@ -8,6 +8,7 @@ import B206 from './bell206.js';
 import SR71 from './sr71.js';
 import { b38mInterior, B38M_PANEL, B38M_GLARE, B38M_CDU, B38M_SLOTS } from '../cockpit/b38m.js';
 import { b206Interior, B206_PANEL, B206_SLOTS, B206_GLASS, B206_TABLET } from '../cockpit/b206.js';
+import { sr22Interior, SR22_PANEL, SR22_STBY, SR22_KBD, SR22_SLOTS } from '../cockpit/sr22.js';
 import { cj4Interior, CJ4_PANEL, CJ4_GLARE, CJ4_SLOTS } from '../cockpit/cj4.js';
 import { sr71Interior, SR71_PANEL, SR71_SLOTS } from '../cockpit/sr71.js';
 import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
@@ -17,16 +18,15 @@ export const AIRCRAFT = {
     id: 'SR22', name: 'Cirrus SR22', sub: 'Piston single, side yoke', fdm: SR22, model: sr22Model,
     bands: [[60, 110, '#e8e8e8'], [70, 176, '#3ccf6e'], [176, 205, '#e8c83a'], [205, 400, '#e5675a']],
     cockpit: {
-    compass: { pos: [0, 0.98, -0.8] },
-      eye: SR22.eye, viewPitch: 0.18, cabinHalfWidth: 0.62, roofY: 1.05, sillY: 0.2, glareDepth: 0.3, doorPostZ: 0.5,
-      windshield: { baseZ: -1.38, topZ: -0.78 },
-      panel: { center: [0, 0.25, -1.05], width: 1.15, height: 0.27, tilt: 0.14, color: 0x34373b,
-        slots: [{ id: 'pfd', kind: 'screen', x: -0.27, y: 0, w: 0.26, h: 0.195 }, { id: 'mfd', kind: 'screen', x: 0.04, y: 0, w: 0.26, h: 0.195 }] },
-      console: { pos: [0, 0.02, -0.65], w: 0.22, h: 0.24, d: 0.6 },
+      compass: { pos: [0, 0.98, -0.8] },
+      eye: SR22.eye, viewPitch: 0.18, cabin: false, interior: sr22Interior, trimColor: 0x3a3c40,
+      panel: SR22_PANEL, extraPanels: [SR22_STBY, SR22_KBD],
       cowl: { r: 0.42, len: 1.0, y: 0.0, z: -1.95 },
-      controls: { stick: { pos: [-0.6, 0.22, -0.7], side: -1 }, throttle: { type: 'lever', pos: [0.0, 0.15, -0.62] }, pedals: { pos: [-0.27, -0.28, -1.15] } },
+      // side yokes at both outboard corners; the pilot's left hand on the left one, the right on the power lever
+      controls: { stick: [{ pos: [-0.6, 0.22, -0.7], side: -1 }, { pos: [0.6, 0.22, -0.7], side: 1, hand: false }], throttle: { type: 'lever', pos: [-0.03, 0.03, -0.7], grip: 0xc9ccd0 },
+        pedals: [{ pos: [-0.27, -0.28, -1.15] }, { pos: [0.27, -0.28, -1.15] }] },
     },
-    configs: [{ id: 'glass', name: 'Two-screen glass', slots: { pfd: 'glass.pfd', mfd: 'glass.mfd' } }],
+    configs: [{ id: 'glass', name: 'Perspective-style glass', slots: SR22_SLOTS }],
   },
   C150: {
     id: 'C150', name: 'Cessna 150', sub: 'Trainer, control wheel', fdm: C150, model: c150Model,
