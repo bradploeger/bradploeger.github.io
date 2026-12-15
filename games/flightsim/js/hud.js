@@ -1,5 +1,6 @@
-// Instruments drawn on a 2D canvas over the 3D view: a primary flight display (attitude, speed and altitude tapes,
-// heading), engine and configuration, airspace and traffic, and messages.
+// The 2D overlay drawn over the 3D view from the sim state: a primary flight display strip (attitude, speed and
+// altitude tapes, heading), engine and configuration, airspace and traffic, and messages. In the cockpit view with a
+// 3D panel only the airspace, info and messages are drawn (`panelInside`).
 const FONT = '"Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 const R2D = 180 / Math.PI;
@@ -8,14 +9,14 @@ const pad3 = (n) => String(Math.round(n) % 360 || 360).padStart(3, '0');
 export class Hud {
   constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.t = 0; }
   resize() { const d = Math.min(2, devicePixelRatio || 1); this.c.width = innerWidth * d; this.c.height = innerHeight * d; this.dpr = d; }
-  draw(s, dt) {
+  draw(state, dt, { strip = true } = {}) {
     this.t += dt;
+    const s = state && view(state);
     const g = this.g, d = this.dpr, W = this.c.width / d, H = this.c.height / d;
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
     if (!s) return;
     const scale = Math.min(1.15, Math.max(0.62, Math.min(W / 1100, H / 760)));
-    g.save(); g.translate(W / 2, H - 12 * scale); g.scale(scale, scale);
-    this.pfd(g, s); g.restore();
+    if (strip) { g.save(); g.translate(W / 2, H - 12 * scale); g.scale(scale, scale); this.pfd(g, s); g.restore(); }
     this.top(g, s, W);
     this.messages(g, s, W, H);
   }
@@ -184,4 +185,16 @@ export class Hud {
     if (s.paused && !s.crashed) big('PAUSED  ·  Space to continue', '#e6eef8', H / 2 - 120);
     if (s.crashed) { big(s.crashed, '#ff5b4f', H / 2 - 140); this.text(g, 'Press R to start again on the runway', W / 2, H / 2 - 98, { size: 16, align: 'center' }); }
   }
+}
+
+// the sim state, flattened the way this overlay reads it
+function view(st) {
+  const a = st.air, e = st.engines[0] || {}, y = st.systems;
+  return {
+    pitch: st.att.pitch, bank: st.att.bank, hdg: st.att.hdgMag, hdgTrue: st.att.hdgTrue, trk: a.trkMag, gs: a.gsKt, nav: st.nav, xpdr: st.radios.xpdr, xpdrWarn: st.radios.xpdrWarn,
+    ias: a.iasKt, altFt: a.altFt, vs: a.vsFpm, baro: a.baroInHg, slip: a.slip, alpha: a.alpha, fpmX: st.att.fpmX, fpmY: st.att.fpmY, speedBands: y.speedBands,
+    rpm: e.rpm || 0, map: e.mapInHg || 0, powerPct: e.powerPct || 0, throttle: st.controls.throttle, flapName: y.flaps.name, flapMoving: y.flaps.moving, trim: y.trim,
+    brakes: y.brakes, parking: y.parking, wind: st.env.wind, oat: a.oatC, g: a.g, agl: a.aglFt, stall: a.stall, overspeed: a.overspeed, airspace: st.env.airspace,
+    info: st.env.info, traffic: st.env.traffic, paused: st.sim.paused, crashed: st.sim.crashed, parkingHint: st.sim.parkingHint,
+  };
 }
