@@ -5,7 +5,8 @@ import C150 from './c150.js';
 import CJ4 from './cj4.js';
 import B38M from './b38m.js';
 import B206 from './bell206.js';
-import { sr22Model, c150Model, cj4Model, b38mModel, b206Model } from '../model.js';
+import SR71 from './sr71.js';
+import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
 
 export const AIRCRAFT = {
   SR22: {
@@ -95,4 +96,26 @@ AIRCRAFT.B206 = {
     { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { nr: 'steam.nr', cdi: 'steam.tq' } },
   ],
 };
-export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M', 'B206'];
+AIRCRAFT.SR71 = {
+  id: 'SR71', name: 'SR-71', sub: 'Mach 3, 80,000 ft', fdm: SR71, model: sr71Model,
+  bands: [[150, 450, '#3ccf6e'], [450, 900, '#e5675a']],
+  cockpit: {
+    eye: SR71.eye, viewPitch: 0.1, cabinHalfWidth: 0.48, roofY: 1.38, sillY: 0.62, glareDepth: 0.22, doorPostZ: 0.6, postRadius: 0.03, frameColor: 0x22252b, trimColor: 0x1d2025,
+    windshield: { baseZ: -11.95, topZ: -11.2 },
+    panel: { center: [0, 0.5, -11.6], width: 0.86, height: 0.32, tilt: 0.1, color: 0x26292e,
+      slots: [
+        { id: 'asi', kind: 'round', x: -0.2, y: 0.07, w: 0.09 }, { id: 'ai', kind: 'round', x: -0.095, y: 0.07, w: 0.09 }, { id: 'alt', kind: 'round', x: 0.01, y: 0.07, w: 0.09 },
+        { id: 'mach', kind: 'round', x: -0.2, y: -0.035, w: 0.09 }, { id: 'hi', kind: 'round', x: -0.095, y: -0.035, w: 0.09 }, { id: 'vsi', kind: 'round', x: 0.01, y: -0.035, w: 0.09 },
+        { id: 'cdi', kind: 'round', x: 0.14, y: 0.07, w: 0.09 }, { id: 'tc', kind: 'round', x: 0.14, y: -0.035, w: 0.09 },
+      ],
+      groups: { sixpack: { slots: ['asi', 'ai', 'alt', 'mach', 'hi', 'vsi'], screen: { x: -0.095, y: 0.018, w: 0.29, h: 0.217 } } } },
+    cowl: { r: 0.62, len: 5.5, y: 0.22, z: -14.6, color: 0x1c1f26 },
+    controls: { cyclic: { pos: [0, 0.05, -11.05], length: 0.42 }, throttle: { type: 'lever', count: 2, spacing: 0.06, length: 0.12, pos: [-0.36, 0.5, -10.95] }, pedals: { pos: [0, -0.1, -11.7] },
+      gearHandle: { pos: [-0.3, 0.5, -11.55] } },
+  },
+  configs: [
+    { id: 'six', name: 'Round gauges and Machmeter', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', mach: 'steam.mach', hi: 'steam.hi', vsi: 'steam.vsi', cdi: 'steam.cdi', tc: 'steam.tc' } },
+    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { cdi: 'steam.mach', tc: 'steam.cdi' } },
+  ],
+};
+export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M', 'B206', 'SR71'];

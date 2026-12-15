@@ -26,7 +26,7 @@ const COVER = { FEW: 0.2, SCT: 0.42, BKN: 0.72, OVC: 1, VV: 1 };
 export class Skies {
   constructor(scene, renderer) {
     this.scene = scene;
-    this.sky = new Sky(); this.sky.scale.setScalar(4e5); scene.add(this.sky);
+    this.sky = new Sky(); this.sky.scale.setScalar(1.1e6); scene.add(this.sky);
     const u = this.sky.material.uniforms; u.turbidity.value = 3; u.rayleigh.value = 1.2; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
     this.sun = new THREE.Vector3();
     this.setSun(45, 200);
@@ -66,7 +66,11 @@ export class Skies {
       // inside a solid layer: thick fog
     }
     const inCloud = this.layers.some((l) => l.cover >= 0.7 && Math.abs(cam.y - l.y) < 60);
-    this.scene.fog.far = inCloud ? 120 : Math.max(1500, Math.min(160000, (this.visM || 60000) * 1.6));
-    this.scene.fog.near = inCloud ? 0 : Math.min(this.scene.fog.far * 0.15, 15000);
+    // up high the air is thin and clear: the haze reaches out toward the horizon and the sky darkens
+    const hi = Math.max(0, cam.y - 6000), far = Math.max(1500, Math.min(160000, (this.visM || 60000) * 1.6)) + hi * 30;
+    this.scene.fog.far = inCloud ? 120 : Math.min(1.2e6, far);
+    this.scene.fog.near = inCloud ? 0 : Math.min(this.scene.fog.far * 0.15, 15000 + hi * 8);
+    const u = this.sky.material.uniforms, k = Math.max(0, Math.min(1, (cam.y - 9000) / 18000));
+    u.rayleigh.value = 1.2 * (1 - 0.85 * k); u.turbidity.value = 3 * (1 - 0.8 * k); u.mieCoefficient.value = 0.004 * (1 - 0.8 * k);
   }
 }
