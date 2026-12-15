@@ -6,6 +6,7 @@ import CJ4 from './cj4.js';
 import B38M from './b38m.js';
 import B206 from './bell206.js';
 import SR71 from './sr71.js';
+import { b38mInterior, B38M_PANEL, B38M_GLARE, B38M_CDU, B38M_SLOTS } from '../cockpit/b38m.js';
 import { b206Interior, B206_PANEL, B206_SLOTS, B206_GLASS, B206_TABLET } from '../cockpit/b206.js';
 import { sr71Interior, SR71_PANEL, SR71_SLOTS } from '../cockpit/sr71.js';
 import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
@@ -68,15 +69,12 @@ AIRCRAFT.B38M = {
   id: 'B38M', name: '737 MAX 8', sub: 'Airliner, two engines', fdm: B38M, model: b38mModel,
   bands: [[108, 250, '#e8e8e8'], [150, 340, '#3ccf6e'], [340, 600, '#e5675a']],
   cockpit: {
-    eye: B38M.eye, viewPitch: 0.12, cabinHalfWidth: 1.3, roofY: 1.5, sillY: 0.5, glareDepth: 0.45, doorPostZ: 0.7, centerPost: true, postRadius: 0.05, frameColor: 0x7d8288, trimColor: 0x5b6066,
-    windshield: { baseZ: -16.75, topZ: -16.05 },
-    panel: { center: [0, 0.34, -16.48], width: 2.2, height: 0.34, tilt: 0.12, color: 0x6b7077,
-      slots: [scr('pfd1', -0.72, 0.31), scr('nd1', -0.38, 0.31), scr('eicas', 0, 0.31), scr('nd2', 0.38, 0.31), scr('pfd2', 0.72, 0.31)] },
-    console: { pos: [0, 0.0, -15.75], w: 0.5, h: 0.5, d: 1.1 },
-    controls: { wheel: { pos: [-0.55, 0.28, -16.15] }, throttle: { type: 'lever', count: 2, spacing: 0.1, length: 0.18, pos: [0, 0.25, -15.85] }, pedals: { pos: [-0.55, -0.35, -16.7] },
-      gearHandle: { pos: [0.2, 0.22, -16.48] } },
+    eye: B38M.eye, viewPitch: 0.14, cabin: false, interior: b38mInterior, trimColor: 0x5b6066,
+    panel: B38M_PANEL, extraPanels: [B38M_GLARE, B38M_CDU(-0.12), B38M_CDU(0.12)],
+    controls: { wheel: [{ pos: [-0.55, 0.28, -16.15] }, { pos: [0.55, 0.28, -16.15], hand: false }], throttle: { type: 'lever', count: 2, spacing: 0.07, length: 0.2, pos: [0, 0.15, -15.85] },
+      pedals: [{ pos: [-0.55, -0.35, -16.6] }, { pos: [0.55, -0.35, -16.6] }], gearHandle: { pos: [0.07, 0.24, -16.42] } },
   },
-  configs: [{ id: 'glass5', name: 'Five wide screens', slots: { pfd1: 'glass.pfd', nd1: 'glass.mfd', eicas: 'glass.eicas', nd2: 'glass.mfd', pfd2: 'glass.pfd' } }],
+  configs: [{ id: 'glass5', name: 'Four large displays (MAX)', slots: B38M_SLOTS }],
 };
 AIRCRAFT.B206 = {
   id: 'B206', name: 'Bell 206 JetRanger', sub: 'Turbine helicopter', fdm: B206, model: b206Model,

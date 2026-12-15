@@ -6,17 +6,17 @@ const EYE = [0, 0.85, -10.8];
 const at = (dx, dy, dz) => [EYE[0] + dx, EYE[1] + dy, EYE[2] + dz];
 
 // deterministic random, so the switch fields look the same every flight
-function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
+export function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 const WORDS = ['INLET', 'SPIKE', 'AFT BYPASS', 'FWD BYPASS', 'RESTART', 'FUEL', 'TANK', 'XFER', 'OXYGEN', 'IFF', 'UHF', 'TACAN', 'INS', 'ANS', 'LIGHTS', 'DEFOG',
   'SUIT HEAT', 'PITOT HEAT', 'NWS', 'TRIM', 'SAS', 'PITCH', 'ROLL', 'YAW', 'AUTO', 'MAN', 'ON', 'OFF', 'COOL', 'FACE HEAT', 'CANOPY', 'SEAL', 'TEB', 'DERICH', 'GEN', 'BUS',
   'CABIN', 'TEMP', 'MASTER', 'ARM', 'TEST', 'VOL', 'MODE', 'CHAN', 'DIM', 'BRT', 'L ENG', 'R ENG', 'START', 'IGN', 'ANTI-ICE', 'REFUEL', 'PUMPS', 'SEQ'];
 
 // a switch panel as a canvas texture: dark sub-plates, white legends, small dials, toggles drawn flat
-function switchTexture(THREE, w, h, seed, { color = '#1c1d20', dials = 0.3 } = {}) {
+export function switchTexture(THREE, w, h, seed, { color = '#1c1d20', dials = 0.3, bg = '#3d4350', ink = '#e6e4dc' } = {}) {
   const R = rng(seed), px = 700, cv = document.createElement('canvas'); cv.width = px; cv.height = Math.max(64, Math.round(px * h / w));
   const g = cv.getContext('2d'), H = cv.height;
-  g.fillStyle = '#3d4350'; g.fillRect(0, 0, px, H);
+  g.fillStyle = bg; g.fillRect(0, 0, px, H);
   // sub-plates in rows
   let y = 6;
   while (y < H - 30) {
@@ -25,7 +25,7 @@ function switchTexture(THREE, w, h, seed, { color = '#1c1d20', dials = 0.3 } = {
       const pw = 90 + R() * 170 | 0, ww = Math.min(pw, px - 6 - x), hh = Math.min(rh, H - 6 - y);
       g.fillStyle = color; g.fillRect(x, y, ww, hh);
       g.fillStyle = '#9a9a96'; for (const [cx, cy] of [[x + 6, y + 6], [x + ww - 6, y + 6], [x + 6, y + hh - 6], [x + ww - 6, y + hh - 6]]) { g.beginPath(); g.arc(cx, cy, 2.5, 0, 7); g.fill(); }
-      g.fillStyle = '#e6e4dc'; g.font = '600 13px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center';
+      g.fillStyle = ink; g.font = '600 13px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center';
       g.fillText(WORDS[R() * WORDS.length | 0], x + ww / 2, y + 18);
       const n = 1 + (R() * 3 | 0);
       for (let i = 0; i < n; i++) {
