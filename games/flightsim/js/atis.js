@@ -66,7 +66,7 @@ const ABBR = {
   LAHSO: 'land and hold short', LDG: 'landing', LGT: 'light', LGTS: 'lights', LLWAS: 'low level wind shear alert system', LLWS: 'low level wind shear', LNDG: 'landing', LOC: 'localizer',
   MAINT: 'maintenance', MALSR: 'approach lighting system', MDT: 'moderate', MIN: 'minimum', MSL: 'M S L', N: 'north', NDB: 'N D B', NM: 'miles', NOTAM: 'notice to airmen', NOTAMS: 'notices to airmen',
   OPR: 'operating', OPS: 'operations', OTS: 'out of service', PAPI: 'papi', PDC: 'pre departure clearance', PJE: 'parachute jumping', PPR: 'prior permission required', PRI: 'primary',
-  RCVD: 'received', REQ: 'request', RNAV: 'R NAV', RNP: 'R N P', RPRT: 'report', RTE: 'route', RVR: 'R V R', RWY: 'runway', RWYS: 'runways', S: 'south', SFC: 'surface', SIMUL: 'simultaneous',
+  RCVD: 'received', REQ: 'request', RNAV: 'R NAV', RNP: 'R N P', RPRT: 'report', RTE: 'route', RVR: 'R V R', RWY: 'runway', RWYS: 'runways', RY: 'runway', RYS: 'runways', RW: 'runway', HAZD: 'hazardous', NUM: 'numerous', NMRS: 'numerous', CRNS: 'cranes', ACTVTY: 'activity', ARPTS: 'airports',  S: 'south', SFC: 'surface', SIMUL: 'simultaneous',
   SVC: 'service', TA: 'transition altitude', TEMP: 'temperature', TFC: 'traffic', TFR: 'T F R', TKOF: 'takeoff', TWR: 'tower', TWY: 'taxiway', TWYS: 'taxiways', UNA: 'unable', UNAVBL: 'unavailable',
   UNLGTD: 'unlighted', UNUSBL: 'unusable', VCNTY: 'vicinity', VFR: 'V F R', IFR: 'I F R', VIS: 'visibility', VISBY: 'visibility', VOR: 'V O R', W: 'west', WI: 'within', WKND: 'weekend', WND: 'wind',
   WX: 'weather', WS: 'wind shear', WSHFT: 'wind shift', XNG: 'crossing', BRAKING: 'braking', FICON: 'field condition', DRY: 'dry', WET: 'wet', SFTY: 'safety', CRS: 'course', HDG: 'heading',
@@ -94,7 +94,7 @@ export function spokenDatis(text) {
   let s = String(text).replace(/\s+/g, ' ').trim().replace(/\b(\d) (\d\/\d{1,2}SM)\b/g, '$1_$2');
   s = s.replace(/\(([A-Z ]+)\)/g, '');                                // "(TWO NINER SIX FOUR)" repeats the altimeter
   s = s.replace(/\bRMK\b[^.]*/g, '');                               // METAR remarks are not read
-  s = s.replace(/\bNOTAMS?\s*\.{2,}/gi, 'NOTAMS. ').replace(/\.{2,}/g, '. ');
+  s = s.replace(/\bNOTAMS?\s*,?\s*\.{2,}/gi, 'NOTAMS. ').replace(/\.{2,}/g, '. ');
   const sentences = s.split(/(?<=\.)\s+|(?<=\.)(?=[A-Z])/);
   const out = [];
   for (let sent of sentences) {
