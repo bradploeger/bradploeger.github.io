@@ -70,7 +70,7 @@ const ABBR = {
   SVC: 'service', TA: 'transition altitude', TEMP: 'temperature', TFC: 'traffic', TFR: 'T F R', TKOF: 'takeoff', TWR: 'tower', TWY: 'taxiway', TWYS: 'taxiways', UNA: 'unable', UNAVBL: 'unavailable',
   UNLGTD: 'unlighted', UNUSBL: 'unusable', VCNTY: 'vicinity', VFR: 'V F R', IFR: 'I F R', VIS: 'visibility', VISBY: 'visibility', VOR: 'V O R', W: 'west', WI: 'within', WKND: 'weekend', WND: 'wind',
   WX: 'weather', WS: 'wind shear', WSHFT: 'wind shift', XNG: 'crossing', BRAKING: 'braking', FICON: 'field condition', DRY: 'dry', WET: 'wet', SFTY: 'safety', CRS: 'course', HDG: 'heading',
-  ADSB: 'A D S B', TCAS: 'T CAS', UAS: 'drone', SWAP: 'SWAP', RQRD: 'required', RQST: 'request', ATTN: 'attention', INTL: 'international', CLRNC: 'clearance', PROC: 'procedure', TRML: 'terminal',
+  ADSB: 'A D S B', TCAS: 'T CAS', UAS: 'drone', SWAP: 'severe weather avoidance plan', RQRD: 'required', RQST: 'request', ATTN: 'attention', INTL: 'international', CLRNC: 'clearance', PROC: 'procedure', TRML: 'terminal',
 };
 const runwayWords = (n, side) => digits(String(+n)) + (side ? ' ' + { L: 'left', R: 'right', C: 'center' }[side] : '');
 const SHORT = new Set(['IN', 'ON', 'AT', 'OF', 'TO', 'NO', 'BY', 'IS', 'IT', 'OR', 'AS', 'BE', 'UP', 'SO', 'AN', 'IF', 'WE', 'DO', 'GO']);
