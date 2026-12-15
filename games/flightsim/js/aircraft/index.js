@@ -6,6 +6,8 @@ import CJ4 from './cj4.js';
 import B38M from './b38m.js';
 import B206 from './bell206.js';
 import SR71 from './sr71.js';
+import { b206Interior, B206_PANEL, B206_SLOTS, B206_GLASS, B206_TABLET } from '../cockpit/b206.js';
+import { sr71Interior, SR71_PANEL, SR71_SLOTS } from '../cockpit/sr71.js';
 import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
 
 export const AIRCRAFT = {
@@ -80,42 +82,31 @@ AIRCRAFT.B206 = {
   id: 'B206', name: 'Bell 206 JetRanger', sub: 'Turbine helicopter', fdm: B206, model: b206Model,
   bands: [[0, 110, '#3ccf6e'], [110, 130, '#e8c83a'], [130, 400, '#e5675a']],
   cockpit: {
-    eye: B206.eye, viewPitch: 0.3, cabinHalfWidth: 0.72, roofY: 0.95, sillY: -0.15, glareDepth: 0.12, doorPostZ: 0.5, centerPost: true, postRadius: 0.025, frameColor: 0x2b2d30,
-    windshield: { baseZ: -1.95, topZ: -1.1 },
-    panel: { center: [0.06, -0.06, -1.62], width: 0.68, height: 0.27, tilt: 0.35, color: 0x3a3c40,
-      slots: [
-        { id: 'asi', kind: 'round', x: 0.13, y: 0.06, w: 0.082 }, { id: 'ai', kind: 'round', x: 0.23, y: 0.06, w: 0.082 }, { id: 'alt', kind: 'round', x: 0.33, y: 0.06, w: 0.082 },
-        { id: 'tq', kind: 'round', x: 0.13, y: -0.045, w: 0.082 }, { id: 'hi', kind: 'round', x: 0.23, y: -0.045, w: 0.082 }, { id: 'vsi', kind: 'round', x: 0.33, y: -0.045, w: 0.082 },
-        { id: 'nr', kind: 'round', x: 0.0, y: 0.06, w: 0.082 }, { id: 'cdi', kind: 'round', x: 0.0, y: -0.045, w: 0.082 },
-      ],
-      groups: { sixpack: { slots: ['asi', 'ai', 'alt', 'tq', 'hi', 'vsi'], screen: { x: 0.23, y: 0.006, w: 0.28, h: 0.21 } } } },
-    controls: { cyclic: { pos: [0.35, -0.65, -1.2], length: 0.55 }, collective: { pos: [0.0, -0.4, -0.75], length: 0.5 }, pedals: { pos: [0.35, -0.6, -1.75] } },
+    eye: B206.eye, viewPitch: 0.3, cabin: false, interior: b206Interior, trimColor: 0x2a2c30,
+    panel: B206_PANEL, extraPanels: [B206_TABLET],
+    // pilot in the right seat: cyclic between the knees, collective at the left hand; dual controls on the left
+    controls: { cyclic: [{ pos: [0.35, -0.68, -1.22], length: 0.52, curve: true }, { pos: [-0.36, -0.68, -1.22], length: 0.52, curve: true, hand: false }],
+      collective: [{ pos: [0.08, -0.42, -0.62], length: 0.52 }, { pos: [-0.64, -0.42, -0.62], length: 0.52, hand: false }],
+      pedals: [{ pos: [0.35, -0.6, -1.65] }, { pos: [-0.36, -0.6, -1.65] }] },
   },
   configs: [
-    { id: 'six', name: 'Round gauges', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', tq: 'steam.tq', hi: 'steam.hi', vsi: 'steam.vsi', nr: 'steam.nr', cdi: 'steam.cdi' } },
-    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { nr: 'steam.nr', cdi: 'steam.tq' } },
+    { id: 'six', name: 'Round gauges', slots: { ...B206_SLOTS, efb: 'glass.mfd' } },
+    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { ...B206_GLASS, efb: 'glass.mfd' } },
   ],
 };
 AIRCRAFT.SR71 = {
   id: 'SR71', name: 'SR-71', sub: 'Mach 3, 80,000 ft', fdm: SR71, model: sr71Model,
   bands: [[150, 450, '#3ccf6e'], [450, 900, '#e5675a']],
   cockpit: {
-    eye: SR71.eye, viewPitch: 0.1, cabinHalfWidth: 0.48, roofY: 1.38, sillY: 0.62, glareDepth: 0.22, doorPostZ: 0.6, postRadius: 0.03, frameColor: 0x22252b, trimColor: 0x1d2025,
-    windshield: { baseZ: -11.95, topZ: -11.2 },
-    panel: { center: [0, 0.5, -11.6], width: 0.86, height: 0.32, tilt: 0.1, color: 0x26292e,
-      slots: [
-        { id: 'asi', kind: 'round', x: -0.2, y: 0.07, w: 0.09 }, { id: 'ai', kind: 'round', x: -0.095, y: 0.07, w: 0.09 }, { id: 'alt', kind: 'round', x: 0.01, y: 0.07, w: 0.09 },
-        { id: 'mach', kind: 'round', x: -0.2, y: -0.035, w: 0.09 }, { id: 'hi', kind: 'round', x: -0.095, y: -0.035, w: 0.09 }, { id: 'vsi', kind: 'round', x: 0.01, y: -0.035, w: 0.09 },
-        { id: 'cdi', kind: 'round', x: 0.14, y: 0.07, w: 0.09 }, { id: 'tc', kind: 'round', x: 0.14, y: -0.035, w: 0.09 },
-      ],
-      groups: { sixpack: { slots: ['asi', 'ai', 'alt', 'mach', 'hi', 'vsi'], screen: { x: -0.095, y: 0.018, w: 0.29, h: 0.217 } } } },
+    eye: SR71.eye, viewPitch: 0.24, cabin: false, interior: sr71Interior, trimColor: 0x1d2025,
+    panel: SR71_PANEL,
     cowl: { r: 0.62, len: 5.5, y: 0.22, z: -14.6, color: 0x1c1f26 },
-    controls: { cyclic: { pos: [0, 0.05, -11.05], length: 0.42 }, throttle: { type: 'lever', count: 2, spacing: 0.06, length: 0.12, pos: [-0.36, 0.5, -10.95] }, pedals: { pos: [0, -0.1, -11.7] },
-      gearHandle: { pos: [-0.3, 0.5, -11.55] } },
+    controls: { cyclic: { pos: [0, 0.05, -11.24], length: 0.4 }, throttle: { type: 'lever', count: 2, spacing: 0.04, length: 0.12, pos: [-0.36, 0.47, -11.0] }, pedals: { pos: [0, -0.1, -11.7] },
+      gearHandle: { pos: [-0.272, 0.41, -11.445] } },
   },
   configs: [
-    { id: 'six', name: 'Round gauges and Machmeter', slots: { asi: 'steam.asi', ai: 'steam.ai', alt: 'steam.alt', mach: 'steam.mach', hi: 'steam.hi', vsi: 'steam.vsi', cdi: 'steam.cdi', tc: 'steam.tc' } },
-    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { cdi: 'steam.mach', tc: 'steam.cdi' } },
+    { id: 'six', name: 'Original 1960s panel', slots: SR71_SLOTS },
+    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: SR71_SLOTS },
   ],
 };
 export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M', 'B206', 'SR71'];

@@ -28,6 +28,7 @@ export default {
   hardPoints: [{ name: 'Left wingtip strike', pos: [-8.4, -0.6, 9.5] }, { name: 'Right wingtip strike', pos: [8.4, -0.6, 9.5] },
     { name: 'Tail strike', pos: [0, -0.85, 13.5], bump: true }, { name: 'Engine strike', pos: [-4.4, -1.55, 4], }, { name: 'Engine strike', pos: [4.4, -1.55, 4] }, { name: 'Crashed (inverted)', pos: [0, 2.2, 0] }],
   limits: { vs0: 150, vs1: 155, vfe: 0, vno: 400, vne: 450, mmo: 3.3, vr: 205, vy: 400, maxGearKt: 300, ceilingFt: 85000, citMax: 427 },
+  fuel: { capLb: 80000, startLb: 53000 },  // after the tanker; burned fuel does not lighten the airplane yet
   takeoff: { flaps: 0, trim: 0.2, gear: true },
   eye: [-0.0, 0.85, -10.8],
 };

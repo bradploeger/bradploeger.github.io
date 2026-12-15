@@ -3,8 +3,10 @@
 // ctx); it never writes anything. Packs register more instruments here.
 import { STEAM } from './steam.js';
 import { GLASS } from './glass.js';
+import { SR71 } from './sr71.js';
+import { B206 } from './b206.js';
 
 export const INSTRUMENTS = new Map();
 export function register(list) { for (const i of list) INSTRUMENTS.set(i.id, i); }
-register(STEAM); register(GLASS);
+register(STEAM); register(GLASS); register(SR71); register(B206);
 export const instrument = (id) => INSTRUMENTS.get(id);

@@ -29,5 +29,6 @@ export default {
     { name: 'Tail rotor strike', pos: [0, -0.05, 7.4] }, { name: 'Crashed (inverted)', pos: [0, 1.4, 0] }],
   limits: { vs0: 0, vs1: 0, vfe: 0, vno: 110, vne: 130, vr: 0, vy: 52, maxGearKt: null, ceilingFt: 13500 },
   takeoff: { flaps: 0, trim: 0 },
+  fuel: { capLb: 610, startLb: 455 },   // 91 US gal of Jet A, three-quarters full
   eye: [0.35, 0.45, -1.05],
 };

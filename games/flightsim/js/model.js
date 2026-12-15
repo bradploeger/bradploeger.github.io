@@ -208,7 +208,7 @@ export function b206Model() {
   for (const z of [-1.0, 0.8]) {
     const a = new THREE.Vector3(-1.0, -1.21, z), b = new THREE.Vector3(1.0, -1.21, z);
     for (const [p, q] of [[a, new THREE.Vector3(-0.55, -0.6, z)], [new THREE.Vector3(-0.55, -0.6, z), new THREE.Vector3(0.55, -0.6, z)], [new THREE.Vector3(0.55, -0.6, z), b]]) {
-      const L = p.distanceTo(q), m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 8), metal); m.position.copy(p).add(q).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()); g.add(m);
+      const L = p.distanceTo(q), m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, L, 8), metal); m.position.copy(p).add(q).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()); m.userData.exterior = true; g.add(m);
     }
   }
   return g;

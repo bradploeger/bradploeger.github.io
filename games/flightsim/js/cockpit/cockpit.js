@@ -32,22 +32,34 @@ export class Cockpit {
     this.def = def; this.group = new THREE.Group(); this.screens = []; this.t = 0;
     const c = def.cockpit, P = c.panel;
     const trim = mat(c.trimColor || 0x2a2d31), panelM = mat(P.color || 0x1b1d20), frameM = mat(c.frameColor || 0xd9d9d6), floorM = mat(0x2b2b2b);
-    // ---- the panel: a board tilted back a little, its slots, the glare shield over it
-    const pg = new THREE.Group(); pg.position.set(...P.center); pg.rotation.x = -(P.tilt || 0.12);
-    pg.add(box(P.width, P.height, 0.05, panelM, 0, 0, -0.025));
-    for (const s of resolveSlots(P, config)) {
-      const ins = instrument(s.instrument), round = s.kind !== 'screen';
-      const cv = document.createElement('canvas');
-      const px = round ? 256 : 640; cv.width = px; cv.height = round ? px : Math.round(px * s.h / s.w);
-      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      const face = new THREE.Mesh(round ? new THREE.CircleGeometry(s.w / 2, 40) : new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-      face.position.set(s.x, s.y, 0.007); pg.add(face);
-      if (round) { const ring = new THREE.Mesh(new THREE.RingGeometry(s.w / 2, s.w / 2 + 0.008, 40), trim); ring.position.set(s.x, s.y, 0.007); pg.add(ring); }
-      else pg.add(box(s.w + 0.02, s.h + 0.02, 0.012, mat(0x101112), s.x, s.y, -0.004));
-      this.screens.push({ s, ins, cv, g: cv.getContext('2d'), tex, round });
+    // ---- the panel: a board tilted back a little (or several boards), its slots, the glare shield over it.
+    // Extra panels (side consoles, sub-panels) carry slots the same way; a configuration fills any of them.
+    this.panel = null;
+    for (const Q of [P, ...(c.extraPanels || [])]) {
+      const pg = new THREE.Group(); pg.position.set(...Q.center); pg.rotation.set(-(Q.tilt || (Q === P ? 0.12 : 0)), Q.yaw || 0, Q.roll || 0, 'YXZ');
+      const qm = Q === P ? panelM : mat(Q.color || P.color || 0x1b1d20);
+      for (const b of (Q.boards || [[0, 0, Q.width, Q.height]])) pg.add(box(b[2], b[3], 0.05, qm, b[0], b[1], -0.025));
+      // a painted face (labels, placards, screws) and raised knobs, where the package draws them
+      for (const fc of (Q.faces || [])) {
+        const cv = document.createElement('canvas'), k = Math.round(2600 * (fc.res || 1)); cv.width = Math.round(fc.w * k); cv.height = Math.round(fc.h * k);
+        fc.draw(cv.getContext('2d'), cv.width, cv.height, k);
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        const m = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35 }); m.color.setScalar(0.85);
+        const pl = new THREE.Mesh(new THREE.PlaneGeometry(fc.w, fc.h), m); pl.position.set(fc.x, fc.y, 0.0008); pg.add(pl);
+      }
+      for (const kn of (Q.knobs || [])) {
+        const h = kn.h || 0.016, km = mat(kn.color || 0x121212), c = new THREE.Mesh(new THREE.CylinderGeometry(kn.r * 0.85, kn.r, h, 16), km); c.rotation.x = Math.PI / 2; c.position.set(kn.x, kn.y, h / 2); pg.add(c);
+        if (kn.skirt) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(kn.r * 1.35, kn.r * 1.4, 0.004, 20), km); sk.rotation.x = Math.PI / 2; sk.position.set(kn.x, kn.y, 0.002); pg.add(sk); }
+        const ptr = box(kn.r * 0.22, kn.r * 0.9, 0.002, mat(0xeeeeee), kn.x, kn.y + kn.r * 0.4, h + 0.001); ptr.rotation.z = kn.a || 0; pg.add(ptr);
+      }
+      for (const t of (Q.toggles || [])) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0032, 0.02, 8), mat(0xc8c8c8)); b.rotation.x = Math.PI / 2 - (t.up === false ? -0.5 : 0.5); b.position.set(t.x, t.y, 0.01); pg.add(b); const n = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 10), mat(0x777777)); n.rotation.x = Math.PI / 2; n.position.set(t.x, t.y, 0.002); pg.add(n); }
+      for (const s of resolveSlots(Q, config)) this.addSlot(pg, s, trim);
+      this.group.add(pg); if (!this.panel) this.panel = pg;
     }
-    this.group.add(pg); this.panel = pg;
     const top = P.center[1] + P.height / 2, front = P.center[2] - 0.05;
+    // an interior built by the aircraft package itself (canopy frames, consoles, switch fields...)
+    if (c.interior) this.group.add(c.interior({ THREE, mat, box, rod, config }));
+    if (c.cabin === false) { this.finish(c); return; }
     this.group.add(box(P.width + 0.04, 0.03, c.glareDepth || 0.28, trim, P.center[0], top + 0.01, front - (c.glareDepth || 0.28) / 2 + 0.06));
     // ---- the cabin around the pilot: posts, roof, doors, floor (these hide the outside where a real cabin does)
     const W2 = c.cabinHalfWidth || 0.6, roof = c.roofY || 1.05, sill = c.sillY || 0.15, eyeZ = c.eye[2];
@@ -63,11 +75,25 @@ export class Cockpit {
     if (c.centerPost) this.group.add(rod([0, top + 0.02, shield.baseZ], [0, roof, shield.topZ], 0.015, frameM));
     this.group.add(box(W2 * 2, 0.04, 1.6, floorM, 0, sill - 0.55, eyeZ + 0.2));
     if (c.console) this.group.add(box(c.console.w, c.console.h, c.console.d, trim, ...c.console.pos));
+    this.finish(c);
+  }
+  // ---- controls and hands
+  finish(c) {
     // the cowling ahead, so there is something of the airplane in front of you
     if (c.cowl) { const cw = new THREE.Mesh(new THREE.CylinderGeometry(c.cowl.r, c.cowl.r * 1.05, c.cowl.len, 20, 1, false, -Math.PI / 2, Math.PI), mat(c.cowl.color || 0xf3f4f2)); cw.rotation.x = Math.PI / 2; cw.rotation.y = Math.PI; cw.position.set(0, c.cowl.y, c.cowl.z); this.group.add(cw); }
-    // ---- controls and hands
     this.controls = buildControls(c.controls || {});
     this.group.add(this.controls.group);
+  }
+  addSlot(pg, s, trim) {
+    const ins = instrument(s.instrument), round = s.kind !== 'screen';
+    const cv = document.createElement('canvas');
+    const px = round ? (s.w > 0.07 ? 256 : 160) : Math.min(640, Math.max(160, Math.round(s.w * 3000))); cv.width = px; cv.height = round ? px : Math.round(px * s.h / s.w);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const face = new THREE.Mesh(round ? new THREE.CircleGeometry(s.w / 2, 40) : new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    face.position.set(s.x, s.y, 0.007); pg.add(face);
+    if (round) { const ring = new THREE.Mesh(new THREE.RingGeometry(s.w / 2, s.w / 2 + Math.max(0.004, s.w * 0.08), 40), trim); ring.position.set(s.x, s.y, 0.007); pg.add(ring); }
+    else pg.add(box(s.w + 0.02, s.h + 0.02, 0.012, mat(0x101112), s.x, s.y, -0.004));
+    this.screens.push({ s, ins, cv, g: cv.getContext('2d'), tex, round });
   }
   // redraw the instruments (about 30 times a second) and move the controls
   update(state, ctx, dt) {

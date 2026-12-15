@@ -170,3 +170,4 @@ const mach = { id: 'steam.mach', name: 'Machmeter', fits: ['round', 'round-small
 } };
 
 export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr, mach];
+export { face, txt, tick, arc, needle, glass, FONT };

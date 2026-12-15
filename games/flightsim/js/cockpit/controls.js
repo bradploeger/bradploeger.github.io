@@ -8,24 +8,47 @@ const SKIN = mat(0xc99a7a), SLEEVE = mat(0x34465c), BLACK = mat(0x1a1a1a), METAL
 function box(w, h, d, m, x = 0, y = 0, z = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; }
 function cyl(r, len, m, axis = 'y') { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12), m); if (axis === 'x') c.rotation.z = Math.PI / 2; if (axis === 'z') c.rotation.x = Math.PI / 2; return c; }
 
-// A low-poly hand closed around a grip that runs along `axis` ('x' horizontal across, 'y' upright), with a forearm.
-// side: -1 left hand, 1 right hand. The group's origin is the middle of the grip.
-export function hand(side, axis = 'y', { forearm = [0.1, -0.12, 0.28] } = {}) {
-  const g = new THREE.Group();
-  const palm = box(0.085, 0.09, 0.03, SKIN); palm.position.set(-side * 0.0, 0, 0.032); g.add(palm);
-  // four fingers wrapped over the grip, front side
-  for (let i = 0; i < 4; i++) {
-    const y = 0.033 - i * 0.022, f = new THREE.Group(); f.position.set(0, y, 0);
-    const p1 = box(0.02, 0.018, 0.034, SKIN, -side * 0.035, 0, 0.012); const p2 = box(0.034, 0.017, 0.02, SKIN, -side * 0.01, 0, -0.022); const p3 = box(0.02, 0.016, 0.022, SKIN, side * 0.017, 0, -0.01);
-    f.add(p1, p2, p3); g.add(f);
+// A hand closed around a grip of about 2 cm radius, with wrist and forearm. Rounded segments (capsules and an
+// ellipsoid palm), so it reads as a hand rather than a toy. The grip runs along `axis`: 'y' upright (sticks,
+// yoke horns) or 'z' fore and aft (a collective), and the hand closes the way a real one does: for a right hand
+// on an upright stick the palm is on the right-rear of the grip, the fingers wrap around the front to the left and
+// the thumb rests on top. side: -1 left hand, 1 right hand. The group's origin is the middle of the grip.
+// forearm: from the wrist toward the elbow, in the caller's frame.
+const SKIN_S = new THREE.MeshLambertMaterial({ color: 0xd2a183, emissive: new THREE.Color(0xd2a183).multiplyScalar(0.32) });
+const UP = new THREE.Vector3(0, 1, 0);
+function capsule(a, b, r, m) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = Math.max(0.001, A.distanceTo(B));
+  const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, L, 3, 8), m); c.position.copy(A).add(B).multiplyScalar(0.5);
+  c.quaternion.setFromUnitVectors(UP, B.clone().sub(A).normalize()); return c;
+}
+export function hand(side, axis = 'y', { forearm = [0.1, -0.12, 0.28], skin = SKIN_S, sleeve = SLEEVE } = {}) {
+  const g = new THREE.Group(), H = new THREE.Group(); g.add(H);
+  const P = (phi, y, R) => [side * Math.sin(phi * Math.PI / 180) * R, y, Math.cos(phi * Math.PI / 180) * R];
+  // palm: an ellipsoid on the outside of the grip, turned to lie along it
+  const phiP = 62, pc = new THREE.Vector3(...P(phiP, -0.004, 0.043));
+  const radial = new THREE.Vector3(side * Math.sin(phiP * Math.PI / 180), 0, Math.cos(phiP * Math.PI / 180)), tang = new THREE.Vector3().crossVectors(UP, radial);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), skin); palm.scale.set(0.04, 0.05, 0.017);
+  palm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tang, UP, radial)); palm.position.copy(pc); H.add(palm);
+  // four fingers curled around the front, each three rounded segments
+  const fingers = [[0.029, 1, 0.0088], [0.009, 1.04, 0.009], [-0.011, 0.97, 0.0086], [-0.029, 0.82, 0.0076]];
+  for (const [y, k, r] of fingers) {
+    const a0 = 92, a1 = 92 + 52 * k, a2 = a1 + 50 * k, a3 = a2 + 42 * k, R0 = 0.04, R = 0.02 + r + 0.001;
+    const j0 = P(a0, y, R0), j1 = P(a1, y, R + 0.002), j2 = P(a2, y, R), j3 = P(a3, y, R - 0.001);
+    H.add(capsule(j0, j1, r, skin), capsule(j1, j2, r * 0.94, skin), capsule(j2, j3, r * 0.86, skin));
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 10, 8), skin); kn.position.set(...P(a0 - 6, y, R0 + 0.004)); H.add(kn);   // knuckle
   }
-  const thumb = box(0.022, 0.05, 0.02, SKIN, side * 0.038, 0.035, 0.0); thumb.rotation.z = side * 0.5; g.add(thumb);
-  // wrist and forearm toward the elbow
-  const wrist = new THREE.Vector3(0, -0.02, 0.05), elbow = new THREE.Vector3(...forearm).add(wrist);
-  const L = wrist.distanceTo(elbow), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, L, 10), SLEEVE);
-  arm.position.copy(wrist).add(elbow).multiplyScalar(0.5); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), elbow.clone().sub(wrist).normalize()); g.add(arm);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), SKIN); cuff.position.copy(wrist); cuff.quaternion.copy(arm.quaternion); g.add(cuff);
-  if (axis === 'x') g.rotation.z = side * Math.PI / 2;     // grip across: turn the hand on its side
+  // thumb: from the heel of the hand up over the top of the grip
+  const t0 = P(18, -0.005, 0.046), t1 = P(-12, 0.038, 0.032), t2 = P(-55, 0.058, 0.014);
+  H.add(capsule(t0, t1, 0.0115, skin), capsule(t1, t2, 0.0105, skin));
+  // wrist and forearm (a sleeve)
+  const w0 = new THREE.Vector3(...P(phiP, -0.052, 0.048));
+  H.add(capsule(P(phiP, -0.02, 0.045), w0.toArray(), 0.022, skin));
+  if (axis === 'z') H.rotation.x = -Math.PI / 2;     // grip fore and aft: the back of the hand up
+  H.updateMatrix(); const wrist = w0.clone().applyMatrix4(H.matrix), elbow = wrist.clone().add(new THREE.Vector3(...forearm));
+  const L = wrist.distanceTo(elbow), arm = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.045, L, 14), sleeve);
+  arm.position.copy(wrist).lerp(elbow, 0.5).add(elbow.clone().sub(wrist).normalize().multiplyScalar(0.015));
+  arm.quaternion.setFromUnitVectors(UP, elbow.clone().sub(wrist).normalize()); g.add(arm);
+  const cuff = new THREE.Mesh(new THREE.SphereGeometry(0.033, 12, 8), sleeve); cuff.position.copy(wrist).add(elbow.clone().sub(wrist).normalize().multiplyScalar(0.015)); cuff.scale.set(1, 1, 1); g.add(cuff);
   return g;
 }
 
@@ -82,23 +105,32 @@ function throttle(o) {
   return { group: g, update(s) { for (const p of pivots) p.rotation.x = 0.5 - s.controls.throttle * 1.0; } };
 }
 
-// Helicopter cyclic: a stick up from the floor between the knees, tilting with the cyclic, the right hand on its grip
+// Cyclic or center stick: up from the floor between the knees, tilting with the controls, the right hand on its
+// grip. `curve` bends the shaft back toward the pilot the way a helicopter cyclic does.
 function cyclic(o) {
   const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
-  const L = o.length || 0.55;
-  const shaft = cyl(0.014, L, METAL); shaft.position.y = L / 2; pivot.add(shaft);
-  const grip = box(0.04, 0.12, 0.045, BLACK, 0, L + 0.04, 0); pivot.add(grip);
-  if (o.hand !== false) { const h = hand(1, 'y', { forearm: [0.06, -0.14, 0.28] }); h.position.set(0, L + 0.04, 0); pivot.add(h); }
+  const L = o.length || 0.55, top = new THREE.Vector3(0, L, o.curve ? 0.07 : 0);
+  if (o.curve) {
+    const path = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, L * 0.3, -0.05), new THREE.Vector3(0, L * 0.62, -0.02), new THREE.Vector3(0, L * 0.85, 0.05), top]);
+    pivot.add(new THREE.Mesh(new THREE.TubeGeometry(path, 24, 0.014, 10), BLACK));
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.08, 14), BLACK); boot.position.y = 0.03; pivot.add(boot);
+  } else { const shaft = cyl(0.014, L, METAL); shaft.position.y = L / 2; pivot.add(shaft); }
+  const grip = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.09, 4, 12), BLACK); grip.position.copy(top).add(new THREE.Vector3(0, 0.055, 0)); pivot.add(grip);
+  const hat = box(0.02, 0.012, 0.02, mat(0x555555)); hat.position.copy(top).add(new THREE.Vector3(0, 0.12, -0.005)); pivot.add(hat);
+  if (o.hand !== false) { const h = hand(1, 'y', { forearm: [0.07, -0.14, 0.27] }); h.position.copy(top).add(new THREE.Vector3(0, 0.05, 0)); pivot.add(h); }
   return { group: g, update(s) { pivot.rotation.x = s.controls.pitch * 0.18; pivot.rotation.z = -s.controls.roll * 0.18; } };
 }
 
-// Helicopter collective: a lever beside the seat on the left, raised with the collective, the left hand on it
+// Helicopter collective: a lever beside the seat on the left, raised with the collective. The twist-grip throttle
+// and the switch box are at its forward end, the left hand on the grip.
 function collective(o) {
   const g = new THREE.Group(), pivot = new THREE.Group(); pivot.position.set(...o.pos); g.add(pivot);
   const L = o.length || 0.5;
-  const arm = box(0.035, 0.035, L, METAL, 0, 0, -L / 2); pivot.add(arm);
-  const grip = cyl(0.022, 0.13, BLACK, 'z'); grip.position.z = -L + 0.03; pivot.add(grip);
-  if (o.hand !== false) { const h = hand(-1, 'x', { forearm: [-0.05, 0.02, 0.3] }); h.position.set(0, 0.03, -L + 0.03); h.rotation.x = Math.PI / 2; pivot.add(h); }
+  const tube = cyl(0.016, L, BLACK, 'z'); tube.position.z = -L / 2; pivot.add(tube);
+  pivot.add(box(0.06, 0.06, 0.08, BLACK, 0, -0.01, 0.02));                     // the pivot housing
+  const grip = cyl(0.021, 0.11, mat(0x2a2a2a), 'z'); grip.position.z = -L + 0.03; pivot.add(grip);
+  const sw = box(0.045, 0.04, 0.05, BLACK, 0, 0.01, -L - 0.045); pivot.add(sw);  // switch box (starter, idle release)
+  if (o.hand !== false) { const h = hand(-1, 'z', { forearm: [-0.06, -0.06, 0.28] }); h.position.set(0, 0, -L + 0.03); pivot.add(h); }
   return { group: g, update(s) { pivot.rotation.x = 0.05 + s.controls.throttle * 0.35; } };
 }
 
@@ -111,14 +143,9 @@ function gearHandle(o) {
 }
 
 export function buildControls(def) {
-  const parts = [];
-  if (def.stick) parts.push(sideYoke(def.stick));
-  if (def.wheel) parts.push(wheel(def.wheel));
-  if (def.pedals) parts.push(pedals(def.pedals));
-  if (def.throttle) parts.push(throttle(def.throttle));
-  if (def.gearHandle) parts.push(gearHandle(def.gearHandle));
-  if (def.cyclic) parts.push(cyclic(def.cyclic));
-  if (def.collective) parts.push(collective(def.collective));
+  const parts = [], each = (v, f) => { if (v) for (const o of [].concat(v)) parts.push(f(o)); };
+  each(def.stick, sideYoke); each(def.wheel, wheel); each(def.pedals, pedals); each(def.throttle, throttle);
+  each(def.gearHandle, gearHandle); each(def.cyclic, cyclic); each(def.collective, collective);
   const group = new THREE.Group(); for (const p of parts) group.add(p.group);
   return { group, update(s) { for (const p of parts) p.update(s); } };
 }
