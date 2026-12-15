@@ -33,10 +33,10 @@ function wxWords(g) {
 function metarGroup(g) {
   let m;
   if ((m = g.match(/^(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT$/))) {
-    if (m[1] === '000' && +m[2] === 0) return 'wind calm';
-    return `wind ${m[1] === 'VRB' ? 'variable' : digits(m[1])} at ${digits(+m[2])}${m[3] ? ' gusting ' + digits(+m[3]) : ''}`;
+    if (m[1] === '000' && +m[2] === 0) return 'winds calm';
+    return `winds ${m[1] === 'VRB' ? 'variable' : digits(m[1])} at ${digits(+m[2])}${m[3] ? ' gusting ' + digits(+m[3]) : ''}`;
   }
-  if ((m = g.match(/^(\d{3})V(\d{3})$/))) return `wind variable between ${digits(m[1])} and ${digits(m[2])}`;
+  if ((m = g.match(/^(\d{3})V(\d{3})$/))) return `winds variable between ${digits(m[1])} and ${digits(m[2])}`;
   if ((m = g.match(/^(M|P)?(\d+)SM$/))) return `visibility ${m[1] === 'M' ? 'less than ' : m[1] === 'P' ? 'more than ' : ''}${digits(+m[2])}`;
   if ((m = g.match(/^(\d)_(\d)\/(\d{1,2})SM$/))) return `visibility ${digits(m[1])} and ${fraction(+m[2], +m[3])}`;
   if ((m = g.match(/^(M)?(\d)\/(\d{1,2})SM$/))) return `visibility ${m[1] ? 'less than ' : ''}${fraction(+m[2], +m[3])}`;
