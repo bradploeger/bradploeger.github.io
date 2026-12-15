@@ -32,7 +32,7 @@ self.onmessage = async ({ data: m }) => {
     if (m.kind === 'buildings') {
       const g = layers.building ? extrudeTile(layers.building, m.z, m.x, m.y, earcut) : null;
       if (!g || !g.idx.length) { self.postMessage({ id: m.id, ok: true, empty: true }); return; }
-      self.postMessage({ id: m.id, ok: true, g }, [g.pos.buffer, g.col.buffer, g.idx.buffer, g.start.buffer, g.cent.buffer]);
+      self.postMessage({ id: m.id, ok: true, g }, [g.pos.buffer, g.col.buffer, g.glow.buffer, g.idx.buffer, g.start.buffer, g.cent.buffer]);
     } else self.postMessage({ id: m.id, ok: true, feats: airfield(layers, m.z, m.x, m.y) });
   } catch (e) { self.postMessage({ id: m.id, ok: false, err: String(e && e.message || e) }); }
 };

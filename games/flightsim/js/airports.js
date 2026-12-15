@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { airportsNear } from '../../../tools/airspace/core/faa.js';
 import { toXZ, onOrigin } from './world.js';
+import { dim, lamps } from './sky/light.js';
 
 const M_PER_FT = 0.3048;
 const HARD = /^(ASPH|ASP|CONC|BRICK|PEM|COMP|MATS|PSP|METAL|DECK|WOOD|BITU)/;
@@ -58,8 +59,8 @@ export class Airports {
     this.terrain.setPads([...pads, ...this.fieldPads.values()]);
   }
   rebuild() {
-    for (const m of [...this.group.children]) { this.group.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }
-    this.rects = [];
+    for (const m of [...this.group.children]) { this.group.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); if (!m.isPoints) m.material.dispose(); }
+    this.rects = []; const lp = [], lc = [];
     for (const a of this.list) for (const r of a.runways) {
       const [ax, az] = toXZ(r.ends[0].at.lat, r.ends[0].at.lon), [bx, bz] = toXZ(r.ends[1].at.lat, r.ends[1].at.lon);
       const len = Math.hypot(bx - ax, bz - az); if (len < 50) continue;
@@ -67,6 +68,7 @@ export class Airports {
       const hard = HARD.test(r.surf || '');
       this.rects.push({ ax, az, ux, uz, len, w, hard, apt: a, rw: r });
       if (!hard) continue;
+      runwayLights(lp, lc, ax, az, ux, uz, len, w, y + 0.3);
       const nx = -uz, nz = ux;   // left of A->B... (x right/z south: (-uz, ux) is to the right when looking along u)
       const g = new THREE.BufferGeometry();
       // texture v=0 at end B side... the texture's bottom (v=0) is end 0's threshold
@@ -74,9 +76,10 @@ export class Airports {
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2));
       g.setIndex([0, 2, 1, 1, 2, 3, 0, 1, 2, 1, 3, 2]);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: runwayTexture(r, len), fog: true }));
+      const m = new THREE.Mesh(g, dim(new THREE.MeshBasicMaterial({ map: runwayTexture(r, len), fog: true })));
       this.group.add(m);
     }
+    if (lp.length) this.group.add(lamps(lp, lc));
   }
   surfaceAt(x, z) {
     for (const r of this.rects) {
@@ -90,6 +93,12 @@ export class Airports {
     for (const a of this.list) { const [ax, az] = toXZ(a.lat, a.lon), d = Math.hypot(ax - x, az - z); if (d < bd) { bd = d; best = a; } }
     return best ? { apt: best, dist: bd } : null;
   }
+}
+// edge lights every 60 m (white), threshold lights across each end (green)
+function runwayLights(p, c, ax, az, ux, uz, len, w, y) {
+  const nx = -uz, nz = ux, e = w + 1;
+  for (let s = 0; s <= len; s += 60) for (const k of [-1, 1]) { p.push(ax + ux * s + nx * e * k, y, az + uz * s + nz * e * k); c.push(1, 0.95, 0.85); }
+  for (const s of [0, len]) for (let t = -e; t <= e; t += 3) { p.push(ax + ux * s + nx * t, y, az + uz * s + nz * t); c.push(0.2, 1, 0.35); }
 }
 // runway rectangle grown by 160 m at the sides and 220 m at the ends (two terrain grid cells at the finest zoom) (the flattened area around it)
 function padRing(r) {

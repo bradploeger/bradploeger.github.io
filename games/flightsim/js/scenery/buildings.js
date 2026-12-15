@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { toLL, onOrigin } from '../world.js';
 import { tileJob, localMatrix, lonToTile, latToTile } from './pool.js';
+import { LIGHT } from '../sky/light.js';
 
 const Z = 14;
 export class Buildings {
@@ -14,6 +15,14 @@ export class Buildings {
     this.maxAgl = 6000;           // above this (m above ground) no new tiles load; the loaded ones stay until far
     this.enabled = localStorage.getItem('flightsim:buildings') !== 'off';
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, fog: true });
+    this.mat.color.setScalar(2);   // the palette is in linear light; lift it to read as daylight walls under the scene's tone mapping
+    // lit windows at night: bands one storey apart, on the buildings the worker marked
+    this.mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uNight = LIGHT.night;
+      sh.vertexShader = 'attribute float glow;\nvarying float vGlow;\nvarying float vY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow / 255.0; vY = position.y;');
+      sh.fragmentShader = 'uniform float uNight;\nvarying float vGlow;\nvarying float vY;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\nfloat fl = fract(vY / 3.3); totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * vGlow * uNight * step(0.4, fl) * step(fl, 0.8) * 0.8;');
+    };
     this.v = new THREE.Vector3();
     onOrigin(() => { for (const t of this.tiles.values()) if (t.mesh) this.place(t); });
   }
@@ -48,6 +57,7 @@ export class Buildings {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, true));
+    geo.setAttribute('glow', new THREE.BufferAttribute(g.glow, 1));
     geo.setIndex(new THREE.BufferAttribute(g.idx, 1));
     geo.computeVertexNormals();
     t.y0 = Float32Array.from(g.pos.filter((_, i) => i % 3 === 1));   // heights above the building's ground

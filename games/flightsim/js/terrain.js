@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { tileLat, tileLon, lonPx, latPx, D2R, inRing } from '../../../tools/airspace/core/geo.js';
 import { W, toXZ, toLL, onOrigin } from './world.js';
+import { dim } from './sky/light.js';
 
 const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const IMG = (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
@@ -135,7 +136,7 @@ export class Terrain {
     const ring = edge.length;
     for (let s = 0; s < ring - 1; s++) { const a = edge[s], b = edge[s + 1], a2 = N * N + s, b2 = N * N + s + 1; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
     geo.setIndex(idx);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, fog: true });
+    const mat = dim(new THREE.MeshBasicMaterial({ map: tex, fog: true }));
     t.mesh = new THREE.Mesh(geo, mat); t.mesh.frustumCulled = true; t.mesh.visible = false;
     this.placeMesh(t);
     this.group.add(t.mesh);

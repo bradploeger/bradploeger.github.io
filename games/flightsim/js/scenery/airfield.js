@@ -8,6 +8,7 @@ import { arcQuery, ARC } from '../../../../tools/airspace/core/faa.js';
 import { getJSON } from '../../../../tools/airspace/core/net.js';
 import { toXZ, onOrigin } from '../world.js';
 import { tileJob, lonToTile, latToTile } from './pool.js';
+import { lamps } from '../sky/light.js';
 
 const M_PER_FT = 0.3048, Z = 13, MARGIN_M = 1500, LOAD_KM = 25;
 const UNPAVED = /^(grass|dirt|gravel|ground|earth|sand|unpaved|turf|compacted|fine_gravel|mud|TURF|GRASS|DIRT|GRVL|GRAVEL)/;
@@ -30,7 +31,7 @@ export class Airfield {
     this.fields = new Map();     // airport key -> { apt, data, group, paved }
     this.tiles = new Map();      // z13 tile key -> promise of features
     this.used = new Set();       // OSM features already given to an airport (tiles overlap airports)
-    this.mats = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, new THREE.MeshBasicMaterial({ color: c, fog: true, side: THREE.DoubleSide })]));
+    this.mats = Object.fromEntries(Object.entries(COLORS).map(([k, c]) => [k, Object.assign(new THREE.MeshBasicMaterial({ color: c, fog: true, side: THREE.DoubleSide }), { userData: { dim: true, base: new THREE.Color(c) } })]));
     this.busy = 0;
     onOrigin(() => { for (const f of this.fields.values()) if (f.data) this.draw(f); });
   }
@@ -102,12 +103,14 @@ export class Airfield {
       f.paved.push({ kind: 'poly', rings, bb: bbox(rings[0]) });
     }
     for (const s of d.strips) { const p = xz(s.ll); ribbon(bucket.taxiway, p, s.w, elev + Y.taxiway, true); f.paved.push({ kind: 'strip', p, w: s.w, bb: bbox(p, s.w) }); }
-    for (const l of d.lines) ribbon(bucket.line, xz(l), 0.45, elev + Y.line, false);
+    const lp = [], lc = [], ew = Math.max(...f.apt.runways.map((r) => r.len)) > 1800 ? 23 : 12;
+    for (const l of d.lines) { const p = xz(l); ribbon(bucket.line, p, 0.45, elev + Y.line, false); edgeLights(lp, lc, p, ew / 2 + 1, elev + 0.3); }
     for (const [k, arr] of Object.entries(bucket)) {
       if (!arr.length) continue;
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
       g.add(new THREE.Mesh(geo, this.mats[k]));
     }
+    if (lp.length) g.add(lamps(lp, lc));
     f.group = g; this.group.add(g);
   }
   // true when (x, z) is on a taxiway or apron
@@ -121,6 +124,16 @@ export class Airfield {
   }
 }
 
+// blue taxiway edge lights about every 30 m on both sides of a centreline
+function edgeLights(out, col, p, off, y) {
+  let carry = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, az] = p[i], [bx, bz] = p[i + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue;
+    const ux = (bx - ax) / L, uz = (bz - az) / L;
+    for (let s = carry; s < L; s += 30) for (const k of [-1, 1]) { out.push(ax + ux * s - uz * off * k, y, az + uz * s + ux * off * k); col.push(0.25, 0.4, 1); }
+    carry = (carry - L) % 30; if (carry < 0) carry += 30;
+  }
+}
 // a flat ribbon along a polyline (scene x, z), with round-ish joins for wide ones; triangles facing up
 function ribbon(out, p, w, y, joins) {
   const h = w / 2;

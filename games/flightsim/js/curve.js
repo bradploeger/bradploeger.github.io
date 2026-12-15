@@ -16,7 +16,9 @@ if (!CHUNK.includes('EARTH_CURVE')) {
 // A sea-level ground that reaches the horizon under the loaded terrain, so the curved Earth shows from high up.
 export function planetFloor(scene) {
   const geo = new THREE.PlaneGeometry(2.4e6, 2.4e6, 160, 160); geo.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3d4836, fog: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
+  const mat = new THREE.MeshBasicMaterial({ color: 0x3d4836, fog: true, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
+  mat.userData.dim = true; mat.userData.base = mat.color.clone();
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = -1; mesh.frustumCulled = false; scene.add(mesh);
   return { mesh, follow(cam) { mesh.position.set(Math.round(cam.x / 15000) * 15000, -40, Math.round(cam.z / 15000) * 15000); } };
 }

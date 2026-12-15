@@ -14,9 +14,12 @@ const PALETTE = {   // [walls, roof] sRGB
   school: ['#c9a98c', '#8d8780'], university: ['#c6a88d', '#8b8682'], church: ['#d0c4b0', '#6f6a66'], civic: ['#cfc6b8', '#8f8c88'],
 };
 const DEF = ['#c8c2b8', '#8e8a85'];
+// unlabelled small buildings: mostly houses, in a spread of siding and roof colours
+const HOMES = [['#d9cbb4', '#6f5a4c'], ['#e3dccf', '#5b5d63'], ['#cbbfa9', '#7a5f4e'], ['#d8d2c4', '#4f5257'], ['#c7b8a0', '#86705e'], ['#e6e1d6', '#6a6e74'], ['#bfae96', '#5e4b40']];
 const HEIGHT = { house: 6.5, residential: 7, garage: 3, shed: 3, roof: 4, outbuilding: 3, carport: 3, apartments: 12, dormitory: 12, commercial: 7, retail: 7,
   office: 15, hotel: 18, industrial: 9, warehouse: 9, manufacture: 10, hangar: 11, parking: 9, school: 8, university: 12, church: 11, cathedral: 25, civic: 9 };
 
+const LITP = { commercial: 0.8, office: 0.85, retail: 0.7, hotel: 0.9, apartments: 0.75, industrial: 0.3, warehouse: 0.25, hangar: 0.5, house: 0.55, residential: 0.6, school: 0.3, church: 0.3 };
 const hex = (s) => { const m = /^#?([0-9a-f]{6})$/i.exec(s || ''); return m ? [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4), 16)] : null; };
 const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 1000) / 1000; };
@@ -33,7 +36,7 @@ export function heightOf(p, area) {
 // layer: readTile(...).building; -> geometry arrays in metres around the tile centre (x east, y up, z north)
 export function extrudeTile(layer, z, tx, ty, earcut) {
   const E = layer.extent, toLL = tileToLL(z, tx, ty, E), [lon0, lat0] = toLL(E / 2, E / 2), kx = KX * Math.cos(lat0 * Math.PI / 180);
-  const pos = [], col = [], idx = [], start = [0], cent = [];
+  const pos = [], col = [], idx = [], start = [0], cent = [], glow = [];
   const onEdge = (u) => u <= 0.001 || u >= E - 0.001;
   for (const f of layer.features) {
     const p = f.props; if (f.type !== 3 || p.is_underground) continue;
@@ -51,16 +54,19 @@ export function extrudeTile(layer, z, tx, ty, earcut) {
     if (area < 4) continue;
     const H = Math.min(600, heightOf(p, area)), base = p.min_height > 0 ? p.min_height : -(2 + Math.min(40, 0.12 * Math.max(maxx - minx, maxz - minz)));
     if (H <= base + 0.5) continue;
-    const pal = PALETTE[p.class] || PALETTE[p.subtype] || DEF, j = 0.92 + 0.16 * hash(p.id || String(cx));
+    const hv = hash(p.id || String(cx)), pal = PALETTE[p.class] || PALETTE[p.subtype] || (area < 600 ? HOMES[Math.floor(hv * HOMES.length * 7) % HOMES.length] : DEF), j = 0.92 + 0.16 * hv;
     const wall = (hex(p.facade_color) || hex(pal[0])).map((c) => lin(c) * j), roof = (hex(p.roof_color) || hex(pal[1])).map((c) => lin(c) * j);
-    const v0 = pos.length / 3;
-    const put = (x, y, zz, c, k) => { pos.push(x, y, zz); col.push(Math.min(255, c[0] * k * 255), Math.min(255, c[1] * k * 255), Math.min(255, c[2] * k * 255)); return pos.length / 3 - 1; };
+    const v0 = pos.length / 3, h2 = hash((p.id || String(cx)) + 'n');
+    // at night: some buildings have lit windows (none in sheds and garages)
+    const lit = /^(shed|garage|roof|outbuilding|carport|parking)$/.test(p.class || '') ? 0 : h2 < (LITP[p.class] ?? LITP[p.subtype] ?? 0.55) ? 90 + 165 * hash(String(h2)) : 0;
+    let gl = 0;
+    const put = (x, y, zz, c, k) => { pos.push(x, y, zz); col.push(Math.min(255, c[0] * k * 255), Math.min(255, c[1] * k * 255), Math.min(255, c[2] * k * 255)); glow.push(gl); return pos.length / 3 - 1; };
     for (let pi = 0; pi < local.length; pi++) {
       const rings = local[pi], tileRings = polys[pi];
       // roof
       const flat = [], holes = [];
       for (const r of rings) { if (flat.length) holes.push(flat.length / 2); flat.push(...r); }
-      const tri = earcut(flat, holes, 2), rb = pos.length / 3;
+      const tri = earcut(flat, holes, 2), rb = pos.length / 3; gl = 0;
       for (let i = 0; i < flat.length; i += 2) put(flat[i], H, flat[i + 1], roof, 1);
       for (let i = 0; i < tri.length; i += 3) {
         const a = tri[i], b = tri[i + 1], c = tri[i + 2];
@@ -71,6 +77,7 @@ export function extrudeTile(layer, z, tx, ty, earcut) {
       // walls
       let s = 0; { const r = rings[0]; for (let i = 0; i < r.length; i += 2) { const j2 = (i + 2) % r.length; s += r[i] * r[j2 + 1] - r[j2] * r[i + 1]; } }
       const sgn = s >= 0 ? 1 : -1;   // exterior counter-clockwise: outward is to the right of travel
+      gl = lit;
       rings.forEach((r, ri) => {
         const tr = tileRings[ri];
         for (let i = 0; i < r.length; i += 2) {
@@ -87,5 +94,5 @@ export function extrudeTile(layer, z, tx, ty, earcut) {
     if (pos.length / 3 === v0) continue;
     start.push(pos.length / 3); cent.push(cx / n, cz / n);
   }
-  return { pos: new Float32Array(pos), col: new Uint8Array(col), idx: new Uint32Array(idx), start: new Uint32Array(start), cent: new Float32Array(cent), lat0, lon0 };
+  return { pos: new Float32Array(pos), col: new Uint8Array(col), glow: new Uint8Array(glow), idx: new Uint32Array(idx), start: new Uint32Array(start), cent: new Float32Array(cent), lat0, lon0 };
 }

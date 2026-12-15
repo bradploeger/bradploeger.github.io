@@ -12,6 +12,6 @@ export const RHO0 = 1.225;
 export function atmosphere(h, wx = {}) {
   const s = isa(Math.max(-500, h));
   const dT = wx.tempC != null && wx.fieldM != null ? (wx.tempC + 273.15) - isa(wx.fieldM).T : 0;
-  const T = s.T + dT, p = s.p * ((wx.qnhHpa || 1013.25) / 1013.25);
+  const Ta = wx.tAt ? wx.tAt(h) : null, T = Ta != null && Number.isFinite(Ta) ? Ta : s.T + dT, p = s.p * ((wx.qnhHpa || 1013.25) / 1013.25);
   return { T, p, rho: p / (Rgas * T), a: Math.sqrt(gamma * Rgas * T) };
 }
