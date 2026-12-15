@@ -100,6 +100,37 @@ and pitch, axis 2 rudder, axis 3 throttle.
 - SR-71: holds Mach 3.2 at 80,000 ft at full afterburner; lifts off near 230 KIAS. Limits are 450 KEAS, Mach 3.3
   and 427 °C inlet temperature (CIT), shown on a new Machmeter and on the PFD above Mach 1.
 
+## Milestone 6: ATC and voice packs
+
+- Tune COM1 to a tower, ground or clearance frequency and talk to it: the radio panel (C) lists what you can say
+  there, and keys 1 to 5 send the same requests. Ground: radio check, ready to taxi, taxi to parking. Tower: ready for
+  departure, staying in the pattern, inbound for landing, position reports. Approach: VFR flight following and
+  cancelling it. Unicom fields get self-announce calls.
+- Controllers use the airport's runway in use (from the live wind), the altimeter from the METAR, an assigned squawk,
+  and speak up on their own: radar contact once you squawk it, traffic advisories from live ADS-B, cleared to land on
+  a straight-in final, the handoff to departure, and "exit when able, contact ground" after landing. The transcript is
+  in the radio panel; your callsign is set there too (default N123FS).
+- ATC talking pauses the ATIS on the same radio.
+- Voices, in order: a baked **voice pack** when it holds the words, a Piper model loaded from your device (Voice), and
+  the browser's voice. A pack that lacks a few words (an airport's name, say) plays its clips and lets the browser voice
+  fill in the gap.
+
+### Baking a voice pack
+
+`bake.html` turns a Piper voice (.onnx + .onnx.json) into a `.voicepack`: about 210 ATC phrases and words
+(`VOCAB` in `js/voicepack.js`), plus any extra phrases you add (local airport names, say), as 8 kHz mu-law clips. A
+full pack is under a megabyte and takes a few minutes to bake on a laptop. The model never leaves the page.
+
+- **Private packs** (baked from your own voice): load them in the sim with ATC, Load pack. The pack is kept in that
+  browser only (IndexedDB). Do not commit them here.
+- **Public packs** ship with the game: put the file in `games/flightsim/voices/` and list it in `voices/index.json` as
+  `[{ "file": "x.voicepack", "name": "…", "license": "…" }]`. The sim loads the first one when the player has no pack of
+  their own. Only publish packs baked from voices whose license allows redistributing their output, and keep the
+  license in the entry.
+
+File format: `FSVP`, a little-endian uint32 header length, a JSON header
+`{ v, name, license, rate: 8000, encoding: "mulaw", clips: { phrase: [offset, samples] } }`, then the samples.
+
 ## Coming next
 
-ATC with recorded voices.
+To be planned: the milestones after ATC are not set yet.

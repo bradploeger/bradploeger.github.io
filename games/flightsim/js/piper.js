@@ -17,6 +17,10 @@ function idb(mode, fn) {
 export const savedVoice = () => idb('readonly', (st) => st.get('voice')).catch(() => null);
 export const saveVoice = (v) => idb('readwrite', (st) => st.put(v, 'voice'));
 export const forgetVoice = () => idb('readwrite', (st) => st.delete('voice'));
+// a baked voice pack (an ArrayBuffer) kept the same way, for packs that must not be published (a personal voice)
+export const savedPack = () => idb('readonly', (st) => st.get('pack')).catch(() => null);
+export const savePack = (p) => idb('readwrite', (st) => st.put(p, 'pack'));
+export const forgetPack = () => idb('readwrite', (st) => st.delete('pack'));
 
 export class PiperVoice {
   // model: ArrayBuffer of the .onnx (copied to the worker); config: the parsed .onnx.json

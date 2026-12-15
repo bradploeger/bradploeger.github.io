@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Sim · Bake an ATC voice pack</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background: #0d1520; color: #e6eef8; max-width: 760px; margin: 32px auto; padding: 0 18px; }
+  h1 { font-size: 22px; margin: 0 0 6px; } p { color: #b9c7d8; } label { display: block; margin: 12px 0 4px; color: #9fb3c8; font-size: 13px; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; background: #142132; color: #e6eef8; border: 1px solid #2a3d55; border-radius: 8px; padding: 7px 9px; font: inherit; }
+  textarea { min-height: 90px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  button { background: #5fd0ff; color: #08121c; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; margin: 12px 8px 0 0; }
+  button:disabled { opacity: .5; cursor: default; } button.ghost { background: #22364d; color: #e6eef8; }
+  .note { background: #142132; border-left: 3px solid #ffd24a; padding: 10px 12px; border-radius: 6px; color: #d9e3ef; }
+  #status { margin-top: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: #9fb3c8; white-space: pre-wrap; }
+  progress { width: 100%; }
+  a { color: #5fd0ff; }
+</style>
+</head>
+<body>
+<h1>Bake an ATC voice pack</h1>
+<p>A voice pack holds every phrase the sim's controllers say, synthesized once from a Piper voice model, so the
+game can speak in that voice without the model. Pick a voice, bake, and you get one <code>.voicepack</code> file
+(about a megabyte). In the sim, load it under <b>ATC · Load pack…</b> in the radio panel.</p>
+<p class="note">The model and the pack stay on this device. Load a personal voice here, bake it, and load the pack
+into the sim on your own machine: nothing is uploaded. Only publish a pack (in <code>voices/</code>, listed in
+<code>voices/index.json</code>) when the voice's license allows redistribution.</p>
+
+<label>Piper voice: the .onnx model and its .onnx.json, picked together</label>
+<input type="file" id="files" accept=".onnx,.json" multiple>
+<button id="saved" class="ghost" hidden>Use the voice saved in this browser</button>
+<div id="voice" class="hint"></div>
+
+<label>Pack name</label><input type="text" id="name" placeholder="e.g. Tower voice (my own)">
+<label>License or note (kept in the pack)</label><input type="text" id="license" placeholder="e.g. Private, do not publish">
+<label>Extra words and phrases, one per line (airport names your controllers should say: "kennedy", "westchester", "la guardia")</label>
+<textarea id="extra" placeholder="kennedy&#10;la guardia&#10;teterboro&#10;westchester"></textarea>
+
+<button id="bake" disabled>Bake</button><button id="try" class="ghost" disabled>Play a sample</button><a id="dl" hidden>Download</a>
+<progress id="prog" value="0" max="1" hidden></progress>
+<div id="status"></div>
+
+<script type="module">
+import { PiperVoice, savedVoice, playPcm } from './js/piper.js';
+import { VOCAB, clipFrom, buildPack, VoicePack, normWords } from './js/voicepack.js';
+const $ = (id) => document.getElementById(id), status = (t) => { $('status').textContent = t; };
+let voice = null, vname = '', pack = null;
+async function use(v) {
+  status('Loading ' + v.name + '…');
+  try { voice = await PiperVoice.create(v.model, v.config); vname = v.name; $('voice').textContent = 'Voice: ' + v.name; $('bake').disabled = false; if (!$('name').value) $('name').value = v.name; status('Ready.'); }
+  catch (e) { status('That voice did not load: ' + e.message); }
+}
+savedVoice().then((v) => { if (v) { $('saved').hidden = false; $('saved').onclick = () => use(v); } });
+$('files').onchange = async (e) => {
+  const fs = [...e.target.files], onnx = fs.find((f) => /\.onnx$/i.test(f.name)), json = fs.find((f) => /\.json$/i.test(f.name));
+  if (!onnx || !json) { status('Pick both the .onnx and the .onnx.json.'); return; }
+  use({ name: onnx.name.replace(/\.onnx$/i, ''), model: await onnx.arrayBuffer(), config: JSON.parse(await json.text()) });
+};
+$('bake').onclick = async () => {
+  const extra = $('extra').value.split('\n').map(normWords).filter(Boolean);
+  const phrases = [...new Set([...VOCAB.map(normWords), ...extra])];
+  $('bake').disabled = true; $('prog').hidden = false; $('prog').max = phrases.length;
+  const rate = voice.config.audio.sample_rate, clips = new Map(), t0 = performance.now();
+  for (const [i, ph] of phrases.entries()) {
+    $('prog').value = i; status(`Baking ${i + 1} of ${phrases.length}: ${ph}`);
+    try { clips.set(ph, clipFrom(await voice.synth(ph + '.'), rate)); } catch (e) { console.warn(ph, e); }
+  }
+  const bytes = buildPack({ name: $('name').value || vname, license: $('license').value || '', voice: vname, baked: new Date().toISOString() }, clips);
+  pack = VoicePack.parse(bytes.buffer);
+  const a = $('dl'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+  a.download = ($('name').value || vname).replace(/[^\w-]+/g, '_') + '.voicepack'; a.textContent = 'Download ' + a.download + ' (' + (bytes.length / 1048576).toFixed(1) + ' MB)'; a.hidden = false;
+  $('prog').hidden = true; $('bake').disabled = false; $('try').disabled = false;
+  status(`Baked ${clips.size} phrases in ${((performance.now() - t0) / 1000).toFixed(0)} s.`);
+};
+$('try').onclick = () => {
+  const t = 'cessna one two three foxtrot sierra, wind one seven zero at eight, runway one six, cleared for takeoff.';
+  const pcm = pack && pack.render(t); if (pcm) playPcm(pcm, pack.rate); else status('Missing: ' + pack.missing(t).join(', '));
+};
+</script>
+</body>
+</html>

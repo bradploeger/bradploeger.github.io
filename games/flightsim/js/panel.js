@@ -1,7 +1,8 @@
 // The radio panel: an HTML overlay for tuning (typing a frequency, swapping active and standby, picking a
 // nearby station), the transponder, the CDI source and the GPS direct-to and approach.
 import { fmtMHz } from './radio.js';
-import { PiperVoice, savedVoice, saveVoice, forgetVoice } from './piper.js';
+import { PiperVoice, savedVoice, saveVoice, forgetVoice, savedPack, savePack, forgetPack } from './piper.js';
+import { VoicePack } from './voicepack.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -20,6 +21,10 @@ export class RadioPanel {
       <div class="rrow"><span class="lab"></span><select id="appr"><option value="">Approach: pick a runway</option></select><button id="gpsclr">Clear</button></div>
       <div class="rrow"><span class="lab">Tune</span><select id="near"></select></div>
       <div class="rrow"><span class="lab">Voice</span><span class="rx" id="voicest">Browser voice</span><button id="voiceload" title="Pick a Piper .onnx and its .onnx.json">Load voice…</button><button id="voiceforget" hidden>Forget</button><input type="file" id="voicefile" accept=".onnx,.json" multiple hidden></div>
+      <div class="rrow"><span class="lab">ATC</span><span class="rx" id="packst">No voice pack</span><button id="packload" title="A .voicepack baked with bake.html">Load pack…</button><button id="packforget" hidden>Forget</button><input type="file" id="packfile" accept=".voicepack" hidden></div>
+      <div class="rrow"><span class="lab">Call</span><input id="callsign" maxlength="7" spellcheck="false" aria-label="Callsign"><span class="hint">ATC on COM1 · keys 1–5 talk</span></div>
+      <div class="atcbtns" id="atcbtns"></div>
+      <div class="atclog" id="atclog"></div>
 `;
     document.body.appendChild(el);
     el.addEventListener('click', (e) => {
@@ -49,6 +54,20 @@ export class RadioPanel {
     $('voicefile').addEventListener('change', (e) => { this.loadVoiceFiles([...e.target.files]); e.target.value = ''; });
     $('voiceforget').addEventListener('click', async () => { await forgetVoice().catch(() => {}); this.r.setVoice(null); this.voiceStatus('Browser voice'); });
     savedVoice().then((v) => v && this.useVoice(v, false));
+    // ATC: requests, transcript, callsign and voice pack
+    const atc = this.atc = hooks.atc;
+    if (atc) {
+      $('callsign').value = atc.callsign;
+      $('callsign').addEventListener('change', (e) => { atc.setCallsign(e.target.value); e.target.value = atc.callsign; });
+      $('atcbtns').addEventListener('click', (e) => { const b = e.target.closest('button[data-req]'); if (b) { atc.request(b.dataset.req); b.blur(); } });
+      $('packload').addEventListener('click', () => $('packfile').click());
+      $('packfile').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const buf = await f.arrayBuffer(); if (this.usePack(buf, f.name)) await savePack(buf).catch((x) => console.warn('saving pack', x)); });
+      $('packforget').addEventListener('click', async () => { await forgetPack().catch(() => {}); atc.pack = null; this.packStatus('No voice pack'); this.loadShippedPack(); });
+      savedPack().then((b) => { if (b) this.usePack(b, 'saved'); else this.loadShippedPack(); });
+      atc.onChange(() => this.renderAtc());
+      radios.onChange(() => this.renderAtc());
+      this.renderAtc();
+    }
     radios.onChange(() => this.render());
     this.render();
   }
@@ -85,6 +104,28 @@ export class RadioPanel {
       this.r.setVoice(voice); this.voiceStatus(v.name.replace(/^[a-z]{2}_[A-Z]{2}-/, '').replace(/-(x_low|low|medium|high)$/, '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), true);
       return true;
     } catch (e) { console.warn('voice', e); this.voiceStatus('Voice failed to load, using the browser voice'); return false; }
+  }
+  packStatus(t, own) { $('packst').textContent = t; $('packforget').hidden = !own; }
+  usePack(buf, from) {
+    try { const p = VoicePack.parse(buf); this.atc.pack = p; this.packStatus(p.name + (from === 'shipped' ? '' : ' (this device)'), from !== 'shipped'); return true; }
+    catch (e) { console.warn('voice pack', e); this.packStatus('Not a voice pack'); return false; }
+  }
+  // public packs that ship with the game, listed in voices/index.json ([{ file, name, license }])
+  async loadShippedPack() {
+    try {
+      const list = await (await fetch(new URL('../voices/index.json', import.meta.url))).json(); if (!list.length) return;
+      const buf = await (await fetch(new URL('../voices/' + list[0].file, import.meta.url))).arrayBuffer();
+      if (!this.atc.pack) this.usePack(buf, 'shipped');
+    } catch (e) { /* none shipped */ }
+  }
+  renderAtc() {
+    const atc = this.atc; if (!atc) return;
+    const opts = atc.options(), key = opts.map((o) => o.id).join();
+    if (key !== this.atcKey) { this.atcKey = key; $('atcbtns').innerHTML = opts.map((o, i) => `<button data-req="${o.id}" title="Key ${i + 1}">${i < 9 ? `<kbd>${i + 1}</kbd> ` : ''}${esc(o.label)}</button>`).join(''); }
+    const log = $('atclog'), lines = atc.log.slice(-7);
+    log.innerHTML = lines.map((l) => `<div class="${l.who}">${l.who === 'atc' ? '◂ ' : l.who === 'pilot' ? '▸ ' : ''}${esc(l.text)}</div>`).join('');
+    log.scrollTop = log.scrollHeight;
+    log.scrollTop = log.scrollHeight;
   }
   toggle() { this.el.classList.toggle('off'); }
   render() {
