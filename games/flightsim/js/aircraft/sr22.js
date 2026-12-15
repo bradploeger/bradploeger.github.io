@@ -5,6 +5,7 @@
 export default {
   id: 'SR22', name: 'Cirrus SR22', kind: 'fixed',
   mass: 1500,                          // kg (about 3,300 lb: two people, 3/4 fuel)
+  fuel: { capLb: 552, startLb: 414, tanks: ['L', 'R'] },   // 92 US gal usable avgas, three-quarters full
   inertia: { pitch: 1825, yaw: 2667, roll: 1285 },   // kg m²
   wing: { S: 13.46, b: 11.68, c: 1.2 },
   aero: {

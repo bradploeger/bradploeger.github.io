@@ -169,4 +169,42 @@ const mach = { id: 'steam.mach', name: 'Machmeter', fits: ['round', 'round-small
   needle(g, A(s.air.mach || 0), 82); glass(g);
 } };
 
-export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr, mach];
+// ---- engine and system gauges a light single needs under 14 CFR 91.205(b) and (d): a clock with a sweep-second
+// hand, fuel quantity for each tank, oil temperature and pressure, and an ammeter
+const clock = { id: 'steam.clock', name: 'Clock (sweep second)', fits: ['round', 'round-small'], draw(g, size) {
+  face(g, size);
+  for (let i = 0; i < 60; i++) tick(g, i / 60 * Math.PI * 2, i % 5 ? 82 : 72, 88, i % 5 ? 1.2 : 3);
+  for (let i = 1; i <= 12; i++) { const a = i / 12 * Math.PI * 2; txt(g, String(i), Math.sin(a) * 60, -Math.cos(a) * 60, 17); }
+  const d = new Date(), h = d.getHours() % 12 + d.getMinutes() / 60, m = d.getMinutes() + d.getSeconds() / 60;
+  needle(g, h / 12 * Math.PI * 2, 48, 6); needle(g, m / 60 * Math.PI * 2, 76, 4); needle(g, (d.getSeconds() + d.getMilliseconds() / 1000) / 60 * Math.PI * 2, 84, 1.5, '#e23b2e'); glass(g);
+} };
+// a dual gauge: two needles from either side over half-scales (left and right fuel, oil temperature and pressure)
+function dual(g, size, L, R, title) {
+  face(g, size); txt(g, title, 0, -40, 13, '#bbb');
+  for (const [side, q] of [[-1, L], [1, R]]) {
+    const A = (v) => side * (150 - 120 * Math.max(0, Math.min(1, (v - q.min) / (q.max - q.min)))) * D2R;
+    if (q.green) arc(g, ...[A(q.green[0]), A(q.green[1])].sort((a, b) => a - b), 79, 6, '#2fb24c');
+    if (q.red != null) tick(g, A(q.red), 72, 88, 3, '#e23b2e');
+    for (let i = 0; i <= 4; i++) tick(g, A(q.min + (q.max - q.min) * i / 4), 76, 88, i % 2 ? 1.5 : 2.5);
+    txt(g, q.lab, side * 44, 14, 11, '#ddd'); txt(g, q.lo, Math.sin(A(q.min)) * 62, -Math.cos(A(q.min)) * 62, 11); txt(g, q.hi, Math.sin(A(q.max)) * 62, -Math.cos(A(q.max)) * 62, 11);
+    needle(g, A(q.v), 80, 3.5);
+  }
+  glass(g);
+}
+const fuel = { id: 'steam.fuel', name: 'Fuel quantity (each tank)', fits: ['round', 'round-small'], draw(g, size, s) {
+  const f = s.systems.fuel, tk = f && f.tanks || [], q = (t) => ({ min: 0, max: t ? t.capLb / 6 : 13, v: t ? t.lb / 6 : 0, red: 0, lo: 'E', hi: 'F' });
+  dual(g, size, { ...q(tk[0]), lab: 'L TANK' }, { ...q(tk[1] || tk[0]), lab: 'R TANK' }, 'FUEL US GAL');
+} };
+const oil = { id: 'steam.oil', name: 'Oil temperature and pressure', fits: ['round', 'round-small'], draw(g, size, s) {
+  const e = s.engines[0] || {}, tF = e.oilTempC != null ? e.oilTempC * 9 / 5 + 32 : 60;
+  dual(g, size, { min: 60, max: 260, v: tF, green: [100, 245], red: 245, lab: 'TEMP °F', lo: '', hi: '' }, { min: 0, max: 120, v: e.oilPsi || 0, green: [30, 60], red: 100, lab: 'PRESS', lo: '', hi: '' }, 'OIL');
+} };
+const amps = { id: 'steam.amps', name: 'Ammeter', fits: ['round', 'round-small'], draw(g, size, s) {
+  face(g, size); const el = s.systems.elec || { amps: 0 }, A = (v) => Math.max(-60, Math.min(60, v)) / 60 * 70 * D2R;
+  for (let v = -60; v <= 60; v += 10) tick(g, A(v), v % 30 ? 80 : 72, 88, v % 30 ? 1.2 : 2.5);
+  txt(g, '−', Math.sin(A(-60)) * 60, -Math.cos(A(-60)) * 60, 18); txt(g, '0', 0, -60, 14); txt(g, '+', Math.sin(A(60)) * 60, -Math.cos(A(60)) * 60, 18);
+  txt(g, 'AMPERES', 0, 30, 12, '#bbb'); needle(g, A(el.amps), 82, 3.5); glass(g);
+} };
+
+export const STEAM = [asi, ai, alt, tc, hi, vsi, tach, cdi, tq, nr, mach, clock, fuel, oil, amps];
+export { face, txt, tick, arc, needle, glass, FONT };

@@ -5,6 +5,7 @@
 export default {
   id: 'C150', name: 'Cessna 150', kind: 'fixed',
   mass: 680,                           // kg (about 1,500 lb: two people, half fuel)
+  fuel: { capLb: 135, startLb: 80, tanks: ['L', 'R'] }, busV: 14,   // 22.5 US gal usable, a bit over half; 14-volt system
   inertia: { pitch: 600, yaw: 880, roll: 425 },
   wing: { S: 14.86, b: 9.97, c: 1.49 },
   aero: {

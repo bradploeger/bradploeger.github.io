@@ -5,6 +5,7 @@
 export default {
   id: 'CJ4', name: 'Citation CJ4', kind: 'fixed',
   mass: 7300,                          // kg (about 16,100 lb: two crew, four passengers, 3/4 fuel)
+  fuel: { capLb: 5828, startLb: 4370, tanks: ['L', 'R'] },   // usable Jet A, three-quarters full
   inertia: { pitch: 34000, yaw: 50000, roll: 15000 },
   wing: { S: 30.66, b: 15.49, c: 2.13 },
   aero: {

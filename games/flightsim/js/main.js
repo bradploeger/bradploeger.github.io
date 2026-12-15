@@ -1,4 +1,5 @@
 // Flight Sim: wires the world (terrain, airports, airspace, traffic, sky), the aircraft and the instruments together.
+import { exteriorLights } from './lights.js';
 import * as THREE from 'three';
 import { planetFloor } from './curve.js';   // patches three's shaders for Earth curvature: keep it first
 import { lookupAirport, airportsNear } from '../../../tools/airspace/core/faa.js';
@@ -163,12 +164,12 @@ function newAircraft() {
   ac.flapPos = to.flaps;
   input.throttle = 0; input.trim = to.trim; input.flaps = to.flaps; input.parking = true; input.gear = 1; input.spoilers = 0; input.axes.pitch = input.axes.roll = input.axes.yaw = 0;
   if (S.model) scene.remove(S.model);
-  S.model = def.model(); scene.add(S.model);
+  S.model = def.model(); scene.add(S.model); S.lights = exteriorLights(S.model, def.fdm);
   // the cockpit for the chosen panel configuration
   const cfgId = S.config || localStorage.getItem('flightsim:config:' + def.id), conf = def.configs.find((c) => c.id === cfgId) || def.configs[0];
   if (S.cockpit) scene.remove(S.cockpit.group);
   S.cockpit = new Cockpit(def, conf); scene.add(S.cockpit.group); S.configName = conf.name;
-  S.ac = ac; S.def = def; S.chase = null;
+  S.ac = ac; S.def = def; S.chase = null; S.fuelLb = null; S.fuelT = 0; S.oilT = null;
 }
 async function loadArea(lat, lon, refFt, first) {
   if (S.areaBusy) return; S.areaBusy = true;
@@ -333,8 +334,9 @@ function frame(now) {
 }
 function placeCamera(dt) {
   const ac = S.ac;
+  if (S.lights) S.lights.update(state, performance.now() / 1000, S.view === 'cockpit');
   const inside = S.view === 'cockpit';
-  for (const m of S.model.children) { if (m.userData.exterior) m.visible = !inside; if (m.userData.interior) m.visible = inside && ac.eng.n > 0.05; }
+  for (const m of S.model.children) { if (m.userData.exterior && !m.isSprite) m.visible = !inside; if (m.userData.interior) m.visible = inside && ac.eng.n > 0.05; }
   if (inside) {
     const eye = tmpV.set(...S.def.fdm.eye).applyQuaternion(ac.quat).add(ac.pos);
     camera.position.copy(eye);
@@ -386,11 +388,11 @@ function buildState(ll) {
   let nav = null; const fmtT = (s) => s == null ? '--:--' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
   if (radios.cdi === 'GPS') {
     const g = radios.gpsSolution(ac.pos, ac.vel, magvar);
-    nav = g ? { src: 'GPS', needle: g.needle, gsNeedle: g.gsNeedle, line: `GPS ${g.approach ? 'APPR ' + g.id + ' RWY ' + g.approach : g.id}  DTK ${String(Math.round(g.dtk)).padStart(3, '0')}°  ${g.dist.toFixed(1)} NM  ETE ${fmtT(g.ete)}` }
+    nav = g ? { src: 'GPS', needle: g.needle, gsNeedle: g.gsNeedle, crs: g.dtk, distNm: g.dist, line: `GPS ${g.approach ? 'APPR ' + g.id + ' RWY ' + g.approach : g.id}  DTK ${String(Math.round(g.dtk)).padStart(3, '0')}°  ${g.dist.toFixed(1)} NM  ETE ${fmtT(g.ete)}` }
       : { src: 'GPS', needle: null, line: 'GPS  no destination: type one in the radio panel' };
   } else {
     const i = radios.cdi === 'NAV2' ? 1 : 0, r = radios.nav[i], v = radios.navSolution(i, ac.pos);
-    nav = v && v.vor ? { src: radios.cdi, needle: v.needle, toFrom: v.from ? 'FR' : 'TO', line: `${radios.cdi} ${v.id} ${fmtMHz(r.act)}  CRS ${String(Math.round(r.obs)).padStart(3, '0')}°  R-${String(Math.round(v.radial)).padStart(3, '0')}${v.dme != null ? '  DME ' + v.dme.toFixed(1) : ''}` }
+    nav = v && v.vor ? { src: radios.cdi, needle: v.needle, toFrom: v.from ? 'FR' : 'TO', crs: r.obs, distNm: v.dme, line: `${radios.cdi} ${v.id} ${fmtMHz(r.act)}  CRS ${String(Math.round(r.obs)).padStart(3, '0')}°  R-${String(Math.round(v.radial)).padStart(3, '0')}${v.dme != null ? '  DME ' + v.dme.toFixed(1) : ''}` }
       : { src: radios.cdi, needle: null, line: `${radios.cdi} ${r.act ? fmtMHz(r.act) : '---'}  CRS ${String(Math.round(r.obs)).padStart(3, '0')}°${v && v.dme != null ? '  DME ' + v.dme.toFixed(1) : ''}` };
   }
   // top-left info
@@ -409,7 +411,7 @@ function buildState(ll) {
     // governed turbine: rotor and power turbine at 100%, torque and TOT follow the power drawn
     st0.engines.length = 1; const tq = (o.torque || 0) * 100;
     st0.engines[0] = { type: 'turboshaft', n, tqPct: tq, tot: e.totIdle + (e.totMax - e.totIdle) * Math.pow(Math.min(1.1, tq / 100), 1.3) + (atm.T - 288) * 0.8, totMax: e.totMax,
-      ng: e.ngIdle + (e.ngMax - e.ngIdle) * Math.min(1, tq / 100), nr: ac.nr * 100 * (o.droop ? 0.97 : 1), n2: 100 * (o.droop ? 0.97 : 1) };
+      ffPph: 70 + 1.1 * Math.max(0, tq), ng: e.ngIdle + (e.ngMax - e.ngIdle) * Math.min(1, tq / 100), nr: ac.nr * 100 * (o.droop ? 0.97 : 1), n2: 100 * (o.droop ? 0.97 : 1) };
   } else if (e.type === 'jet') {
     // turbofans: N1 follows the spool, ITT/EGT and fuel flow follow the thrust
     st0.engines.length = e.count || 1;
@@ -418,8 +420,31 @@ function buildState(ll) {
       ittMax: e.ittMax, ittLabel: e.egtLabel || 'ITT', ffPph: Math.max(e.staticThrust * 0.012, per / 4.448 * e.tsfc), thrustPct: per / e.staticThrust * 100 };
   } else {
     st0.engines.length = 1;
-    st0.engines[0] = { type: 'piston', rpm, mapInHg: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, n, rpmMax: e.rpmMax, rpmIdle: e.rpmIdle };
+    st0.engines[0] = { type: 'piston', rpm, mapInHg: Math.max(8, 10 + (pIn - 0.8 - 10) * n), powerPct: (o.power || 0) / e.powerW * 100, n, rpmMax: e.rpmMax, rpmIdle: e.rpmIdle,
+      ffPph: rpm > 300 ? Math.max(10, (o.power || 0) / 745.7 * 0.45) : 0 };
   }
+  // oil pressure and temperature (91.205(b)(5),(7)) and the generator/alternator (91.205(d)(6)): simple models that
+  // follow engine speed and power; oil temperature warms and cools with a lag
+  { const dt = Math.min(0.2, S.sysT ? (performance.now() - S.sysT) / 1000 : 0); S.sysT = performance.now();
+    if (!S.oilT) S.oilT = [];
+    st0.engines.forEach((x, i) => {
+      const run = x.type === 'piston' ? x.rpm > (x.rpmIdle || 600) * 0.6 : x.type === 'jet' ? x.n1 > 18 : (x.ng || 0) > 40;
+      const load = x.type === 'piston' ? (x.powerPct || 0) / 100 : x.type === 'jet' ? x.n : Math.min(1, (x.tqPct || 0) / 100);
+      const amb = atm.T - 273.15, tgt = run ? (x.type === 'piston' ? 70 + 35 * load : 55 + 45 * load) + amb * 0.2 : amb;
+      if (S.oilT[i] == null) S.oilT[i] = run ? tgt : amb;   // a running engine has been warmed up on the ground
+      S.oilT[i] += (tgt - S.oilT[i]) * Math.min(1, dt / 90);
+      x.running = run; x.oilTempC = S.oilT[i];
+      x.oilPsi = run ? (x.type === 'piston' ? 25 + 50 * Math.min(1, x.rpm / (x.rpmMax || 2700)) : x.type === 'jet' ? 30 + 40 * load : 90 + 20 * load) : 0;
+    });
+    const anyRun = st0.engines.some((x) => x.running), nom = cfg.busV || 28;
+    st0.systems.elec = { volts: anyRun ? nom * 1.01 : nom * 0.86, amps: anyRun ? 8 + 6 * st0.engines.length : -6 * st0.engines.length, gen: anyRun }; }
+  // fuel: burned by the engines' flow where the aircraft lists its fuel (the weight stays fixed for now)
+  if (cfg.fuel) {
+    const now = performance.now(); if (S.fuelLb == null) S.fuelLb = cfg.fuel.startLb;
+    if (S.fuelT && !st0.sim.paused && !ac.crashed) S.fuelLb = Math.max(0, S.fuelLb - st0.engines.reduce((a, x) => a + (x.ffPph || 0), 0) * Math.min(0.2, (now - S.fuelT) / 1000) / 3600);
+    S.fuelT = now; const nt = (cfg.fuel.tanks || ['MAIN']).length;
+    st0.systems.fuel = { lb: S.fuelLb, capLb: cfg.fuel.capLb, tanks: (cfg.fuel.tanks || ['MAIN']).map((name) => ({ name, lb: S.fuelLb / nt, capLb: cfg.fuel.capLb / nt })) };
+  } else st0.systems.fuel = null;
   Object.assign(st0.systems, { flaps: { name: flaps[Math.round(ac.flapPos)].name, pos: ac.flapPos, moving: Math.abs(ac.flapPos - input.flaps) > 0.01, notches: flaps.length },
     trim: input.trim, brakes: input.brakes, parking: input.parking, onGround: ac.onGround, speedBands: S.def.bands, limits: cfg.limits,
     gear: cfg.retract ? { pos: ac.gearPos, handle: input.gear, warn: !ac.onGround && ac.gearPos < 1 && agl < 800 && input.throttle < 0.3 } : null,
