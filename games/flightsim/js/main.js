@@ -478,4 +478,4 @@ function buildState(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, buildings, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, buildings, skies, liveWx, aloft, airspace, traffic, input, radios, map };

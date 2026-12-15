@@ -130,14 +130,15 @@ export class Skies {
     if (inCloud) { fog.far = inCloud.cover >= 0.7 ? 120 : 1800; fog.near = 0; }
     else { fog.far = Math.min(1.2e6, far); fog.near = Math.min(fog.far * 0.15, 15000 + hi * 8); }
     const u = this.sky.material.uniforms, kk = Math.max(0, Math.min(1, (cam.y - 9000) / 18000));
-    u.rayleigh.value = 1.2 * (1 - 0.85 * kk); u.turbidity.value = 3 * (1 - 0.8 * kk); u.mieCoefficient.value = 0.004 * (1 - 0.8 * kk);
+    const dk = this.state.dusk || 0;   // low sun: a deeper, warmer sky
+    u.rayleigh.value = (1.2 + 1.3 * dk) * (1 - 0.85 * kk); u.turbidity.value = (3 + 6 * dk) * (1 - 0.8 * kk); u.mieCoefficient.value = (0.004 + 0.004 * dk) * (1 - 0.8 * kk);
     // under an overcast it's gloomier, and the sun and stars are hidden
     const s = this.state, gloom = 1 - 0.45 * below;
     const k = Math.max(0.025, s.k * gloom + (s.moon && s.moon.el > 0 ? 0.035 * s.moon.illum : 0));
     LIGHT.k = k; LIGHT.night.value = s.night;
     this.hemi.intensity = 1.6 * Math.max(0.05, s.k * gloom); this.dir.intensity = 1.4 * s.k * (1 - 0.7 * below) + (s.moon && s.moon.el > 0 ? 0.08 * s.moon.illum * s.night : 0);
     if (s.k > 0.02) this.dir.position.copy(this.sun); else if (s.moon) this.dir.position.copy(this.moonDir);
-    fog.color.copy(FOG_DAY).lerp(FOG_DUSK, s.dusk * 0.5).lerp(FOG_NIGHT, s.night);
+    fog.color.copy(FOG_DAY).lerp(FOG_DUSK, s.dusk * 0.75).lerp(FOG_NIGHT, s.night);
     if (inCloud) fog.color.setScalar(0.85 * Math.max(0.05, s.k * gloom));
     for (const l of this.layers) for (const m of l.meshes) m.material.color.setScalar(Math.max(0.06, s.k * (cam.y < l.y ? 0.75 : 1)));
     this.stars.material.opacity = s.night ** 1.5 * (1 - below) * (inCloud ? 0 : 1);
