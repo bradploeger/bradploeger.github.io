@@ -32,7 +32,7 @@ function runwayTexture(rw, lenM) {
 export class Airports {
   constructor(scene, terrain) {
     this.group = new THREE.Group(); scene.add(this.group);
-    this.terrain = terrain; this.list = []; this.byId = new Map(); this.rects = [];
+    this.terrain = terrain; this.list = []; this.byId = new Map(); this.rects = []; this.fieldPads = new Map();
     onOrigin(() => this.rebuild());
   }
   async loadAround(lat, lon, km = 70) {
@@ -46,8 +46,16 @@ export class Airports {
     this.list = [...this.byId.values()];
     const pads = [];
     for (const a of this.list) for (const r of a.runways) pads.push({ ring: padRing(r), elevM: a.elev * M_PER_FT });
-    this.terrain.setPads(pads);
+    this.terrain.setPads([...pads, ...this.fieldPads.values()]);
     this.rebuild();
+  }
+  // the flattened area around a whole field (runways, taxiways, aprons), from the airfield scenery
+  setFieldPad(key, ring, elevM) {
+    if (ring.length < 3) return;
+    this.fieldPads.set(key, { ring, elevM });
+    const pads = [];
+    for (const a of this.list) for (const r of a.runways) pads.push({ ring: padRing(r), elevM: a.elev * M_PER_FT });
+    this.terrain.setPads([...pads, ...this.fieldPads.values()]);
   }
   rebuild() {
     for (const m of [...this.group.children]) { this.group.remove(m); m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); m.material.dispose(); }

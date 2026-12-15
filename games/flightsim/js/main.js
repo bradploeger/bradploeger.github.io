@@ -23,6 +23,8 @@ import { MovingMap } from './map.js';
 import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
 import { newState, ecef } from './sim/state.js';
 import { E6BOverlay } from './e6b.js';
+import { Buildings } from './scenery/buildings.js';
+import { Airfield } from './scenery/airfield.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
@@ -35,6 +37,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 1.3e6);
 const terrain = new Terrain(scene);
 const airports = new Airports(scene, terrain);
+const airfield = new Airfield(scene, terrain, airports);
+const buildings = new Buildings(scene, terrain);
 const airspace = new Airspace(scene, terrain);
 const traffic = new Traffic(scene);
 const skies = new Skies(scene, renderer);
@@ -153,7 +157,7 @@ async function start() {
 }
 function newAircraft() {
   const def = AIRCRAFT[S.kind], ac = createDynamics(def.fdm);
-  ac.ground = (x, z) => { const h = terrain.heightAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: airports.surfaceAt(x, z) }; };
+  ac.ground = (x, z) => { const h = terrain.heightAt(x, z); const rs = airports.surfaceAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: rs === 'grass' && airfield.paved(x, z) ? 'paved' : rs }; };
   ac.wind = windAt; ac.wx = S.atmo;
   const sp = lineUp(S.spawn.apt, S.spawn.r, S.spawn.ei);
   const h = terrain.heightAt(sp.x, sp.z);
@@ -272,6 +276,7 @@ function handleKeys() {
       case 'KeyK': radios.muted = !radios.muted; break;
       case 'KeyI': S.overlay = !S.overlay; break;
       case 'KeyJ': e6b.toggle(); break;
+      case 'KeyU': buildings.setEnabled(!buildings.enabled); break;
     }
   }
 }
@@ -319,6 +324,8 @@ function frame(now) {
   placeCamera(dt);
   skies.follow(camera.position); floor.follow(camera.position);
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
+  clock.scen = (clock.scen || 0) + dt;
+  if (clock.scen > 0.5) { clock.scen = 0; const g = terrain.heightAt(camera.position.x, camera.position.z); buildings.update(camera.position, camera.position.y - (g ?? 0)); airfield.update(ac.pos.x, ac.pos.z); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
   clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); atc.update(); }
@@ -434,4 +441,4 @@ function buildState(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, buildings, airspace, traffic, input, radios, map };
