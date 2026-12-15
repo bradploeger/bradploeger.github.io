@@ -40,7 +40,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 #apt-info { margin-top: 10px; font-size: 14px; color: var(--muted); min-height: 20px; }
 #apt-info .metar { font: 12px/1.45 var(--f-mono); color: var(--fg); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
 #status { margin-top: 12px; color: var(--warn); min-height: 20px; }
-#help { right: 14px; top: 60px; width: 330px; padding: 14px 16px; display: none; }
+#help { z-index: 3; right: 14px; top: 60px; width: 330px; padding: 14px 16px; display: none; }
 #help.on { display: block; }
 #help table { border-collapse: collapse; width: 100%; font-size: 14px; }
 #help td { padding: 3px 0; vertical-align: top; }
@@ -49,6 +49,27 @@ button:disabled { opacity: 0.5; cursor: default; }
 .credit { color: var(--muted); font-size: 12px; margin-top: 16px; }
 .credit a { color: var(--muted); }
 #loading { left: 50%; bottom: 40px; transform: translateX(-50%); padding: 10px 16px; display: none; }
+#radios { left: 10px; top: 96px; width: 330px; padding: 8px 10px; font-size: 13px; max-height: calc(100vh - 106px); overflow: auto; }
+#radios.off { display: none !important; }
+#radios .rhead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+#radios .rrow { display: flex; align-items: center; gap: 5px; margin: 3px 0; }
+#radios .lab { width: 38px; flex: none; color: var(--muted); font: 11px var(--f-mono); }
+#radios .act { width: 62px; flex: none; color: #5fe08a; font: 600 14px var(--f-mono); }
+#radios input, #radios select, #radios button { padding: 3px 6px; border-radius: 6px; font-size: 13px; }
+#radios input { width: 70px; flex: none; font-family: var(--f-mono); }
+#radios #dto, #radios select { flex: 1; width: auto; min-width: 0; }
+#radios .obs input { width: 46px; }
+#radios .obs, #radios .mon { color: var(--muted); font-size: 11px; display: inline-flex; align-items: center; gap: 3px; margin: 0; text-transform: none; letter-spacing: 0; }
+#radios .mon input { width: auto; margin: 0; }
+#radios .rx { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+#radios .seg { display: inline-flex; }
+#radios .seg button { border-radius: 0; margin-left: -1px; }
+#radios .seg button:first-child { border-radius: 6px 0 0 6px; }
+#radios .seg button:last-child { border-radius: 0 6px 6px 0; }
+#radios .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+#radios .hint { color: var(--muted); font-size: 11px; }
+canvas#map { position: fixed; right: 10px; top: 46px; z-index: 2; }
+@media (max-height: 760px) { #radios { font-size: 12px; } #radios .rrow { margin: 1px 0; } }
 </style>
 <script type="importmap">
 { "imports": {

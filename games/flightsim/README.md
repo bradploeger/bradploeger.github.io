@@ -5,7 +5,7 @@ live ADS-B traffic and the departure field's current METAR, over streaming terra
 Unlisted for now (`noindex`, not linked from the home page): <https://bradploeger.com/games/flightsim/>.
 Add `#KHPN` (or any identifier) to the address to pick the departure field.
 
-## Milestone 1 (this version)
+## Milestone 1
 
 - Cirrus SR22 only. Pick a US airport and runway (into-the-wind runway first) and start lined up on it.
 - Flight model (`js/fdm.js`): 6-degree-of-freedom rigid body, coefficient aerodynamics with stall, flaps, trim,
@@ -24,7 +24,25 @@ Add `#KHPN` (or any identifier) to the address to pick the departure field.
 Controls are listed in the sim (press H). Gamepads use the standard mapping; for other joysticks, axes 0/1 are roll
 and pitch, axis 2 rudder, axis 3 throttle.
 
+## Milestone 2: radios and navigation
+
+- Radio panel (`js/panel.js`, C hides it): COM1/COM2 and NAV1/NAV2 with active and standby frequencies, a transponder
+  (code, STBY/ALT), the CDI source (GPS, NAV1, NAV2), GPS direct-to and a "nearby stations" list that tunes standby.
+  The sim presets COM1 to the field's ATIS or AWOS, COM2 to the tower or CTAF and NAV1 to the nearest VOR.
+- Frequencies (`tools/airspace/core/frequencies.js`): ATIS from the FAA open data, everything else from OurAirports.
+  Navaids (`tools/airspace/core/navaids.js`): VORs, DMEs and NDBs from the FAA NavaidComponents layer, with magnetic
+  variation. Stations are only received within line-of-sight range for your altitude.
+- ATIS/AWOS (`js/radio.js`): the station on a listened COM radio is read aloud by the browser's voice, from the
+  airport's D-ATIS when it has one, otherwise built from the METAR (information letter, wind, weather, runway in use).
+  K mutes. A recorded voice for this and for ATC comes later.
+- Navigation on the PFD: VOR course needle with TO/FROM, radial and DME (O / Shift+O turn the course), GPS course
+  needle with distance, bearing and time to go, and GPS approaches. The FAA open data has no ILS frequencies, so an
+  approach is a GPS-style 3° glide path to 50 ft over the chosen runway's threshold, with a glide path diamond.
+- Headings on the PFD are magnetic. A warning shows when the transponder is off in Class B, Class C, the Mode C veil or
+  above 10,000 ft.
+- Moving map (`js/map.js`, M hides it, Z/X zoom): north up, airspace, airports and runways, VORs, traffic and the GPS
+  course.
+
 ## Coming next
 
-Radios and navigation (COM/NAV, spoken ATIS, VOR/ILS, GPS), the Citation CJ4 and 737 MAX 8, the Bell 206, the SR-71,
-and ATC with a recorded voice.
+The Citation CJ4 and 737 MAX 8, the Bell 206, the SR-71, and ATC with a recorded voice.
