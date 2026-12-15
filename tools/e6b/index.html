@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>E6B Flight Computer</title>
+<meta name="description" content="Free E6B flight computer: wind triangle, time, speed, distance and fuel, pressure and density altitude, true airspeed and Mach, crosswind components, plus an interactive analog wheel. Works offline and installs as an app.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070c13">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="E6B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #070c13; --panel: #0c131d; --panel-2: #101a27; --line: #1f2d3e; --line-strong: #2d4258; --fg: #d5e0ea; --muted: #7f93a8; --faint: #4c5e72;
+  --accent: #66b6e0; --accent-ink: #04121c; --good: #5fe08a; --warn: #e8a23c; --bad: #e5675a;
+  --f-ui: "Barlow Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.4 var(--f-ui); }
+body { min-height: 100vh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+a { color: var(--accent); }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: rgba(7, 12, 19, 0.94); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+header .home { color: var(--muted); text-decoration: none; font-size: 14px; }
+header h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+header h1 small { color: var(--muted); font-weight: 500; font-size: 14px; margin-left: 6px; }
+.tabs { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; margin-left: auto; }
+.tabs button { border: 0; border-radius: 0; background: transparent; padding: 8px 14px; font-weight: 600; }
+.tabs button + button { border-left: 1px solid var(--line-strong); }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+button, input, select { font: inherit; color: var(--fg); background: #0a121c; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; }
+button { cursor: pointer; touch-action: manipulation; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+button:disabled { opacity: 0.45; cursor: default; }
+.embed-only { display: none !important; }
+body.embed .embed-only { display: inline-block !important; }
+body.embed .standalone-only { display: none !important; }
+main { padding: 14px; max-width: 1280px; margin: 0 auto; }
+[hidden] { display: none !important; }
+#calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; }
+.card h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card h2 small { color: var(--muted); font-weight: 500; font-size: 13px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field .in { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: 8px; background: #0a121c; }
+.field .in:focus-within { border-color: var(--accent); }
+.field input { border: 0; background: transparent; width: 100%; min-width: 0; font: 600 17px var(--f-mono); padding: 8px 4px 8px 10px; outline: none; }
+.field .unit { color: var(--muted); font: 13px var(--f-mono); padding: 0 9px 0 2px; display: flex; align-items: center; white-space: nowrap; }
+.field select { width: 100%; padding: 9px 8px; }
+.out { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; align-items: baseline; }
+.out .k { color: var(--muted); font-size: 14px; }
+.out .v { font: 600 17px var(--f-mono); color: var(--good); text-align: right; }
+.out .v.big { font-size: 22px; }
+.out .note { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+.out .err { grid-column: 1 / -1; color: var(--warn); font-size: 14px; }
+.hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+/* wheels */
+.wheel { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.wheel .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+.wheel canvas { display: block; width: min(100%, calc(100vh - 110px)); margin: 0 auto; aspect-ratio: 1; touch-action: none; cursor: grab; }
+.wheel canvas.dragging { cursor: grabbing; }
+.wheel canvas.pencil { cursor: crosshair; }
+.side { display: flex; flex-direction: column; gap: 12px; }
+.ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ctl label { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; min-width: 120px; }
+.ctl input { width: 84px; font: 600 16px var(--f-mono); text-align: right; }
+.ctl button { padding: 6px 10px; min-width: 36px; }
+.ctl button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.readout { font: 14px/1.5 var(--f-mono); color: var(--fg); background: #0a121c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.readout b { color: var(--good); font-weight: 600; }
+ol.steps { margin: 6px 0 0; padding-left: 22px; }
+ol.steps li { margin: 6px 0; color: var(--muted); }
+ol.steps li.now { color: var(--fg); }
+ol.steps li.done { color: var(--faint); }
+ol.steps li button { margin-left: 6px; padding: 2px 8px; font-size: 13px; }
+.answer { margin-top: 8px; font: 14px/1.5 var(--f-mono); }
+.answer b { color: var(--good); }
+footer { color: var(--muted); font-size: 13px; padding: 18px 14px 28px; max-width: 1280px; margin: 0 auto; }
+footer p { margin: 6px 0; }
+@media (max-width: 860px) {
+  .wheel { grid-template-columns: 1fr; }
+  header { gap: 8px; }
+  .tabs { margin-left: 0; width: 100%; }
+  .tabs button { flex: 1; padding: 8px 6px; }
+}
+@media (max-width: 380px) { .fields { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="home standalone-only" href="/">← Brad's Projects</a>
+  <h1>E6B<small>flight computer</small></h1>
+  <button class="embed-only primary" id="fill" title="Copy speeds, altitude, temperature, heading and wind from the aircraft">From aircraft</button>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-calc" aria-controls="calc" aria-selected="true">Calculator</button>
+    <button role="tab" id="tab-wind" aria-controls="wind" aria-selected="false">Wind side</button>
+    <button role="tab" id="tab-comp" aria-controls="comp" aria-selected="false">Computer side</button>
+  </nav>
+  <button class="embed-only" id="close" title="Close (Esc or J)">Close ✕</button>
+</header>
+<main>
+  <section id="calc" role="tabpanel" aria-labelledby="tab-calc"></section>
+
+  <section id="wind" role="tabpanel" aria-labelledby="tab-wind" hidden>
+    <div class="wheel">
+      <div class="stage"><canvas id="wind-canvas" aria-label="Wind side of the E6B: drag the outer ring to turn it, drag inside to slide the grid"></canvas></div>
+      <div class="side">
+        <div class="card">
+          <h2>Set the wheel</h2>
+          <div class="ctl"><label for="w-rot">Under TRUE INDEX</label><button data-w="rot" data-d="-10">−10</button><button data-w="rot" data-d="-1">−1</button><input id="w-rot" inputmode="decimal"><button data-w="rot" data-d="1">+1</button><button data-w="rot" data-d="10">+10</button></div>
+          <div class="ctl" style="margin-top:8px"><label for="w-spd">Grommet on</label><button data-w="spd" data-d="-10">−10</button><button data-w="spd" data-d="-1">−1</button><input id="w-spd" inputmode="decimal"><button data-w="spd" data-d="1">+1</button><button data-w="spd" data-d="10">+10</button></div>
+          <div class="ctl" style="margin-top:8px"><label>Grid</label><button id="w-low" aria-pressed="true">Low speed</button><button id="w-high" aria-pressed="false">High speed</button></div>
+          <div class="ctl" style="margin-top:8px"><label>Pencil</label><button id="w-pencil" aria-pressed="false">✎ Mark a dot</button><button id="w-erase">Erase</button></div>
+          <p class="hint">Drag the outer ring to turn the face, drag inside it to slide the grid. With the pencil on, tap the face to mark a dot; tap a dot to erase it.</p>
+        </div>
+        <div class="card">
+          <h2>Wind problem, step by step</h2>
+          <div class="fields" id="wg-fields"></div>
+          <ol class="steps" id="wg-steps"></ol>
+          <div class="answer" id="wg-answer"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="comp" role="tabpanel" aria-labelledby="tab-comp" hidden>
+    <div class="wheel">
+      <div class="stage"><canvas id="comp-canvas" aria-label="Computer side of the E6B: drag the inner disc to turn it, drag the outer ring to move the cursor"></canvas></div>
+      <div class="side">
+        <div class="card">
+          <h2>Set the wheel</h2>
+          <div class="ctl"><label for="c-idx">60 index at</label><button data-c="idx" data-d="-1">−</button><input id="c-idx" inputmode="decimal"><button data-c="idx" data-d="1">+</button></div>
+          <div class="ctl" style="margin-top:8px"><label for="c-cur">Cursor on outer</label><button data-c="cur" data-d="-1">−</button><input id="c-cur" inputmode="decimal"><button data-c="cur" data-d="1">+</button></div>
+          <div class="readout" id="c-read" style="margin-top:10px"></div>
+          <p class="hint">Drag the inner disc to turn it and drag near the rim to move the cursor. Like any slide rule it ignores the decimal point: 14 can be 1.4, 140 or 1,400. The windows use the classic incompressible formula, which reads high above about 200 knots; the Calculator tab is exact.</p>
+        </div>
+        <div class="card">
+          <h2>Work a problem</h2>
+          <div class="fields">
+            <div class="field wide"><label for="cg-kind">Problem</label><select id="cg-kind">
+              <option value="time">Time to fly a distance</option>
+              <option value="dist">Distance in a time</option>
+              <option value="speed">Groundspeed from distance and time</option>
+              <option value="fuel">Fuel used in a time</option>
+              <option value="tas">True airspeed (TAS window)</option>
+              <option value="da">Density altitude (DA window)</option>
+              <option value="conv">Nautical to statute miles</option>
+            </select></div>
+          </div>
+          <div class="fields" id="cg-fields" style="margin-top:8px"></div>
+          <ol class="steps" id="cg-steps"></ol>
+          <div class="answer" id="cg-answer"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="standalone-only">
+  <p>Install it: in Safari use Share → Add to Home Screen; in Chrome or Edge use the install button in the address bar or the menu. It works offline once it has loaded.</p>
+  <p>The calculator uses the 1976 standard atmosphere with compressible airspeeds, so it stays right for jets. Check the numbers against your POH and charts: not for real-world navigation on its own.</p>
+  <p>I protect the privacy of everyone who uses my projects. This one keeps your last inputs on your device and sends nothing anywhere. <a href="/manifesto/">My manifesto</a> explains why.</p>
+</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

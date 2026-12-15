@@ -1,0 +1,18 @@
+{
+  "name": "E6B Flight Computer",
+  "short_name": "E6B",
+  "description": "Free E6B flight computer: wind triangle, time, speed, distance and fuel, altitudes, true airspeed and Mach, crosswind, plus an interactive analog wheel.",
+  "id": "/tools/e6b/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070c13",
+  "theme_color": "#070c13",
+  "categories": ["navigation", "utilities", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -22,6 +22,7 @@ import { RadioPanel } from './panel.js';
 import { MovingMap } from './map.js';
 import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
 import { newState, ecef } from './sim/state.js';
+import { E6BOverlay } from './e6b.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
@@ -55,6 +56,11 @@ const atc = new Atc(radios, {
 });
 const map = new MovingMap(); map.c.style.display = 'none';
 let panel = null;
+// E6B flight computer overlay: its "From aircraft" button gets this snapshot of the instruments
+const e6b = new E6BOverlay(() => S.running ? { iasKt: state.air.iasKt, tasKt: state.air.tasKt, gsKt: state.air.gsKt, mach: state.air.mach, altFt: state.air.altFt,
+  baroInHg: state.air.baroInHg, oatC: state.air.oatC, hdgTrue: state.att.hdgTrue, magvar: state.att.magvar, trkTrue: norm360(state.air.trkMag + state.att.magvar),
+  wind: state.env.wind } : null);   // wind where the aircraft is (true, from)
+e6b.showButton(true);
 $('keys').innerHTML = KEYS_HELP.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); hud.resize(); }
 addEventListener('resize', resize); resize();
@@ -265,6 +271,7 @@ function handleKeys() {
       case 'KeyC': if (panel) panel.toggle(); break;
       case 'KeyK': radios.muted = !radios.muted; break;
       case 'KeyI': S.overlay = !S.overlay; break;
+      case 'KeyJ': e6b.toggle(); break;
     }
   }
 }
