@@ -63,6 +63,18 @@ and pitch, axis 2 rudder, axis 3 throttle.
   I brings back the full-screen instrument overlay on top of the cockpit.
 - New aircraft: Cessna 150, the free starter, with a six-pack or a glass retrofit (pick it under Panel in the hangar).
 
+## Milestone 3: business jet and airliner
+
+- Citation CJ4 and 737 MAX 8, each with its own flight model, exterior, cockpit and glass panel (three screens in the
+  CJ4; five wide screens in the 737, with an engine and alerts display in the middle). Figures are approximations from
+  published specifications.
+- Turbofan engines in the flight model: spool-up time, idle thrust, thrust falling with altitude and Mach. The state
+  carries N1, ITT/EGT and fuel flow per engine; the PFD shows Mach above 0.4.
+- Wave drag past each wing's critical Mach, so the jets top out near their real cruise speeds.
+- Retractable gear (G): takes several seconds, won't retract on the ground, and warns below 800 ft with the power back.
+  A landing with the gear up is a crash. Speed brakes (/) add drag and spoil lift.
+- Twin throttle levers and a gear handle in the cockpit; the chase camera backs off for bigger aircraft.
+
 ## Coming next
 
-The Citation CJ4 and 737 MAX 8, the Bell 206, the SR-71, and ATC with a recorded voice.
+The Bell 206, the SR-71, and ATC with a recorded voice.

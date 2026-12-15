@@ -112,14 +112,20 @@ export class Hud {
     // ---- engine and configuration (left block)
     const ex = -390, ey = ay;
     const row = (label, val, y, color = '#e6eef8') => { this.text(g, label, ex + 6, y, { size: 12, color: '#9fb3c8' }); this.text(g, val, ex + 106, y, { size: 15, color, align: 'right', font: MONO, weight: 600 }); };
-    row('RPM', String(Math.round(s.rpm / 10) * 10), ey + 12, s.rpm > 2700 ? '#ff5b4f' : '#3cff8a');
-    row('MAN IN', s.map.toFixed(1), ey + 34);
-    row('POWER', Math.round(s.powerPct) + '%', ey + 56);
+    if (s.jet) {
+      row('N1 %', s.n1.toFixed(1), ey + 12, s.n1 > s.n1Max ? '#ff5b4f' : '#3cff8a');
+      row(s.ittLabel + ' °C', String(Math.round(s.itt)), ey + 34, s.itt > s.ittMax ? '#ff5b4f' : '#e6eef8');
+      row('GEAR', s.gear == null ? '—' : s.gear >= 1 ? 'DOWN' : s.gear <= 0 ? 'UP' : 'TRANSIT', ey + 56, s.gearWarn ? '#ff5b4f' : s.gear > 0 && s.gear < 1 ? '#ffd24a' : s.gear >= 1 ? '#3cff8a' : '#e6eef8');
+    } else {
+      row('RPM', String(Math.round(s.rpm / 10) * 10), ey + 12, s.rpm > 2700 ? '#ff5b4f' : '#3cff8a');
+      row('MAN IN', s.map.toFixed(1), ey + 34);
+      row('POWER', Math.round(s.powerPct) + '%', ey + 56);
+    }
     row('THROTTLE', Math.round(s.throttle * 100) + '%', ey + 78);
     g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(ex + 6, ey + 92, 100, 6); g.fillStyle = '#3cff8a'; g.fillRect(ex + 6, ey + 92, 100 * s.throttle, 6);
     row('FLAPS', s.flapName, ey + 118, s.flapMoving ? '#ffd24a' : '#e6eef8');
     row('TRIM', (s.trim > 0.02 ? 'UP ' : s.trim < -0.02 ? 'DN ' : '') + Math.round(Math.abs(s.trim) * 100), ey + 140);
-    row('BRAKES', s.parking ? 'PARK' : s.brakes ? 'ON' : 'OFF', ey + 162, s.parking ? '#ffd24a' : s.brakes ? '#ffd24a' : '#e6eef8');
+    row(s.spoilers ? 'SPD BRK' : 'BRAKES', s.spoilers ? 'EXT' + (s.parking ? '·PARK' : s.brakes ? '·BRK' : '') : s.parking ? 'PARK' : s.brakes ? 'ON' : 'OFF', ey + 162, s.parking || s.brakes || s.spoilers ? '#ffd24a' : '#e6eef8');
     // trim indicator bar
     g.fillStyle = 'rgba(255,255,255,0.15)'; g.fillRect(ex + 112, ey + 100, 6, 70); g.fillStyle = '#5fd0ff'; g.fillRect(ex + 110, ey + 135 - s.trim * 33, 10, 4);
     // ---- right block: wind, G, airspace below
@@ -193,7 +199,8 @@ function view(st) {
   return {
     pitch: st.att.pitch, bank: st.att.bank, hdg: st.att.hdgMag, hdgTrue: st.att.hdgTrue, trk: a.trkMag, gs: a.gsKt, nav: st.nav, xpdr: st.radios.xpdr, xpdrWarn: st.radios.xpdrWarn,
     ias: a.iasKt, altFt: a.altFt, vs: a.vsFpm, baro: a.baroInHg, slip: a.slip, alpha: a.alpha, fpmX: st.att.fpmX, fpmY: st.att.fpmY, speedBands: y.speedBands,
-    rpm: e.rpm || 0, map: e.mapInHg || 0, powerPct: e.powerPct || 0, throttle: st.controls.throttle, flapName: y.flaps.name, flapMoving: y.flaps.moving, trim: y.trim,
+    rpm: e.rpm || 0, map: e.mapInHg || 0, powerPct: e.powerPct || 0, jet: e.type === 'jet', n1: e.n1 || 0, n1Max: e.n1Max || 100, itt: e.itt || 0, ittMax: e.ittMax || 900, ittLabel: e.ittLabel || 'ITT',
+    gear: y.gear ? y.gear.pos : null, gearWarn: !!(y.gear && y.gear.warn), spoilers: !!(y.spoilers && y.spoilers > 0.05), mach: a.mach || 0, throttle: st.controls.throttle, flapName: y.flaps.name, flapMoving: y.flaps.moving, trim: y.trim,
     brakes: y.brakes, parking: y.parking, wind: st.env.wind, oat: a.oatC, g: a.g, agl: a.aglFt, stall: a.stall, overspeed: a.overspeed, airspace: st.env.airspace,
     info: st.env.info, traffic: st.env.traffic, paused: st.sim.paused, crashed: st.sim.crashed, parkingHint: st.sim.parkingHint,
   };

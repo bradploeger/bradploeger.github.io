@@ -15,7 +15,9 @@ export class Aircraft {
   constructor(cfg) {
     this.cfg = cfg;
     this.pos = v3(); this.vel = v3(); this.quat = new THREE.Quaternion(); this.omega = v3();   // omega in body axes
-    this.ctl = { pitch: 0, roll: 0, yaw: 0, throttle: 0, flaps: 0, brakes: 0, parking: false, trim: 0, tiller: 0 };
+    this.ctl = { pitch: 0, roll: 0, yaw: 0, throttle: 0, flaps: 0, brakes: 0, parking: false, trim: 0, tiller: 0, gear: 1, spoilers: 0 };
+    this.gearPos = 1;                        // 1 down and locked, 0 up (retractable gear only)
+    this.spoilerPos = 0;
     this.eng = { n: 0, running: true };     // n: 0..1 engine output (spools toward the throttle)
     this.flapPos = 0;                        // actual flap position (moves at a finite rate), in steps
     this.out = {};                           // readouts for the instruments
@@ -51,6 +53,11 @@ export class Aircraft {
     this.flapPos += Math.sign(flapTarget - this.flapPos) * Math.min(Math.abs(flapTarget - this.flapPos), dt / 4);   // ~4 s per notch
     const thr = this.eng.running ? ctl.throttle : 0;
     this.eng.n += (thr - this.eng.n) * Math.min(1, dt / c.engine.spool);
+    if (c.retract) {   // retractable gear: about retract.time seconds each way, and it will not retract with weight on the wheels
+      const want = ctl.gear ? 1 : (this.onGround ? this.gearPos : 0);
+      this.gearPos += Math.sign(want - this.gearPos) * Math.min(Math.abs(want - this.gearPos), dt / (c.retract.time || 7));
+    }
+    this.spoilerPos += Math.sign(ctl.spoilers - this.spoilerPos) * Math.min(Math.abs(ctl.spoilers - this.spoilerPos), dt / 1.5);
 
     // ---- air data
     const atm = atmosphere(this.pos.y, this.wx);
@@ -89,7 +96,9 @@ export class Aircraft {
     if (ge < 1) CL *= 1 + 0.08 * (1 - ge);
     const AR = W.b * W.b / W.S, k = ge / (Math.PI * A.e * AR);
     let CD = A.CD0 + lerp('dCD') + k * Math.min(CLatt, CLmax * 1.1) ** 2 + sig * 1.2 * Math.sin(alpha) ** 2 + 0.3 * beta * beta;
-    if (A.machDrag) CD += A.machDrag(mach);
+    if (A.mcrit) { const dm = mach - A.mcrit; if (dm > 0) CD += 20 * dm ** 4 + (dm > 0.08 ? 6 * (dm - 0.08) ** 2 : 0); }   // wave drag past the critical Mach
+    if (c.retract) CD += c.retract.dCD * this.gearPos;
+    if (A.spoiler) { CL -= A.spoiler.dCL * this.spoilerPos; CD += A.spoiler.dCD * this.spoilerPos; }
     const CY = A.CYb * beta + A.CYdr * dr;
     const bh = W.b / (2 * Vs), ch = W.c / (2 * Vs);
     const Cl = A.Clb * beta + A.Clp * p * bh + A.Clr * r * bh + A.Clda * da + A.Cldr * dr;
@@ -112,8 +121,11 @@ export class Aircraft {
       const V0 = e.propEff * e.powerW / e.staticThrust;
       thrust = e.propEff * power / Math.pow(Math.max(0, u) ** 4 + V0 ** 4, 0.25);
       Mb.y += thrust * 0.06 * Math.max(0, 1 - V / 60);         // P-factor and torque: a left yaw at high power and low speed
-    } else if (e.thrust) {
-      thrust = e.thrust(this.eng.n, mach, atm, sigma);
+    } else if (e.type === 'jet') {
+      // turbofan: thrust from idle to takeoff along the spool, falling with air density and with Mach
+      const per = e.staticThrust * (e.idleThrust + (1 - e.idleThrust) * this.eng.n ** 1.4) * sigma ** 0.75 * Math.max(0.2, 1 - (e.machLapse || 0.6) * mach * Math.sqrt(sigma));   // ram recovery offsets more of the lapse up high
+      thrust = per * (e.count || 1);
+      this.out.thrustPer = per;
     }
     Fb.z -= thrust;
     this.out.thrust = thrust; this.out.power = power;
@@ -127,7 +139,7 @@ export class Aircraft {
     const Mw = T.c.set(0, 0, 0);                              // world-frame moments from contacts
     if (this.ground) {
       const fwd = this.forward(T.d);
-      for (const g of c.gear) {
+      for (const g of (c.retract && this.gearPos < 0.98 ? [] : c.gear)) {
         const rw = new THREE.Vector3(...g.pos).applyQuaternion(this.quat);
         const px = this.pos.x + rw.x, py = this.pos.y + rw.y, pz = this.pos.z + rw.z;
         const gr = this.ground(px, pz), pen = gr.h - py;
@@ -149,7 +161,7 @@ export class Aircraft {
         Fw.add(f); Mw.add(new THREE.Vector3().crossVectors(rw, f));
         if (vp.y < -4.5 && pen > 0.02) this.crash('Hard landing (' + Math.round(-vp.y * 196.85) + ' ft/min)');
       }
-      for (const h of c.hardPoints) {
+      for (const h of (c.retract && this.gearPos < 0.98 ? c.hardPoints.concat(c.retract.belly || []) : c.hardPoints)) {
         const rw = new THREE.Vector3(...h.pos).applyQuaternion(this.quat);
         const pen = this.ground(this.pos.x + rw.x, this.pos.z + rw.z).h - (this.pos.y + rw.y);
         if (pen <= 0) continue;
@@ -185,8 +197,8 @@ export class Aircraft {
     const o = this.out;
     o.alpha = alpha; o.beta = beta; o.tas = V; o.ias = V * Math.sqrt(atm.rho / RHO0); o.mach = mach; o.rho = atm.rho; o.agl = hAgl;
     o.stall = sig > 0.2 || (CLatt > CLmax * 0.92 && V > 5 && !this.onGround);
-    o.flap = this.flapPos; o.n = this.eng.n;
-    if (V / KT > (c.limits.vne || 1e9) * 1.15 && !this.crashed) this.crash('Structural failure (overspeed)');
+    o.flap = this.flapPos; o.n = this.eng.n; o.gear = c.retract ? this.gearPos : 1; o.spoilers = this.spoilerPos;
+    if (o.ias / KT > (c.limits.vne || 1e9) * 1.15 && !this.crashed) this.crash('Structural failure (overspeed)');
   }
   crash(why) { if (!this.crashed) { this.crashed = why; this.vel.set(0, 0, 0); this.omega.set(0, 0, 0); } }
 }

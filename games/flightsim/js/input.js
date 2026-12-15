@@ -2,7 +2,7 @@
 // Keyboard axes move toward the held direction and center when released, so taps make small corrections.
 export const KEYS_HELP = [
   ['↑ / ↓', 'Nose down / up (elevator)'], ['← / →', 'Roll left / right (ailerons)'], ['Q / E', 'Rudder left / right (and nosewheel)'],
-  ['+ / −  or  PgUp / PgDn', 'Throttle up / down'], ['F / Shift+F', 'Flaps down / up a notch'], ['[ / ]', 'Trim nose down / up'],
+  ['+ / −  or  PgUp / PgDn', 'Throttle up / down'], ['F / Shift+F', 'Flaps down / up a notch'], ['G', 'Landing gear up / down (jets)'], ['/', 'Speed brakes / spoilers (jets)'], ['[ / ]', 'Trim nose down / up'],
   ['B (hold)', 'Brakes'], ['P', 'Parking brake'], ['V', 'Cockpit / chase view'], ['Drag mouse', 'Look around'],
   ['C', 'Show or hide the radio panel'], ['N', 'CDI source: GPS, NAV1, NAV2'], ['O / Shift+O', 'Course (OBS) +5° / −5°'], ['M', 'Moving map'], ['Z / X', 'Map zoom in / out'], ['K', 'Mute ATIS audio'], ['I', 'Instrument overlay in the cockpit view'],
   ['Space', 'Pause'], ['A', 'Show or hide airspace'], ['T', 'Show or hide traffic'], ['R', 'Restart on the runway'], ['H', 'This help'],
@@ -11,7 +11,7 @@ export const KEYS_HELP = [
 export class Input {
   constructor(target) {
     this.down = new Set(); this.pressed = [];
-    this.axes = { pitch: 0, roll: 0, yaw: 0 }; this.throttle = 0; this.trim = 0; this.flaps = 0; this.brakes = 0; this.parking = true;
+    this.axes = { pitch: 0, roll: 0, yaw: 0 }; this.throttle = 0; this.trim = 0; this.flaps = 0; this.brakes = 0; this.parking = true; this.gear = 1; this.spoilers = 0;
     this.look = { yaw: 0, pitch: 0 }; this.pad = null;
     addEventListener('keydown', (e) => {
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
