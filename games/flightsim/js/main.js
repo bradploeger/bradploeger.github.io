@@ -9,7 +9,9 @@ import { Terrain } from './terrain.js';
 import { Airports, lineUp } from './airports.js';
 import { Airspace, COLORS } from './airspace.js';
 import { Traffic } from './traffic.js';
-import { Skies } from './sky.js';
+import { Skies } from './sky/skies.js';
+import { LiveWeather } from './weather/live.js';
+import { WindsAloft, sample } from './weather/aloft.js';
 import { Hud } from './hud.js';
 import { Input, KEYS_HELP } from './input.js';
 import { KT } from './fdm.js';
@@ -24,6 +26,8 @@ import { MovingMap } from './map.js';
 import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
 import { newState, ecef } from './sim/state.js';
 import { E6BOverlay } from './e6b.js';
+import { Buildings } from './scenery/buildings.js';
+import { Airfield } from './scenery/airfield.js';
 
 const $ = (id) => document.getElementById(id);
 const M_PER_FT = 0.3048, R2D = 180 / Math.PI, HPA_PER_INHG = 33.8639;
@@ -36,9 +40,12 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 1.3e6);
 const terrain = new Terrain(scene);
 const airports = new Airports(scene, terrain);
+const airfield = new Airfield(scene, terrain, airports);
+const buildings = new Buildings(scene, terrain);
 const airspace = new Airspace(scene, terrain);
 const traffic = new Traffic(scene);
 const skies = new Skies(scene, renderer);
+const liveWx = new LiveWeather(), aloft = new WindsAloft();
 const floor = planetFloor(scene);
 const hud = new Hud($('hud'));
 const input = new Input($('scene'));
@@ -130,9 +137,13 @@ async function start() {
   setOrigin(apt.lat, apt.lon);
   airports.set(S.near);
   const d = S.wx;
-  S.atmo = { qnhHpa: d && d.hpa ? d.hpa : 1013.25, tempC: d && d.tempC != null ? d.tempC : null, fieldM };
-  skies.setWeather(d, fieldM);
+  S.atmo = { qnhHpa: d && d.hpa ? d.hpa : 1013.25, tempC: d && d.tempC != null ? d.tempC : null, fieldM, tAt: tempAt };
+  // the departure field's report to start with; then the reports around the aircraft as it flies (see wxTick)
+  S.cur = d ? { station: apt.id, raw: S.metar.raw, visMi: d.visMi, visPlus: d.visPlus, clouds: (d.clouds || []).filter((c) => c.ft != null).map((c) => ({ ...c, baseM: fieldM + c.ft * M_PER_FT })) } : null;
+  skies.setWeather(S.cur);
+  skies.setTimeOfDay($('tod').value, apt.lat, apt.lon);
   S.windBase = d && d.wind ? { dir: d.wind.dir ?? 0, kt: d.wind.dir == null ? 0 : d.wind.kt, gust: d.wind.gust || null } : { dir: 0, kt: 0, gust: null };
+  S.col = null; aloft.refresh(apt.lat, apt.lon).then(() => { S.col = aloft.column(apt.lat, apt.lon); });
   S.spawn = { apt, r: pick.r, ei: pick.ei };
   const sp = lineUp(apt, pick.r, pick.ei);
   // wait for the ground under the runway
@@ -154,7 +165,7 @@ async function start() {
 }
 function newAircraft() {
   const def = AIRCRAFT[S.kind], ac = createDynamics(def.fdm);
-  ac.ground = (x, z) => { const h = terrain.heightAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: airports.surfaceAt(x, z) }; };
+  ac.ground = (x, z) => { const h = terrain.heightAt(x, z); const rs = airports.surfaceAt(x, z); return { h: h == null ? S.spawn.apt.elev * M_PER_FT : h, surface: rs === 'grass' && airfield.paved(x, z) ? 'paved' : rs }; };
   ac.wind = windAt; ac.wx = S.atmo;
   const sp = lineUp(S.spawn.apt, S.spawn.r, S.spawn.ei);
   const h = terrain.heightAt(sp.x, sp.z);
@@ -238,15 +249,43 @@ function approach(v) {
   radios.directTo({ ...wp, lat: e.at.lat, lon: e.at.lon, approach: { rwy: e.id, hdg: e.hdg } }, S.ac.pos);
 }
 
-// ------------------------------------------------------------ wind: METAR surface wind, stronger with height, with gusts
+// ------------------------------------------------------------ wind and temperature
+// Near the ground: the surface wind from the nearby METARs, stronger with height, with gusts. From about 100 m up
+// it blends into the forecast winds aloft (weather/aloft.js), all the way up through the jet stream to 100,000 ft.
 let gustPhase = 0;
 function windAt(p) {
-  const w = S.windBase; if (!w || !w.kt) return [0, 0, 0];
-  const agl = Math.max(1, p.y - (S.spawn ? S.spawn.apt.elev * M_PER_FT : 0));
-  let kt = w.kt * Math.min(1.6, Math.pow(agl / 10, 0.143));
-  if (w.gust) kt += (w.gust - w.kt) * Math.max(0, Math.sin(gustPhase * 0.7) * Math.sin(gustPhase * 0.31 + 1));
-  const to = (w.dir + 180) * Math.PI / 180, ms = kt * KT;
-  return [Math.sin(to) * ms, 0, -Math.cos(to) * ms];
+  const w = S.windBase, g = terrain.heightAt(p.x, p.z) ?? (S.atmo ? S.atmo.fieldM : 0), agl = Math.max(1, p.y - g);
+  let sx = 0, sz = 0;
+  if (w && w.kt) {
+    let kt = w.kt * Math.min(1.6, Math.pow(agl / 10, 0.143));
+    if (w.gust) kt += (w.gust - w.kt) * Math.max(0, Math.sin(gustPhase * 0.7) * Math.sin(gustPhase * 0.31 + 1)) * Math.max(0, 1 - agl / 900);
+    const to = (w.dir + 180) * Math.PI / 180, ms = kt * KT; sx = Math.sin(to) * ms; sz = -Math.cos(to) * ms;
+  } else if (!w && S.col && S.col.sfc) { sx = S.col.sfc.u * 1.3; sz = -S.col.sfc.v * 1.3; }
+  const c = S.col; if (!c) return [sx, 0, sz];
+  const a = sample(c.levels, Math.max(p.y, g + 900)), t = Math.max(0, Math.min(1, (agl - 100) / 800));
+  return [sx + (a.u - sx) * t, 0, sz + (-a.v - sz) * t];
+}
+// air temperature (K) at height h: the METAR temperature with the standard lapse rate near the ground, blending into
+// the forecast temperatures aloft (so OAT, true airspeed and Mach match the real air at altitude)
+function tempAt(h) {
+  const A = S.atmo, f = A.fieldM || 0, base = A.tempC != null ? A.tempC + 273.15 - 0.0065 * (h - f) : null;
+  const c = S.col, a = c ? sample(c.levels, h) : null;
+  if (!a) return base;
+  if (base == null) return a.T;
+  const t = Math.max(0, Math.min(1, (h - f - 100) / 800));
+  return base + (a.T - base) * t;
+}
+// weather around the aircraft: nearby reports, and the forecast column overhead
+function wxTick(ll) {
+  liveWx.refresh(ll.lat, ll.lon, airports.list).then(() => {
+    const w = liveWx.at(ll.lat, ll.lon); if (!w) return;
+    S.cur = w; skies.setWeather(w);
+    S.windBase = { dir: w.wind.dir, kt: w.wind.kt, gust: w.wind.gust };
+    if (w.hpa) S.atmo.qnhHpa = w.hpa;
+    if (w.tempC != null) S.atmo.tempC = w.tempC;
+    S.atmo.fieldM = w.fieldM;
+  }).catch((e) => console.warn('weather', e));
+  aloft.refresh(ll.lat, ll.lon).then(() => { S.col = aloft.column(ll.lat, ll.lon); });
 }
 
 // ------------------------------------------------------------ keys
@@ -273,6 +312,8 @@ function handleKeys() {
       case 'KeyK': radios.muted = !radios.muted; break;
       case 'KeyI': S.overlay = !S.overlay; break;
       case 'KeyJ': e6b.toggle(); break;
+      case 'KeyU': buildings.setEnabled(!buildings.enabled); break;
+      case 'KeyL': skies.stepHours(p.shift ? -1 : 1); break;
     }
   }
 }
@@ -318,8 +359,11 @@ function frame(now) {
   if (S.model.userData.gear) S.model.userData.gear(ac.gearPos);
   if (S.model.userData.rotor) { S.model.userData.rotor.rotation.y += dt * 41.3 * 0.25; S.model.userData.tailRotor.rotation.x += dt * 41.3 * 1.2; }   // shown slower than real, to read as spinning
   placeCamera(dt);
-  skies.follow(camera.position); floor.follow(camera.position);
+  skies.follow(camera.position, ll, dt, S.view === 'cockpit' ? [S.cockpit.group, S.model] : [S.model], camera); floor.follow(camera.position);
+  clock.wx = (clock.wx || 0) + dt; if (clock.wx > 2) { clock.wx = 0; wxTick(ll); }
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
+  clock.scen = (clock.scen || 0) + dt;
+  if (clock.scen > 0.5) { clock.scen = 0; const g = terrain.heightAt(camera.position.x, camera.position.z); buildings.update(camera.position, camera.position.y - (g ?? 0)); airfield.update(ac.pos.x, ac.pos.z); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
   clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); atc.update(); }
@@ -398,7 +442,7 @@ function buildState(ll) {
   // top-left info
   const near = airports.nearest(ac.pos.x, ac.pos.z);
   const info = [S.spawn.apt.id + ' · ' + S.spawn.apt.name + ' · runway ' + (S.spawn.r.ends[S.spawn.ei].id || '')];
-  if (S.metar && S.metar.raw) info.push(S.metar.raw.length > 80 ? S.metar.raw.slice(0, 80) + '…' : S.metar.raw);
+  const raw = S.cur && S.cur.raw ? S.cur.raw : S.metar && S.metar.raw; if (raw) info.push(raw.length > 80 ? raw.slice(0, 80) + '…' : raw);
   if (near) info.push('Nearest ' + near.apt.id + ' ' + (near.dist / 1852).toFixed(1) + ' nm · ' + ll.lat.toFixed(3) + ', ' + ll.lon.toFixed(3) + (traffic.err ? ' · traffic: ' + traffic.err : ''));
   const t = traffic.alert, st0 = state;
   st0.vehicle.id = S.kind; st0.vehicle.name = cfg.name; st0.vehicle.grossLb = cfg.mass * 2.20462; st0.vehicle.dynamics = cfg.kind || 'fixed';
@@ -452,11 +496,11 @@ function buildState(ll) {
   Object.assign(st0.controls, { pitch: ac.ctl.pitch, roll: ac.ctl.roll, yaw: ac.ctl.yaw, throttle: input.throttle });
   st0.nav = nav;
   Object.assign(st0.radios, { xpdr: radios.xpdr.code + ' ' + radios.xpdr.mode, xpdrWarn, com: radios.com, navr: radios.nav });
-  Object.assign(st0.env, { wind: wkt >= 0.5 ? { dir: S.windBase.dir, kt: wkt } : null, airspace: pills, info,
+  Object.assign(st0.env, { wind: wkt >= 0.5 ? { dir: norm360(Math.atan2(w[0], -w[2]) * R2D + 180), kt: wkt } : null, airspace: pills, info,
     traffic: t ? `${(t.a.cs || t.a.hex).toUpperCase()} ${Math.round((((t.brg * R2D - hdg) % 360) + 360) % 360 / 30) || 12} o'clock ${(t.dist / 1852).toFixed(1)} nm ${t.dy >= 0 ? 'above' : 'below'}` : null });
   Object.assign(st0.sim, { paused: S.paused, crashed: ac.crashed, parkingHint: input.parking && input.throttle > 0.15, view: S.view });
   return st0;
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, buildings, skies, liveWx, aloft, airspace, traffic, input, radios, map };

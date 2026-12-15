@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { tileLat, tileLon, lonPx, latPx, D2R, inRing } from '../../../tools/airspace/core/geo.js';
 import { W, toXZ, toLL, onOrigin } from './world.js';
+import { dim } from './sky/light.js';
 
 const DEM = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const IMG = (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
@@ -21,6 +22,7 @@ export class Terrain {
     this.detail = 2.2;         // split a tile while the camera is closer than detail × its width
     this.radiusKm = 160;
     this.loadedOnce = false;
+    this.version = 0;          // goes up whenever ground heights change (a tile arrives, pads move): buildings re-seat
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 256;
     this.g = this.cv.getContext('2d', { willReadFrequently: true });
     onOrigin(() => { for (const t of this.tiles.values()) if (t.mesh) this.placeMesh(t); });
@@ -134,10 +136,11 @@ export class Terrain {
     const ring = edge.length;
     for (let s = 0; s < ring - 1; s++) { const a = edge[s], b = edge[s + 1], a2 = N * N + s, b2 = N * N + s + 1; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
     geo.setIndex(idx);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, fog: true });
+    const mat = dim(new THREE.MeshBasicMaterial({ map: tex, fog: true }));
     t.mesh = new THREE.Mesh(geo, mat); t.mesh.frustumCulled = true; t.mesh.visible = false;
     this.placeMesh(t);
     this.group.add(t.mesh);
+    this.version++;
   }
   edgeIndices() {
     if (this._edge) return this._edge;
@@ -170,6 +173,7 @@ export class Terrain {
   setPads(pads) {
     this.pads = pads.map((p) => ({ ...p, bbox: p.ring.reduce((b, [lo, la]) => [Math.min(b[0], lo), Math.min(b[1], la), Math.max(b[2], lo), Math.max(b[3], la)], [999, 999, -999, -999]) }));
     for (const t of this.tiles.values()) if (t.raw) { const before = t.h; this.applyPads(t); if (t.mesh && before !== t.h) this.placeMesh(t); }
+    this.version++;
   }
   applyPads(t) {
     const lo0 = tileLon(t.x, t.z), lo1 = tileLon(t.x + 1, t.z), la1 = tileLat(t.y, t.z), la0 = tileLat(t.y + 1, t.z);
