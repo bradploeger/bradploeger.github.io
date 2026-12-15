@@ -72,7 +72,7 @@ export class Skies {
     this.moon.renderOrder = -1; this.moon.frustumCulled = false; scene.add(this.moon); this.moonKey = '';
     // lens flare: drawn on its own 2D layer over the scene
     this.flare = document.createElement('canvas');
-    Object.assign(this.flare.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1, mixBlendMode: 'screen' });
+    Object.assign(this.flare.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 });
     renderer.domElement.after(this.flare);
     this.fg = this.flare.getContext('2d'); this.ray = new THREE.Raycaster(); this.occluded = 0; this.lastOcc = 0;
   }
@@ -186,7 +186,7 @@ export class Skies {
     };
     blob(0, 160, '255,240,210', 0.22);      // glare around the sun
     blob(0, 40, '255,250,235', 0.35);
-    blob(0.45, 26, '160,200,255', 0.10); blob(0.7, 14, '255,200,140', 0.12); blob(1.0, 46, '140,255,190', 0.06);
-    blob(1.25, 20, '200,160,255', 0.09); blob(1.6, 64, '120,170,255', 0.05); blob(1.9, 10, '255,230,180', 0.12);
+    blob(0.45, 26, '150,190,255', 0.20); blob(0.7, 14, '255,190,120', 0.24); blob(1.0, 46, '130,240,180', 0.12);
+    blob(1.25, 20, '190,150,255', 0.18); blob(1.6, 64, '110,160,255', 0.10); blob(1.9, 10, '255,220,160', 0.24);
   }
 }
