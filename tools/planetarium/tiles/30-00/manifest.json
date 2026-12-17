@@ -1,0 +1,731 @@
+{
+  "coordinate_system": "equatorial RA/Dec",
+  "ra_units": "degrees",
+  "dec_units": "degrees",
+  "tile_width_deg": 30,
+  "image_pixels": 1024,
+  "transparent_background": true,
+  "marker_scale": 0.4387,
+  "tiles": [
+    {
+      "file": "ra0000_dec0000.png",
+      "ra_index": 0,
+      "dec_index": 0,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 666
+    },
+    {
+      "file": "ra0000_dec0001.png",
+      "ra_index": 0,
+      "dec_index": 1,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 1841
+    },
+    {
+      "file": "ra0000_dec0002.png",
+      "ra_index": 0,
+      "dec_index": 2,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2105
+    },
+    {
+      "file": "ra0000_dec0003.png",
+      "ra_index": 0,
+      "dec_index": 3,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 1922
+    },
+    {
+      "file": "ra0000_dec0004.png",
+      "ra_index": 0,
+      "dec_index": 4,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1994
+    },
+    {
+      "file": "ra0000_dec0005.png",
+      "ra_index": 0,
+      "dec_index": 5,
+      "ra_start_deg": 0.0,
+      "ra_end_deg": 30.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 799
+    },
+    {
+      "file": "ra0001_dec0000.png",
+      "ra_index": 1,
+      "dec_index": 0,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 636
+    },
+    {
+      "file": "ra0001_dec0001.png",
+      "ra_index": 1,
+      "dec_index": 1,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 1687
+    },
+    {
+      "file": "ra0001_dec0002.png",
+      "ra_index": 1,
+      "dec_index": 2,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2129
+    },
+    {
+      "file": "ra0001_dec0003.png",
+      "ra_index": 1,
+      "dec_index": 3,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2062
+    },
+    {
+      "file": "ra0001_dec0004.png",
+      "ra_index": 1,
+      "dec_index": 4,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 2034
+    },
+    {
+      "file": "ra0001_dec0005.png",
+      "ra_index": 1,
+      "dec_index": 5,
+      "ra_start_deg": 30.0,
+      "ra_end_deg": 60.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 755
+    },
+    {
+      "file": "ra0002_dec0000.png",
+      "ra_index": 2,
+      "dec_index": 0,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 658
+    },
+    {
+      "file": "ra0002_dec0001.png",
+      "ra_index": 2,
+      "dec_index": 1,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 1796
+    },
+    {
+      "file": "ra0002_dec0002.png",
+      "ra_index": 2,
+      "dec_index": 2,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2296
+    },
+    {
+      "file": "ra0002_dec0003.png",
+      "ra_index": 2,
+      "dec_index": 3,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2530
+    },
+    {
+      "file": "ra0002_dec0004.png",
+      "ra_index": 2,
+      "dec_index": 4,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1774
+    },
+    {
+      "file": "ra0002_dec0005.png",
+      "ra_index": 2,
+      "dec_index": 5,
+      "ra_start_deg": 60.0,
+      "ra_end_deg": 90.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 651
+    },
+    {
+      "file": "ra0003_dec0000.png",
+      "ra_index": 3,
+      "dec_index": 0,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 708
+    },
+    {
+      "file": "ra0003_dec0001.png",
+      "ra_index": 3,
+      "dec_index": 1,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2293
+    },
+    {
+      "file": "ra0003_dec0002.png",
+      "ra_index": 3,
+      "dec_index": 2,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2783
+    },
+    {
+      "file": "ra0003_dec0003.png",
+      "ra_index": 3,
+      "dec_index": 3,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2447
+    },
+    {
+      "file": "ra0003_dec0004.png",
+      "ra_index": 3,
+      "dec_index": 4,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1813
+    },
+    {
+      "file": "ra0003_dec0005.png",
+      "ra_index": 3,
+      "dec_index": 5,
+      "ra_start_deg": 90.0,
+      "ra_end_deg": 120.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 616
+    },
+    {
+      "file": "ra0004_dec0000.png",
+      "ra_index": 4,
+      "dec_index": 0,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 865
+    },
+    {
+      "file": "ra0004_dec0001.png",
+      "ra_index": 4,
+      "dec_index": 1,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2643
+    },
+    {
+      "file": "ra0004_dec0002.png",
+      "ra_index": 4,
+      "dec_index": 2,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2008
+    },
+    {
+      "file": "ra0004_dec0003.png",
+      "ra_index": 4,
+      "dec_index": 3,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 1978
+    },
+    {
+      "file": "ra0004_dec0004.png",
+      "ra_index": 4,
+      "dec_index": 4,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1758
+    },
+    {
+      "file": "ra0004_dec0005.png",
+      "ra_index": 4,
+      "dec_index": 5,
+      "ra_start_deg": 120.0,
+      "ra_end_deg": 150.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 629
+    },
+    {
+      "file": "ra0005_dec0000.png",
+      "ra_index": 5,
+      "dec_index": 0,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 1000
+    },
+    {
+      "file": "ra0005_dec0001.png",
+      "ra_index": 5,
+      "dec_index": 1,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2387
+    },
+    {
+      "file": "ra0005_dec0002.png",
+      "ra_index": 5,
+      "dec_index": 2,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 1782
+    },
+    {
+      "file": "ra0005_dec0003.png",
+      "ra_index": 5,
+      "dec_index": 3,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 1944
+    },
+    {
+      "file": "ra0005_dec0004.png",
+      "ra_index": 5,
+      "dec_index": 4,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1756
+    },
+    {
+      "file": "ra0005_dec0005.png",
+      "ra_index": 5,
+      "dec_index": 5,
+      "ra_start_deg": 150.0,
+      "ra_end_deg": 180.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 595
+    },
+    {
+      "file": "ra0006_dec0000.png",
+      "ra_index": 6,
+      "dec_index": 0,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 1026
+    },
+    {
+      "file": "ra0006_dec0001.png",
+      "ra_index": 6,
+      "dec_index": 1,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2417
+    },
+    {
+      "file": "ra0006_dec0002.png",
+      "ra_index": 6,
+      "dec_index": 2,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 1781
+    },
+    {
+      "file": "ra0006_dec0003.png",
+      "ra_index": 6,
+      "dec_index": 3,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2217
+    },
+    {
+      "file": "ra0006_dec0004.png",
+      "ra_index": 6,
+      "dec_index": 4,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1840
+    },
+    {
+      "file": "ra0006_dec0005.png",
+      "ra_index": 6,
+      "dec_index": 5,
+      "ra_start_deg": 180.0,
+      "ra_end_deg": 210.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 551
+    },
+    {
+      "file": "ra0007_dec0000.png",
+      "ra_index": 7,
+      "dec_index": 0,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 994
+    },
+    {
+      "file": "ra0007_dec0001.png",
+      "ra_index": 7,
+      "dec_index": 1,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2441
+    },
+    {
+      "file": "ra0007_dec0002.png",
+      "ra_index": 7,
+      "dec_index": 2,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2123
+    },
+    {
+      "file": "ra0007_dec0003.png",
+      "ra_index": 7,
+      "dec_index": 3,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2224
+    },
+    {
+      "file": "ra0007_dec0004.png",
+      "ra_index": 7,
+      "dec_index": 4,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1651
+    },
+    {
+      "file": "ra0007_dec0005.png",
+      "ra_index": 7,
+      "dec_index": 5,
+      "ra_start_deg": 210.0,
+      "ra_end_deg": 240.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 531
+    },
+    {
+      "file": "ra0008_dec0000.png",
+      "ra_index": 8,
+      "dec_index": 0,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 820
+    },
+    {
+      "file": "ra0008_dec0001.png",
+      "ra_index": 8,
+      "dec_index": 1,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2422
+    },
+    {
+      "file": "ra0008_dec0002.png",
+      "ra_index": 8,
+      "dec_index": 2,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2049
+    },
+    {
+      "file": "ra0008_dec0003.png",
+      "ra_index": 8,
+      "dec_index": 3,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2209
+    },
+    {
+      "file": "ra0008_dec0004.png",
+      "ra_index": 8,
+      "dec_index": 4,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 1659
+    },
+    {
+      "file": "ra0008_dec0005.png",
+      "ra_index": 8,
+      "dec_index": 5,
+      "ra_start_deg": 240.0,
+      "ra_end_deg": 270.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 558
+    },
+    {
+      "file": "ra0009_dec0000.png",
+      "ra_index": 9,
+      "dec_index": 0,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 732
+    },
+    {
+      "file": "ra0009_dec0001.png",
+      "ra_index": 9,
+      "dec_index": 1,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2225
+    },
+    {
+      "file": "ra0009_dec0002.png",
+      "ra_index": 9,
+      "dec_index": 2,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 2080
+    },
+    {
+      "file": "ra0009_dec0003.png",
+      "ra_index": 9,
+      "dec_index": 3,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2683
+    },
+    {
+      "file": "ra0009_dec0004.png",
+      "ra_index": 9,
+      "dec_index": 4,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 2002
+    },
+    {
+      "file": "ra0009_dec0005.png",
+      "ra_index": 9,
+      "dec_index": 5,
+      "ra_start_deg": 270.0,
+      "ra_end_deg": 300.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 548
+    },
+    {
+      "file": "ra0010_dec0000.png",
+      "ra_index": 10,
+      "dec_index": 0,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 732
+    },
+    {
+      "file": "ra0010_dec0001.png",
+      "ra_index": 10,
+      "dec_index": 1,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 1988
+    },
+    {
+      "file": "ra0010_dec0002.png",
+      "ra_index": 10,
+      "dec_index": 2,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 1975
+    },
+    {
+      "file": "ra0010_dec0003.png",
+      "ra_index": 10,
+      "dec_index": 3,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 2340
+    },
+    {
+      "file": "ra0010_dec0004.png",
+      "ra_index": 10,
+      "dec_index": 4,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 2440
+    },
+    {
+      "file": "ra0010_dec0005.png",
+      "ra_index": 10,
+      "dec_index": 5,
+      "ra_start_deg": 300.0,
+      "ra_end_deg": 330.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 657
+    },
+    {
+      "file": "ra0011_dec0000.png",
+      "ra_index": 11,
+      "dec_index": 0,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": -90.0,
+      "dec_end_deg": -60.0,
+      "star_count": 674
+    },
+    {
+      "file": "ra0011_dec0001.png",
+      "ra_index": 11,
+      "dec_index": 1,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": -60.0,
+      "dec_end_deg": -30.0,
+      "star_count": 2012
+    },
+    {
+      "file": "ra0011_dec0002.png",
+      "ra_index": 11,
+      "dec_index": 2,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": -30.0,
+      "dec_end_deg": 0.0,
+      "star_count": 1934
+    },
+    {
+      "file": "ra0011_dec0003.png",
+      "ra_index": 11,
+      "dec_index": 3,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": 0.0,
+      "dec_end_deg": 30.0,
+      "star_count": 1983
+    },
+    {
+      "file": "ra0011_dec0004.png",
+      "ra_index": 11,
+      "dec_index": 4,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": 30.0,
+      "dec_end_deg": 60.0,
+      "star_count": 2307
+    },
+    {
+      "file": "ra0011_dec0005.png",
+      "ra_index": 11,
+      "dec_index": 5,
+      "ra_start_deg": 330.0,
+      "ra_end_deg": 360.0,
+      "dec_start_deg": 60.0,
+      "dec_end_deg": 90.0,
+      "star_count": 790
+    }
+  ]
+}

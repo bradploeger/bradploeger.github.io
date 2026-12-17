@@ -11,6 +11,7 @@ Free tools and games that run entirely in the browser, plus description pages fo
 | NEXRAD 3D Weather Radar | [`/tools/nexrad/`](https://bradploeger.com/tools/nexrad/) | 3D viewer for NEXRAD Level II radar volumes: decodes the file in the browser and shows it as points, a ray-marched volume, or reflectivity shells (REF, VEL, SW, ZDR, PHI, RHO). Loads latest or archived scans from NOAA's public AWS bucket, a local file, or the bundled Moore, OK 2013 sample in `tools/nexrad/samples/` |
 | Airspace 3D | [`/tools/airspace/`](https://bradploeger.com/tools/airspace/) | 3D view of US airspace around any airport: Class B/C/D/E volumes and special use airspace from the FAA's open data, current TFRs, and live ADS-B traffic at true altitude. Click aircraft or volumes for details |
 | E6B Flight Computer | [`/tools/e6b/`](https://bradploeger.com/tools/e6b/) | E6B flight computer as an installable, offline web app: wind triangle, find the wind, time/speed/distance, fuel, pressure/density/true altitude, TAS and Mach (compressible, good for jets), runway wind components, climb and descent, turns, off-course, fuel weight, conversions, weight and balance, plus an interactive analog wheel (wind side and slide-rule side) with step-by-step guides. The flight sim opens it as an overlay (J) and can fill it from the aircraft |
+| Planetarium | [`/tools/planetarium/`](https://bradploeger.com/tools/planetarium/) | The sky from any place on Earth at any date and time, drawn from the Hipparcos catalog as star tiles (rendered by [star-tiles](https://github.com/bradploeger/star-tiles), colored by each star's B−V index). Sun, Moon and planets at their true position, size and phase from Astronomy Engine; constellation lines and names; a procedural treeline horizon; and solar and lunar eclipses with corona, Baily's beads and Earth's shadow. Buttons find the next eclipse visible from where you are |
 
 ## Apps
 
@@ -91,6 +92,10 @@ External libraries load from public CDNs (the grapher uses math.js 11.8.0 from c
 NEXRAD 3D Weather Radar has its scripts (Three.js, the Level II decoder) inlined in its page.
 Airspace 3D loads Three.js 0.170.0 from jsDelivr and reuses NEXRAD 3D Weather Radar's map data; its
 only moving parts outside the page are the TFR and traffic relays described above.
+Planetarium is the one tool with files beside its page: it keeps Three.js and Astronomy Engine in
+`tools/planetarium/js/` rather than loading them from a CDN, so it makes no third-party requests, and
+its star tiles live in `tools/planetarium/tiles/` (a 30° level, plus a 10° level packed nine tiles
+to a PNG atlas so a zoomed-in view fetches a handful of files instead of hundreds).
 
 ## Adding a tool or game
 

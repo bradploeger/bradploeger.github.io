@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planetarium</title>
+<meta name="description" content="A planetarium in your browser: the real sky for any date, time and place on Earth, with the Sun, Moon and planets at their true size and phase, constellation lines, and solar and lunar eclipses you can watch happen.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#060912">
+<style>
+:root{
+  --bg:rgba(10,14,26,.82); --line:rgba(150,170,230,.18); --ink:#dfe5f5; --dim:#8d97b5; --acc:#ffb067; --acc2:#8fb4ff;
+  font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);font-size:13px}
+#gl,#labels{position:fixed;inset:0;width:100%;height:100%;display:block}
+#labels{pointer-events:none}
+#gl{touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+.panel{position:fixed;background:var(--bg);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#side{top:12px;left:12px;width:300px;max-height:calc(100% - 96px);overflow:auto;padding:4px 0}
+#side.hidden{display:none}
+.hdr{padding:10px 14px 9px;border-bottom:1px solid var(--line)}
+.home{display:inline-block;color:var(--dim);text-decoration:none;font-size:11.5px;letter-spacing:.04em}
+.home:hover{color:var(--acc)}
+.hdr h1{margin:5px 0 0;font-size:16px;font-weight:600}
+.hdr h1 small{display:block;color:var(--dim);font-size:10.5px;font-weight:400;letter-spacing:.07em;text-transform:uppercase;margin-top:2px}
+#toggle{position:fixed;top:12px;left:12px;z-index:5;display:none}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:0}
+summary{cursor:pointer;padding:9px 14px;font-weight:600;letter-spacing:.02em;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--dim)}
+details[open] summary::after{content:"–"}
+.sec{padding:2px 14px 12px}
+label{display:block;color:var(--dim);font-size:11px;margin:8px 0 3px;text-transform:uppercase;letter-spacing:.06em}
+input,select,button{font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+input,select{width:100%}
+select option{background:#141a2c}
+button{cursor:pointer}
+button:hover{background:rgba(255,255,255,.12)}
+button.on{border-color:var(--acc);color:var(--acc)}
+.row{display:flex;gap:6px;align-items:center}
+.row>*{flex:1}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:6px}
+.checks label{display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink);margin:0}
+.checks input{width:auto}
+.note{color:var(--dim);font-size:11.5px;line-height:1.45;margin-top:6px}
+#ecMsg{color:var(--ink);font-size:12px;line-height:1.5;margin-top:8px}
+#bar{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:7px 9px;white-space:nowrap;max-width:calc(100% - 24px)}
+#bar button{padding:5px 9px;min-width:34px}
+#bar select{width:auto}
+#clock{padding:0 8px;line-height:1.25;text-align:center;min-width:190px}
+#clock b{font-size:14px;font-variant-numeric:tabular-nums}
+#clock span{display:block;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+#status{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:7px 14px;display:none;font-weight:600;color:var(--acc)}
+#info{top:12px;right:12px;width:260px;padding:12px 14px;display:none}
+#info h3{margin:0 0 6px;font-size:15px}
+#info table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#info td{padding:2px 0;vertical-align:top}
+#info td:first-child{color:var(--dim);width:44%}
+#info .row{margin-top:8px}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px;pointer-events:none}
+#credit{position:fixed;right:12px;bottom:12px;color:#5c6684;font-size:10.5px;text-align:right;line-height:1.4}
+#credit a{color:#7884a6}
+@media (max-width:760px){
+  #side{width:calc(100% - 24px);top:56px;max-height:calc(100% - 150px)}
+  #side.hidden{display:none}
+  #toggle{display:block}
+  #info{top:auto;bottom:70px;right:12px;left:12px;width:auto}
+  #credit{display:none}
+  #clock{min-width:0}
+  #bar .wide{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="labels"></canvas>
+<div id="loading">Loading the sky…</div>
+<button id="toggle" class="panel">☰ Controls</button>
+
+<div id="side" class="panel">
+  <header class="hdr">
+    <a class="home" href="/">← Brad's Projects</a>
+    <h1>Planetarium<small>any place, any time</small></h1>
+  </header>
+  <details open>
+    <summary>Location</summary>
+    <div class="sec">
+      <label for="city">Place</label>
+      <select id="city"></select>
+      <div class="row">
+        <div><label for="lat">Latitude</label><input id="lat" type="number" step="0.0001" min="-90" max="90"></div>
+        <div><label for="lon">Longitude</label><input id="lon" type="number" step="0.0001" min="-180" max="180"></div>
+      </div>
+      <div class="row" style="margin-top:8px"><button id="geo">Use my location</button></div>
+      <div class="note" id="tzNote"></div>
+    </div>
+  </details>
+  <details open>
+    <summary>Date and time</summary>
+    <div class="sec">
+      <label for="when">Local time at this place</label>
+      <input id="when" type="datetime-local" step="1">
+      <div class="row" style="margin-top:8px"><button id="now">Now</button><button id="sunset">Next sunset</button></div>
+    </div>
+  </details>
+  <details open>
+    <summary>Eclipses</summary>
+    <div class="sec">
+      <div class="row"><button id="nextSolar">Next solar eclipse here</button></div>
+      <div class="row" style="margin-top:6px"><button id="nextLunar">Next lunar eclipse here</button></div>
+      <label for="preset">Famous eclipses</label>
+      <select id="preset"><option value="">Choose one…</option></select>
+      <div id="ecMsg"></div>
+    </div>
+  </details>
+  <details open>
+    <summary>Show</summary>
+    <div class="sec">
+      <div class="checks">
+        <label><input type="checkbox" data-layer="constLines"> Constellations</label>
+        <label><input type="checkbox" data-layer="constNames"> Their names</label>
+        <label><input type="checkbox" data-layer="starNames"> Star names</label>
+        <label><input type="checkbox" data-layer="planets"> Planets</label>
+        <label><input type="checkbox" data-layer="planetNames"> Planet names</label>
+        <label><input type="checkbox" data-layer="atmosphere"> Atmosphere</label>
+        <label><input type="checkbox" data-layer="ground"> Ground</label>
+        <label><input type="checkbox" data-layer="refraction"> Refraction</label>
+        <label><input type="checkbox" data-layer="altaz"> Alt-az grid</label>
+        <label><input type="checkbox" data-layer="eqgrid"> RA/Dec grid</label>
+        <label><input type="checkbox" data-layer="ecliptic"> Ecliptic</label>
+        <label><input type="checkbox" data-layer="cardinals"> Compass points</label>
+      </div>
+      <div class="note">Drag to look around. Scroll or pinch to zoom. Click the Sun, Moon, a planet or a bright star for details.</div>
+    </div>
+  </details>
+</div>
+
+<div id="status" class="panel"></div>
+
+<div id="info" class="panel">
+  <h3 id="infoName"></h3>
+  <table id="infoTable"></table>
+  <div class="row"><button id="follow">Follow</button><button id="center">Center</button><button id="closeInfo">Close</button></div>
+</div>
+
+<div id="bar" class="panel">
+  <button id="bDay" class="wide" title="Back one day">−1d</button>
+  <button id="bHour" title="Back one hour">−1h</button>
+  <button id="play" title="Play or pause (space)">❚❚</button>
+  <button id="fHour" title="Forward one hour">+1h</button>
+  <button id="fDay" class="wide" title="Forward one day">+1d</button>
+  <div id="clock"><b id="clockLocal">—</b><span id="clockUtc"></span></div>
+  <select id="rate" title="Time speed">
+    <option value="-3600">−1 h/s</option>
+    <option value="-60">−1 min/s</option>
+    <option value="1" selected>Real time</option>
+    <option value="10">10×</option>
+    <option value="60">1 min/s</option>
+    <option value="300">5 min/s</option>
+    <option value="1800">30 min/s</option>
+    <option value="3600">1 h/s</option>
+    <option value="86400">1 day/s</option>
+  </select>
+</div>
+
+<div id="credit">Stars: Hipparcos (ESA) via star-tiles · Ephemeris: <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> · Constellations: <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a></div>
+
+<script src="js/astronomy.browser.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
