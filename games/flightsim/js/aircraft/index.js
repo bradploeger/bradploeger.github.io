@@ -1,33 +1,11 @@
 // The aircraft packages: each names its flight model, exterior model, cockpit (interior, panel slots, controls) and
 // the panel configurations a player can choose. Instruments come from the shared library (../instruments).
-import SR22 from './sr22.js';
 import C150 from './c150.js';
-import CJ4 from './cj4.js';
-import B38M from './b38m.js';
 import B206 from './bell206.js';
-import SR71 from './sr71.js';
-import { b38mInterior, B38M_PANEL, B38M_GLARE, B38M_CDU, B38M_SLOTS } from '../cockpit/b38m.js';
 import { b206Interior, B206_PANEL, B206_SLOTS, B206_GLASS, B206_TABLET } from '../cockpit/b206.js';
-import { sr22Interior, SR22_PANEL, SR22_STBY, SR22_KBD, SR22_SLOTS } from '../cockpit/sr22.js';
-import { cj4Interior, CJ4_PANEL, CJ4_GLARE, CJ4_SLOTS } from '../cockpit/cj4.js';
-import { sr71Interior, SR71_PANEL, SR71_SLOTS } from '../cockpit/sr71.js';
-import { sr22Model, c150Model, cj4Model, b38mModel, b206Model, sr71Model } from '../model.js';
+import { c150Model, b206Model } from '../model.js';
 
 export const AIRCRAFT = {
-  SR22: {
-    id: 'SR22', name: 'Cirrus SR22', sub: 'Piston single, side yoke', fdm: SR22, model: sr22Model,
-    bands: [[60, 110, '#e8e8e8'], [70, 176, '#3ccf6e'], [176, 205, '#e8c83a'], [205, 400, '#e5675a']],
-    cockpit: {
-      compass: { pos: [0, 0.98, -0.8] },
-      eye: SR22.eye, viewPitch: 0.18, cabin: false, interior: sr22Interior, trimColor: 0x3a3c40,
-      panel: SR22_PANEL, extraPanels: [SR22_STBY, SR22_KBD],
-      cowl: { r: 0.42, len: 1.0, y: 0.0, z: -1.95 },
-      // side yokes at both outboard corners; the pilot's left hand on the left one, the right on the power lever
-      controls: { stick: [{ pos: [-0.6, 0.22, -0.7], side: -1 }, { pos: [0.6, 0.22, -0.7], side: 1, hand: false }], throttle: { type: 'lever', pos: [-0.03, 0.03, -0.7], grip: 0xc9ccd0 },
-        pedals: [{ pos: [-0.27, -0.28, -1.15] }, { pos: [0.27, -0.28, -1.15] }] },
-    },
-    configs: [{ id: 'glass', name: 'Perspective-style glass', slots: SR22_SLOTS }],
-  },
   C150: {
     id: 'C150', name: 'Cessna 150', sub: 'Trainer, control wheel', fdm: C150, model: c150Model,
     bands: [[42, 85, '#e8e8e8'], [48, 107, '#3ccf6e'], [107, 141, '#e8c83a'], [141, 400, '#e5675a']],
@@ -54,33 +32,6 @@ export const AIRCRAFT = {
     ],
   },
 };
-// glass screens are 4:3; w is the width in metres
-const scr = (id, x, w, y = 0) => ({ id, kind: 'screen', x, y, w, h: w * 0.75 });
-AIRCRAFT.CJ4 = {
-  id: 'CJ4', name: 'Citation CJ4', sub: 'Light jet, two engines', fdm: CJ4, model: cj4Model,
-  bands: [[85, 200, '#e8e8e8'], [100, 305, '#3ccf6e'], [305, 600, '#e5675a']],
-  cockpit: {
-    compass: { pos: [0, 0.85, -6.04] },
-    eye: CJ4.eye, viewPitch: 0.13, cabin: false, interior: cj4Interior, trimColor: 0x55595f,
-    panel: CJ4_PANEL, extraPanels: [CJ4_GLARE],
-    controls: { wheel: [{ style: 'ramshorn', pos: [-0.42, 0.05, -5.95], floorY: -0.5 }, { style: 'ramshorn', pos: [0.42, 0.05, -5.95], floorY: -0.5, hand: false }],
-      throttle: { type: 'lever', count: 2, spacing: 0.065, length: 0.12, pos: [0, -0.1, -5.76], grip: 0xe8e6e0 },
-      pedals: [{ pos: [-0.42, -0.45, -6.35] }, { pos: [0.42, -0.45, -6.35] }], gearHandle: { pos: [-0.6, -0.08, -6.16] } },
-  },
-  configs: [{ id: 'glass3', name: 'Three-screen glass (Pro Line style)', slots: CJ4_SLOTS }],
-};
-AIRCRAFT.B38M = {
-  id: 'B38M', name: '737 MAX 8', sub: 'Airliner, two engines', fdm: B38M, model: b38mModel,
-  bands: [[108, 250, '#e8e8e8'], [150, 340, '#3ccf6e'], [340, 600, '#e5675a']],
-  cockpit: {
-    compass: { pos: [0, 1.06, -16.2] },
-    eye: B38M.eye, viewPitch: 0.14, cabin: false, interior: b38mInterior, trimColor: 0x5b6066,
-    panel: B38M_PANEL, extraPanels: [B38M_GLARE, B38M_CDU(-0.12), B38M_CDU(0.12)],
-    controls: { wheel: [{ pos: [-0.55, 0.28, -16.15] }, { pos: [0.55, 0.28, -16.15], hand: false }], throttle: { type: 'lever', count: 2, spacing: 0.07, length: 0.2, pos: [0, 0.15, -15.85] },
-      pedals: [{ pos: [-0.55, -0.35, -16.6] }, { pos: [0.55, -0.35, -16.6] }], gearHandle: { pos: [0.07, 0.24, -16.42] } },
-  },
-  configs: [{ id: 'glass5', name: 'Four large displays (MAX)', slots: B38M_SLOTS }],
-};
 AIRCRAFT.B206 = {
   id: 'B206', name: 'Bell 206 JetRanger', sub: 'Turbine helicopter', fdm: B206, model: b206Model,
   bands: [[0, 110, '#3ccf6e'], [110, 130, '#e8c83a'], [130, 400, '#e5675a']],
@@ -98,20 +49,5 @@ AIRCRAFT.B206 = {
     { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: { ...B206_GLASS, efb: 'glass.mfd' } },
   ],
 };
-AIRCRAFT.SR71 = {
-  id: 'SR71', name: 'SR-71', sub: 'Mach 3, 80,000 ft', fdm: SR71, model: sr71Model,
-  bands: [[150, 450, '#3ccf6e'], [450, 900, '#e5675a']],
-  cockpit: {
-    compass: { pos: [0, 1.0, -11.54] },
-    eye: SR71.eye, viewPitch: 0.24, cabin: false, interior: sr71Interior, trimColor: 0x1d2025,
-    panel: SR71_PANEL,
-    cowl: { r: 0.62, len: 5.5, y: 0.22, z: -14.6, color: 0x1c1f26 },
-    controls: { cyclic: { pos: [0, 0.05, -11.24], length: 0.4 }, throttle: { type: 'lever', count: 2, spacing: 0.04, length: 0.12, pos: [-0.36, 0.47, -11.0] }, pedals: { pos: [0, -0.1, -11.7] },
-      gearHandle: { pos: [-0.272, 0.41, -11.445] } },
-  },
-  configs: [
-    { id: 'six', name: 'Original 1960s panel', slots: SR71_SLOTS },
-    { id: 'glass', name: 'Glass retrofit', replace: { sixpack: 'glass.pfd' }, slots: SR71_SLOTS },
-  ],
-};
-export const AIRCRAFT_LIST = ['C150', 'SR22', 'CJ4', 'B38M', 'B206', 'SR71'];
+// The web sim keeps the free starter and the helicopter; the full fleet lives in the desktop app.
+export const AIRCRAFT_LIST = ['C150', 'B206'];
