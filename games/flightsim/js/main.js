@@ -26,7 +26,6 @@ import { MovingMap } from './map.js';
 import { fmtMHz } from '../../../tools/airspace/core/frequencies.js';
 import { newState, ecef } from './sim/state.js';
 import { E6BOverlay } from './e6b.js';
-import { Buildings } from './scenery/buildings.js';
 import { Airfield } from './scenery/airfield.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +40,6 @@ const camera = new THREE.PerspectiveCamera(65, 1, 0.25, 1.3e6);
 const terrain = new Terrain(scene);
 const airports = new Airports(scene, terrain);
 const airfield = new Airfield(scene, terrain, airports);
-const buildings = new Buildings(scene, terrain);
 const airspace = new Airspace(scene, terrain);
 const traffic = new Traffic(scene);
 const skies = new Skies(scene, renderer);
@@ -312,7 +310,6 @@ function handleKeys() {
       case 'KeyK': radios.muted = !radios.muted; break;
       case 'KeyI': S.overlay = !S.overlay; break;
       case 'KeyJ': e6b.toggle(); break;
-      case 'KeyU': buildings.setEnabled(!buildings.enabled); break;
       case 'KeyL': skies.stepHours(p.shift ? -1 : 1); break;
     }
   }
@@ -363,7 +360,7 @@ function frame(now) {
   clock.wx = (clock.wx || 0) + dt; if (clock.wx > 2) { clock.wx = 0; wxTick(ll); }
   clock.terr += dt; if (clock.terr > 0.2) { clock.terr = 0; terrain.update(camera.position); }
   clock.scen = (clock.scen || 0) + dt;
-  if (clock.scen > 0.5) { clock.scen = 0; const g = terrain.heightAt(camera.position.x, camera.position.z); buildings.update(camera.position, camera.position.y - (g ?? 0)); airfield.update(ac.pos.x, ac.pos.z); }
+  if (clock.scen > 0.5) { clock.scen = 0; airfield.update(ac.pos.x, ac.pos.z); }
   traffic.update(Date.now(), ac.pos, (x, z) => terrain.heightAt(x, z));
   clock.air += dt; if (clock.air > 0.5) { clock.air = 0; S.status = airspace.status(ac.pos.x, ac.pos.z, ac.pos.y, ac.vel); }
   clock.rad = (clock.rad || 0) + dt; if (clock.rad > 0.25) { clock.rad = 0; radios.update(ac.pos, runwayInUse); atc.update(); }
@@ -503,4 +500,4 @@ function buildState(ll) {
 }
 requestAnimationFrame(frame);
 // for debugging from the browser console
-window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, buildings, skies, liveWx, aloft, airspace, traffic, input, radios, map };
+window.flightsim = { S, state, atc, AIRCRAFT, scene, camera, terrain, airports, airfield, skies, liveWx, aloft, airspace, traffic, input, radios, map };

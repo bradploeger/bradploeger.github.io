@@ -1,5 +1,9 @@
 # Flight Sim (preview)
 
+**Scaled back, December 2026.** The full sim is moving to a standalone desktop app (Godot, for Steam). The web version
+now keeps only the Cessna 150 and the Bell 206 and no longer draws 3D buildings, so it runs well in a browser. The
+milestone notes below describe how it was built, including the aircraft that have since moved to the desktop app.
+
 A browser flight sim built on the Airspace 3D data (`tools/airspace/core/`): FAA airspace and TFRs, real runways,
 live ADS-B traffic and the departure field's current METAR, over streaming terrain and USGS imagery at true scale.
 Unlisted for now (`noindex`, not linked from the home page): <https://bradploeger.com/games/flightsim/>.
