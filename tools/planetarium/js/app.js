@@ -919,11 +919,12 @@ function drawLabels() {
     const v = eqToWorld(ra, dec); if (!aboveGround(v)) continue;
     const p = project(v); if (p) text(name.toUpperCase(), p[0], p[1], `rgba(150,170,235,${.55 * night})`, 10.5, 'center', 500);
   }
-  for (const [name, ra, dec, mag] of SKYDATA.stars) {
-    const v = eqToWorld(ra, dec); if (!aboveGround(v)) continue;
+  const labelMag = 1.6 + 3.0 * smooth(60, 8, S.fov);     // more names the further you zoom in
+  for (const st of SKYDATA.stars) {
+    const v = eqToWorld(st.r, st.d); if (!aboveGround(v)) continue;
     const p = project(v); if (!p) continue;
-    labelHits.push({ kind: 'star', name, ra, dec, mag, x: p[0], y: p[1] });
-    if (L.starNames && (mag < 1.6 || S.fov < 50)) text(name, p[0] + 6 * dpr, p[1] - 5 * dpr, `rgba(220,225,240,${.7 * night})`, 11);
+    labelHits.push({ kind: 'star', name: st.n, star: st, x: p[0], y: p[1] });
+    if (L.starNames && st.m < labelMag) text(st.n, p[0] + 6 * dpr, p[1] - 5 * dpr, `rgba(220,225,240,${.7 * night})`, 11);
   }
   if (L.planets) PLANETS.forEach(([name], i) => {
     const b = SKY.bodies[name]; if (!aboveGround(b.vec)) return;
@@ -953,7 +954,7 @@ function drawLabels() {
 function selectedVec() {
   const s = S.selected; if (!s) return null;
   if (s.kind === 'body') return SKY.bodies[s.name]?.vec || null;
-  return eqToWorld(s.ra, s.dec);
+  return eqToWorld(s.star.r, s.star.d);
 }
 
 // ------------------------------------------------------------------ info panel, status, clock
@@ -962,6 +963,69 @@ function fmtDec(d) { const s = d < 0 ? '−' : '+', a = Math.abs(d), dd = Math.f
 function phaseName(a) {
   const n = ['New Moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full Moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
   return n[Math.round(a / 45) % 8];
+}
+// Bolometric correction against temperature, interpolated from the standard run of values.
+const BC_T = [3000, 3500, 4000, 4500, 5000, 5500, 6000, 7000, 8000, 10000, 15000, 20000, 30000, 40000];
+const BC_V = [-2.70, -1.90, -1.20, -0.70, -0.35, -0.15, -0.05, 0.00, -0.08, -0.30, -1.20, -1.95, -3.00, -3.90];
+function bolCorrection(T) {
+  if (T <= BC_T[0]) return BC_V[0];
+  for (let i = 1; i < BC_T.length; i++) if (T <= BC_T[i]) {
+    const f = (T - BC_T[i - 1]) / (BC_T[i] - BC_T[i - 1]);
+    return BC_V[i - 1] + f * (BC_V[i] - BC_V[i - 1]);
+  }
+  return BC_V[BC_V.length - 1];
+}
+// Distance from parallax; luminosity and radius from that plus the star's colour.
+function starPhysics(st) {
+  const o = {};
+  if (st.p > 0) { o.pc = 1000 / st.p; o.ly = o.pc * 3.261564; o.M = st.m + 5 - 5 * Math.log10(o.pc); }
+  o.T = tempFromSpectrum(st.s);
+  if (!o.T && typeof st.b === 'number') {
+    const bv = clamp(st.b, -0.4, 2.0);
+    o.T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+  }
+  // A Wolf-Rayet star or a blended pair breaks every assumption below, so leave them alone.
+  o.exotic = /^W/.test(st.s || '') || /\+/.test(st.s || '');
+  if (o.exotic) o.T = null;
+  if (o.M !== undefined && o.T) {
+    o.L = Math.pow(10, (4.74 - (o.M + bolCorrection(o.T))) / 2.5);
+    o.R = Math.sqrt(o.L) * Math.pow(5772 / o.T, 2);
+  }
+  return o;
+}
+const SP_INDEX = [0, 5, 10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 55, 60, 62, 65, 70];
+const SP_TEFF  = [45000, 41000, 30000, 20900, 15200, 11400, 9700, 8080, 7220, 6510, 5920, 5660, 5280, 4410, 3850, 3560, 3200, 2400];
+const SP_LETTER = { O: 0, B: 10, A: 20, F: 30, G: 40, K: 50, M: 60 };
+function tempFromSpectrum(sp) {
+  const m = /^([OBAFGKM])([0-9](?:\.[0-9])?)?/.exec(sp || '');
+  if (!m) return null;
+  const idx = SP_LETTER[m[1]] + (m[2] ? parseFloat(m[2]) : 5);
+  if (idx <= SP_INDEX[0]) return SP_TEFF[0];
+  for (let i = 1; i < SP_INDEX.length; i++) if (idx <= SP_INDEX[i]) {
+    const f = (idx - SP_INDEX[i - 1]) / (SP_INDEX[i] - SP_INDEX[i - 1]);
+    return SP_TEFF[i - 1] + f * (SP_TEFF[i] - SP_TEFF[i - 1]);
+  }
+  return SP_TEFF[SP_TEFF.length - 1];
+}
+const SP_COLOR = { O: 'blue', B: 'blue-white', A: 'white', F: 'yellow-white', G: 'yellow', K: 'orange', M: 'red' };
+const SP_CLASS = { I: 'supergiant', II: 'bright giant', III: 'giant', IV: 'subgiant', V: 'main-sequence star', VI: 'subdwarf' };
+function plainSpectrum(sp) {
+  if (!sp) return '';
+  if (/^W/.test(sp)) return 'Wolf–Rayet star' + (/\+\s*O/.test(sp) ? ' with a hot blue companion' : '');
+  const m = /^([OBAFGKM])[0-9.]*\s*(VI|IV|III|II|V|I)?/.exec(sp);
+  if (!m) return '';
+  const col = SP_COLOR[m[1]];
+  const cls = m[2] ? SP_CLASS[m[2]] : null;
+  if (!cls) return col + ' star';
+  return cls === 'main-sequence star' ? `${col} main-sequence star` : `${col} ${cls}`;
+}
+function fmtCount(x) {
+  if (x >= 1000) return Number(x.toPrecision(2)).toLocaleString();
+  if (x >= 100) return x.toFixed(0);
+  if (x >= 10) return x.toFixed(1);
+  if (x >= 1) return x.toFixed(2);
+  if (x >= 0.01) return x.toFixed(3);
+  return x.toPrecision(2);
 }
 let infoT = 0, riseCache = {};
 function riseSet(name) {
@@ -974,6 +1038,7 @@ function riseSet(name) {
   const v = { rise: pick(r), set: pick(s) };
   riseCache = { key, v }; return v;
 }
+function infoRow(k, v) { return `<tr><td>${k}</td><td>${v}</td></tr>`; }
 function updateInfo(force) {
   const s = S.selected, box = $('info');
   if (!s) { box.style.display = 'none'; return; }
@@ -983,29 +1048,66 @@ function updateInfo(force) {
   $('infoName').textContent = s.name;
   $('follow').classList.toggle('on', S.follow === s.name);
   const rows = [];
+  let sub = '', est = '', lore = SKYDATA.lore?.[s.name] || '';
+
   if (s.kind === 'body') {
-    const b = SKY.bodies[s.name];
-    rows.push(['Altitude', `${b.alt.toFixed(2)}°`], ['Azimuth', `${b.az.toFixed(2)}°`], ['RA (of date)', fmtRA(b.ra * 15)], ['Dec (of date)', fmtDec(b.dec)]);
+    const b = SKY.bodies[s.name], d = SKYDATA.bodies?.[s.name] || {};
+    sub = s.name === 'Sun' ? 'The star we orbit' : s.name === 'Moon' ? 'Earth\u2019s moon' : 'Planet';
+    rows.push(['Altitude', `${b.alt.toFixed(2)}\u00b0`], ['Azimuth', `${b.az.toFixed(2)}\u00b0`]);
     if (s.name === 'Moon') {
-      rows.push(['Distance', `${Math.round(b.distAU * KM_PER_AU).toLocaleString()} km`], ['Apparent size', `${(b.radius * 2 * R2D * 60).toFixed(2)}′`],
-        ['Phase', phaseName(SKY.moonPhase)], ['Illuminated', `${((SKY.moonFrac || 0) * 100).toFixed(1)}%`]);
-      if (SKY.lunar) rows.push(['Earth’s shadow', SKY.lunar === 'total' ? 'Totally eclipsed' : SKY.lunar === 'partial' ? 'Partly in the umbra' : 'In the penumbra']);
+      rows.push(['Distance now', `${Math.round(b.distAU * KM_PER_AU).toLocaleString()} km`],
+        ['Apparent size', `${(b.radius * 2 * R2D * 60).toFixed(2)}\u2032`],
+        ['Phase', phaseName(SKY.moonPhase)], ['Lit', `${((SKY.moonFrac || 0) * 100).toFixed(1)}%`]);
+      if (SKY.lunar) rows.push(['Earth\u2019s shadow', SKY.lunar === 'total' ? 'Totally eclipsed' : SKY.lunar === 'partial' ? 'Partly in the umbra' : 'In the penumbra']);
     } else if (s.name === 'Sun') {
-      rows.push(['Distance', `${b.distAU.toFixed(5)} AU`], ['Apparent size', `${(b.radius * 2 * R2D * 60).toFixed(2)}′`]);
+      rows.push(['Distance now', `${b.distAU.toFixed(5)} AU`],
+        ['', `${Number((b.distAU * KM_PER_AU).toPrecision(5)).toLocaleString()} km`],
+        ['Apparent size', `${(b.radius * 2 * R2D * 60).toFixed(2)}\u2032`]);
       if (SKY.obsc > 0) rows.push(['Covered by Moon', `${(SKY.obsc * 100).toFixed(2)}%`]);
     } else {
-      rows.push(['Distance', `${b.distAU.toFixed(3)} AU`], ['Magnitude', (SKY.mags[s.name] ?? 0).toFixed(2)], ['Apparent size', `${(b.radius * 2 * R2D * 3600).toFixed(1)}″`]);
+      rows.push(['Distance now', `${b.distAU.toFixed(3)} AU`],
+        ['', `${Number((b.distAU * KM_PER_AU).toPrecision(4)).toLocaleString()} km`],
+        ['Magnitude', (SKY.mags[s.name] ?? 0).toFixed(2)],
+        ['Apparent size', `${(b.radius * 2 * R2D * 3600).toFixed(1)}\u2033`]);
     }
+    if (d.rkm) rows.push(['Diameter', `${Math.round(d.rkm * 2).toLocaleString()} km`,
+      s.name === 'Sun' ? '' : `(${(d.rkm / 6371).toFixed(2)}\u00d7 Earth)`]);
+    if (d.rot) rows.push(['Turns once in', d.rot]);
+    if (d.per) rows.push([s.name === 'Moon' ? 'Orbit' : 'Year', d.per]);
     if (s.name === 'Sun' || s.name === 'Moon') {
       const rs = riseSet(s.name);
       if (rs.rise) rows.push(['Rises', fmtLocal(rs.rise, false, false)]);
       if (rs.set) rows.push(['Sets', fmtLocal(rs.set, false, false)]);
     }
+    if (d.lore) lore = d.lore;
   } else {
-    const v = eqToWorld(s.ra, s.dec), aa = vecAzAlt(v);
-    rows.push(['Magnitude', s.mag.toFixed(2)], ['Altitude', `${aa.alt.toFixed(2)}°`], ['Azimuth', `${aa.az.toFixed(2)}°`], ['RA (J2000)', fmtRA(s.ra)], ['Dec (J2000)', fmtDec(s.dec)]);
+    const st = s.star, ph = starPhysics(st), v = eqToWorld(st.r, st.d), aa = vecAzAlt(v);
+    const bits = [];
+    if (st.g && st.cg) bits.push(`${st.g} ${st.cg}`); else if (st.c) bits.push(st.c);
+    const plain = plainSpectrum(st.s);
+    if (plain) bits.push(plain);
+    sub = bits.join(' \u00b7 ');
+    if (st.a) rows.push(['Also called', st.a]);
+    rows.push(['Brightness', `magnitude ${st.m.toFixed(2)}`]);
+    if (ph.ly) {
+      rows.push(['Distance', ph.ly < 100 ? `${ph.ly.toFixed(1)} light years` : `${Math.round(ph.ly).toLocaleString()} light years`]);
+      rows.push(['Absolute magnitude', ph.M.toFixed(2)]);
+    }
+    if (ph.L) rows.push(['Light output', `${fmtCount(ph.L)}\u00d7 the Sun`]);
+    if (ph.R) rows.push(['Size', `${fmtCount(ph.R)}\u00d7 the Sun across`]);
+    if (ph.T) rows.push(['Surface', `about ${(Math.round(ph.T / 10) * 10).toLocaleString()} K`]);
+    if (st.s) rows.push(['Spectral type', st.s]);
+    rows.push(['Altitude', `${aa.alt.toFixed(2)}\u00b0`], ['Azimuth', `${aa.az.toFixed(2)}\u00b0`],
+      ['RA (J2000)', fmtRA(st.r)], ['Dec (J2000)', fmtDec(st.d)], ['Catalogue', `HIP ${st.h}`]);
+    if (ph.ly) est = 'Absolute magnitude is how bright the star would look from 32.6 light years away, and distance comes from the star\u2019s measured parallax.'
+      + (ph.L ? ' Light output, size and surface temperature follow from that and its spectrum, so treat those three as good estimates rather than measurements \u2014 they drift furthest for the most distant stars.' : '');
   }
-  $('infoTable').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+  $('infoSub').textContent = sub;
+  $('infoTable').innerHTML = rows.map(([k, v, extra]) => infoRow(k, extra ? `${v} <span style="color:var(--dim)">${extra}</span>` : v)).join('');
+  $('infoEst').textContent = est;
+  $('infoEst').style.display = est ? 'block' : 'none';
+  $('infoLore').textContent = lore;
+  $('infoLore').style.display = lore ? 'block' : 'none';
 }
 let lastClock = 0;
 function updateClock(force) {
@@ -1090,7 +1192,7 @@ function pick(cx, cy) {
     if (h.kind === 'body') d -= 4 * dpr;
     if (d < bd) { bd = d; best = h; }
   }
-  S.selected = best ? (best.kind === 'body' ? { kind: 'body', name: best.name } : { kind: 'star', name: best.name, ra: best.ra, dec: best.dec, mag: best.mag }) : null;
+  S.selected = best ? (best.kind === 'body' ? { kind: 'body', name: best.name } : { kind: 'star', name: best.name, star: best.star }) : null;
   if (!best) S.follow = null;
   updateInfo(true);
 }
@@ -1255,6 +1357,6 @@ async function init() {
   for (const d of TILE_LEVELS.slice(1)) loadLevel(d, false);
   setTimeout(() => { $('loading').style.display = 'none'; }, 8000);
   requestAnimationFrame(frame);
-  window.__planetarium = { S, SKY, setLocation, findSolar, findLunar, refreshNow, renderer, scene, camera, levels };
+  window.__planetarium = { S, SKY, SKYDATA, hits: () => labelHits, setLocation, findSolar, findLunar, refreshNow, renderer, scene, camera, levels };
 }
 init();
