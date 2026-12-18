@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Planetarium</title>
-<meta name="description" content="A planetarium in your browser: the real sky for any date, time and place on Earth, with the Sun, Moon and planets at their true size and phase, constellation lines, and solar and lunar eclipses you can watch happen.">
+<meta name="description" content="A planetarium in your browser: the real sky for any date, time and place on Earth, with the Sun, Moon and planets at their true size and phase, constellation lines, solar and lunar eclipses, and the historic supernovae of 1006 and 1054.">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#060912">
 <style>
@@ -57,7 +57,7 @@ button.on{border-color:var(--acc);color:var(--acc)}
 #info{top:12px;right:12px;width:290px;max-height:calc(100% - 96px);overflow:auto;padding:12px 14px;display:none}
 #info h3{margin:0 0 2px;font-size:16px}
 #info .sub{margin:0 0 8px;color:var(--dim);font-size:11.5px;letter-spacing:.03em}
-#info .lore{margin:9px 0 0;font-size:12.5px;line-height:1.5;color:#cfd7ec;border-top:1px solid var(--line);padding-top:9px}
+#info .lore{margin:9px 0 0;font-size:12.5px;line-height:1.5;color:#cfd7ec;border-top:1px solid var(--line);padding-top:9px;white-space:pre-line}
 #info .lore em{color:var(--acc);font-style:normal}
 #info .est{margin:6px 0 0;color:var(--dim);font-size:10.5px;line-height:1.4}
 #info table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -111,12 +111,15 @@ button.on{border-color:var(--acc);color:var(--acc)}
     </div>
   </details>
   <details open>
-    <summary>Eclipses</summary>
+    <summary>Eclipses and events</summary>
     <div class="sec">
       <div class="row"><button id="nextSolar">Next solar eclipse here</button></div>
       <div class="row" style="margin-top:6px"><button id="nextLunar">Next lunar eclipse here</button></div>
       <label for="preset">Famous eclipses</label>
       <select id="preset"><option value="">Choose one…</option></select>
+      <label>Historic supernovae</label>
+      <div class="row"><button id="sn1054">Guest star of 1054</button></div>
+      <div class="row" style="margin-top:6px"><button id="sn1006">Guest star of 1006</button></div>
       <div id="ecMsg"></div>
     </div>
   </details>
@@ -170,6 +173,7 @@ button.on{border-color:var(--acc);color:var(--acc)}
     <option value="1800">30 min/s</option>
     <option value="3600">1 h/s</option>
     <option value="86400">1 day/s</option>
+    <option value="604800">1 week/s</option>
   </select>
 </div>
 

@@ -53,6 +53,58 @@ const PRESETS = [
   { name: 'Total lunar · Mar 14 2025 · Chicago, IL', kind: 'lunar', date: '2025-03-12', lat: 41.8781, lon: -87.6298 },
   { name: 'Total lunar · Mar 3 2026 · Los Angeles, CA', kind: 'lunar', date: '2026-03-01', lat: 34.0522, lon: -118.2437 },
 ];
+// Two historic supernovae, placed at the positions of the remnants they left and timed from the
+// chronicles. Peak brightness and the shape of the fade are estimates; the dates are not.
+// Dates are given in the proleptic Gregorian calendar, six days ahead of the Julian dates the
+// chroniclers themselves wrote.
+const NOVAE = [
+  {
+    id: 'sn1054', name: 'SN 1054', where: 'Taurus', remnant: 'the Crab Nebula and its pulsar',
+    ra: 83.6331, dec: 22.0145, dist: '6,500 light years',
+    start: Date.UTC(1054, 6, 10), startLabel: '10 July 1054 (4 July in the Julian calendar)',
+    endLabel: 'April 1056', peak: -6, rise: 2,
+    curve: [[0, -6], [23, -4], [653, 6], [900, 8.6]], visibleDays: 653,
+    sub: 'Guest star of 1054 · Taurus',
+    dayNote: ' — which is how China saw it, in broad daylight.',
+    facts: [['Peak brightness', 'about magnitude −6, several times brighter than Venus'],
+            ['Seen in daylight', '23 days'], ['Seen at night', '653 days, into April 1056'],
+            ['Distance', '6,500 light years'], ['Left behind', 'the Crab Nebula and its pulsar']],
+    lore: 'Court astronomers of Song China logged a “guest star” beside Zeta Tauri on 4 July 1054, '
+        + 'recorded that it shone in broad daylight for 23 days, and went on watching it at night until '
+        + 'April 1056 — 653 days in all. Japanese chroniclers noted it too. Their records are precise '
+        + 'enough that astronomers later matched the spot to the Crab Nebula, and the star that blew up '
+        + 'is still there at the centre, spinning thirty times a second.\n\n'
+        + 'Western Europe left nothing that scholars can confirm. Candidates keep surfacing — Irish annals, '
+        + 'Balkan tombstones, a Byzantine coin — and none has held up. The one account from the Islamic '
+        + 'world, by the physician Ibn Butlan, is disputed on both its date and its place. The light fell on '
+        + 'everyone; one civilisation kept people whose paid job was to watch the sky and write down what '
+        + 'changed. The dark in “Dark Ages” describes the record, not the sky.\n\n'
+        + 'The silence is stranger than it looks, though. Latin Christendom did write down the brighter '
+        + 'supernova of 1006, 48 years earlier: monks at Saint Gall, in what is now Switzerland, left the '
+        + 'most northerly account of it, and Italian chroniclers logged it too. Whatever happened in 1054, '
+        + 'it was not that Western Europe had stopped looking up.',
+  },
+  {
+    id: 'sn1006', name: 'SN 1006', where: 'Lupus', remnant: 'a shell of expanding gas, still visible in X-rays',
+    ra: 225.5917, dec: -41.9417, dist: '7,200 light years',
+    start: Date.UTC(1006, 4, 7), startLabel: '7 May 1006 (1 May in the Julian calendar)',
+    endLabel: 'about three years later', peak: -7.5, rise: 3,
+    curve: [[0, -7.5], [30, -5], [1095, 6], [1300, 8.5]], visibleDays: 1095,
+    sub: 'Guest star of 1006 · Lupus',
+    dayNote: ', low in the south, where Ali ibn Ridwan reported it from Egypt.',
+    facts: [['Peak brightness', 'about magnitude −7.5, the brightest star ever recorded'],
+            ['Compared to', 'roughly sixteen times Venus at its best'],
+            ['Seen at night', 'on and off for about three years, some 1,100 nights'],
+            ['Distance', '7,200 light years'], ['Left behind', 'an expanding shell, bright in X-rays']],
+    lore: 'The brightest stellar event in recorded history. The Egyptian astrologer Ali ibn Ridwan wrote '
+        + 'that it stood two and a half to three times the size of Venus and shed light like a quarter of '
+        + 'the Moon; modern estimates put it near magnitude −7.5, bright enough to throw shadows at night. '
+        + 'It sat low in the south, which is where ibn Ridwan reported it.\n\n'
+        + 'This one the whole world wrote down. Records survive from China, Japan, Iraq, Egypt, Italy and '
+        + 'Switzerland, where the monks of Saint Gall left the most northerly account of it. Latin Christendom '
+        + 'watched this one and wrote it down, which makes the silence of 1054 harder to explain, not easier.',
+  },
+];
 const PLANETS = [
   ['Mercury', [0.75, 0.70, 0.62], 2439.7], ['Venus', [1.0, 0.96, 0.85], 6051.8], ['Mars', [1.0, 0.55, 0.35], 3389.5],
   ['Jupiter', [1.0, 0.92, 0.80], 69911], ['Saturn', [1.0, 0.88, 0.62], 58232], ['Uranus', [0.70, 0.92, 1.0], 25362],
@@ -453,6 +505,34 @@ const bead = billboard(`
     float spike = exp(-abs(vP.x)*60.) * exp(-abs(vP.y)*5.) + exp(-abs(vP.y)*60.) * exp(-abs(vP.x)*5.);
     gl_FragColor = vec4(vec3(1., .97, .92) * (I + spike * .35) * uI, 1.); }`, { uI: { value: 0 } }, 12);
 
+// A supernova's brightness over time, interpolated through the milestones the chronicles fix.
+function novaMag(n, ms) {
+  const t = (ms - n.start) / 86400000;
+  if (t < -n.rise) return null;
+  if (t < 0) return n.peak + (-t / n.rise) * 9;            // climbing into view
+  const c = n.curve;
+  if (t > c[c.length - 1][0]) return null;                  // gone for good
+  for (let i = 1; i < c.length; i++) if (t <= c[i][0]) {
+    const f = (t - c[i - 1][0]) / (c[i][0] - c[i - 1][0]);
+    return c[i - 1][1] + f * (c[i][1] - c[i - 1][1]);
+  }
+  return null;
+}
+const NOVA_K = 3;
+const novaMeshes = NOVAE.map(() => {
+  const m = billboard(`
+    uniform float uI; varying vec2 vP;
+    void main(){
+      float r = length(vP);
+      float core = exp(-r*r*11.) * 1.7;
+      float halo = .05 / (r*r*16. + 1.) * smoothstep(1., .12, r);
+      float sp = exp(-abs(vP.x)*13.) * exp(-abs(vP.y)*2.2) + exp(-abs(vP.y)*13.) * exp(-abs(vP.x)*2.2);
+      gl_FragColor = vec4(vec3(1., .95, .90) * ((core + halo + sp * .22) * uI), 1.);
+    }`, { uI: { value: 0 } }, 7);
+  m.visible = false;
+  return m;
+});
+
 // ------------------------------------------------------------------ Moon and planet disks
 function moonTexture() {
   const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -782,6 +862,7 @@ function computeSky() {
   SKY.obsc = overlapFraction(sun.radius, moon.radius, sep);
   SKY.kind = SKY.obsc <= 0 ? '' : (sep <= moon.radius - sun.radius ? 'total' : (sep <= sun.radius - moon.radius ? 'annular' : 'partial'));
   const ls = lunarShadow(moonT, sunT); SKY.lunar = ls.kind; SKY.moonShadowF = ls.f;
+  SKY.novae = NOVAE.map((n) => ({ n, mag: novaMag(n, S.t) }));
   SKY.time = time; SKY.obs = obs;
 }
 
@@ -877,6 +958,23 @@ function updateScene() {
     }
   });
   ptGeo.attributes.position.needsUpdate = ptGeo.attributes.size.needsUpdate = ptGeo.attributes.color.needsUpdate = true;
+  // Historic supernovae, drawn at the position of the remnant they left behind
+  SKY.novae.forEach((nv, i) => {
+    const m = novaMeshes[i];
+    nv.vec = null;
+    if (nv.mag === null) { m.visible = false; return; }
+    const v = eqToWorld(nv.n.ra, nv.n.dec);
+    const aa = vecAzAlt(v);
+    nv.vec = v; nv.alt = aa.alt; nv.az = aa.az;
+    const ext = atm ? clamp(Math.pow(10, -.4 * .28 * (1 / Math.sin(Math.max(aa.alt, .5) * D2R) - 1)), 0, 1) : 1;
+    const vis = smooth(limMag + .5, limMag - 1.5, nv.mag);
+    const half = NOVA_K * clamp(4 + (1.5 - nv.mag) * 3, 3, 42) * dpr / ppr;
+    m.position.copy(v).multiplyScalar(PLANET_R);
+    m.quaternion.copy(camera.quaternion);
+    m.scale.setScalar(PLANET_R * half);
+    m.material.uniforms.uI.value = vis * ext * (1 + Math.max(0, -nv.mag) * .12);
+    m.visible = vis > .02 && (!L.ground || v.y > -0.004);
+  });
   // ground light
   const gl = L.ground;
   band.visible = groundCap.visible = gl;
@@ -933,6 +1031,12 @@ function drawLabels() {
     const vis = ptGeo.attributes.color.array[i * 3] > .02 || planetMeshes[i].visible;
     if (L.planetNames && vis) text(name, p[0] + 8 * dpr, p[1] - 6 * dpr, 'rgba(255,205,150,.9)', 12, 'left', 600);
   });
+  for (const nv of SKY.novae || []) {
+    if (nv.mag === null || !nv.vec || !aboveGround(nv.vec)) continue;
+    const p = project(nv.vec); if (!p) continue;
+    labelHits.push({ kind: 'nova', name: nv.n.name, nova: nv.n, x: p[0], y: p[1] });
+    if (L.planetNames) text(nv.n.name, p[0] + 11 * dpr, p[1] - 9 * dpr, 'rgba(255,228,190,.95)', 12.5, 'left', 600);
+  }
   const sunMoonClose = SKY.sep < SKY.sun.radius + SKY.moon.radius + 30 / pxPerRad();
   for (const name of ['Sun', 'Moon']) {
     const b = SKY.bodies[name]; if (!aboveGround(b.vec)) continue;
@@ -954,6 +1058,7 @@ function drawLabels() {
 function selectedVec() {
   const s = S.selected; if (!s) return null;
   if (s.kind === 'body') return SKY.bodies[s.name]?.vec || null;
+  if (s.kind === 'nova') return eqToWorld(s.nova.ra, s.nova.dec);
   return eqToWorld(s.star.r, s.star.d);
 }
 
@@ -1080,6 +1185,21 @@ function updateInfo(force) {
       if (rs.set) rows.push(['Sets', fmtLocal(rs.set, false, false)]);
     }
     if (d.lore) lore = d.lore;
+  } else if (s.kind === 'nova') {
+    const n = s.nova, nv = (SKY.novae || []).find((x) => x.n.id === n.id);
+    sub = n.sub;
+    const days = Math.floor((S.t - n.start) / 86400000);
+    if (!nv || nv.mag === null) {
+      rows.push(['Right now', days < 0 ? 'Has not appeared yet' : 'Faded from view']);
+    } else {
+      rows.push(['Brightness now', `magnitude ${nv.mag.toFixed(1)}`],
+        ['Day', days < 0 ? 'not yet seen' : `${days} of ${n.visibleDays} it stayed visible`]);
+      if (nv.vec) rows.push(['Altitude', `${nv.alt.toFixed(2)}\u00b0`], ['Azimuth', `${nv.az.toFixed(2)}\u00b0`]);
+    }
+    rows.push(['First seen', n.startLabel], ['Last seen', n.endLabel], ...n.facts,
+      ['RA (J2000)', fmtRA(n.ra)], ['Dec (J2000)', fmtDec(n.dec)]);
+    est = 'The dates come from the chronicles. Peak brightness and the shape of the fade are modern estimates, so the magnitude shown is indicative rather than measured.';
+    lore = n.lore;
   } else {
     const st = s.star, ph = starPhysics(st), v = eqToWorld(st.r, st.d), aa = vecAzAlt(v);
     const bits = [];
@@ -1192,7 +1312,10 @@ function pick(cx, cy) {
     if (h.kind === 'body') d -= 4 * dpr;
     if (d < bd) { bd = d; best = h; }
   }
-  S.selected = best ? (best.kind === 'body' ? { kind: 'body', name: best.name } : { kind: 'star', name: best.name, star: best.star }) : null;
+  S.selected = !best ? null
+    : best.kind === 'body' ? { kind: 'body', name: best.name }
+    : best.kind === 'nova' ? { kind: 'nova', name: best.name, nova: best.nova }
+    : { kind: 'star', name: best.name, star: best.star };
   if (!best) S.follow = null;
   updateInfo(true);
 }
@@ -1291,6 +1414,36 @@ function findLunar(fromMs) {
   $('ecMsg').innerHTML = msg;
   refreshNow();
 }
+// Jump to a supernova, at the first moment it stands well up in a dark sky.
+function showNova(id) {
+  const n = NOVAE.find((x) => x.id === id);
+  const obs = new A.Observer(S.lat, S.lon, 0);
+  A.DefineStar('Star1', n.ra / 15, n.dec, 1000);
+  let best = null, highest = null;
+  for (let min = 0; min < 6 * 24 * 60; min += 15) {
+    const ms = n.start + min * 60000, time = A.MakeTime(new Date(ms));
+    const eq = A.Equator('Star1', time, obs, true, true);
+    const alt = A.Horizon(time, obs, eq.ra, eq.dec, 'normal').altitude;
+    if (!highest || alt > highest.alt) highest = { ms, alt };
+    const sunEq = A.Equator('Sun', time, obs, true, true);
+    const sunAlt = A.Horizon(time, obs, sunEq.ra, sunEq.dec, 'normal').altitude;
+    if (alt > 22 && sunAlt < -10 && (!best || alt > best.alt)) best = { ms, alt };
+  }
+  const pick = best || highest;
+  S.t = pick ? pick.ms : n.start;
+  S.selected = { kind: 'nova', name: n.name, nova: n };
+  S.follow = n.name; S.fov = 45;
+  setRate(3600); setPlaying(true);
+  let where;
+  if (!pick || pick.alt < 5) where = `From here it barely clears the horizon \u2014 try a place further ${n.dec < 0 ? 'south' : 'north'}.`;
+  else if (best) where = `Shown from your location as it stood ${pick.alt.toFixed(0)}\u00b0 up in a dark sky.`;
+  else where = `In its first days it never stood high here after dark, so this is it ${pick.alt.toFixed(0)}\u00b0 up in daylight${n.dayNote}`;
+  $('ecMsg').innerHTML = `<b>${n.name}</b>, first seen ${n.startLabel}.<br>${where}`
+    + `<br><span class="note">Running at 1 hour a second. Switch to 1 day/s or 1 week/s to watch it fade over ${n.visibleDays} days.</span>`;
+  refreshNow();
+}
+$('sn1054').onclick = () => showNova('sn1054');
+$('sn1006').onclick = () => showNova('sn1006');
 $('nextSolar').onclick = () => findSolar(S.t + 3600e3);
 $('nextLunar').onclick = () => findLunar(S.t + 3600e3);
 for (const p of PRESETS) { const o = document.createElement('option'); o.value = p.name; o.textContent = p.name; $('preset').appendChild(o); }
