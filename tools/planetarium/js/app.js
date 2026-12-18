@@ -81,7 +81,8 @@ const NOVAE = [
         + 'changed. The dark in “Dark Ages” describes the record, not the sky.\n\n'
         + 'The silence is stranger than it looks, though. Latin Christendom did write down the brighter '
         + 'supernova of 1006, 48 years earlier: monks at Saint Gall, in what is now Switzerland, left the '
-        + 'most northerly account of it, and Italian chroniclers logged it too. Whatever happened in 1054, '
+        + 'fullest account of it, annalists at Liege and Lobbes logged it in the Low Countries, and Italian '
+        + 'chroniclers noted it as well. Whatever happened in 1054, '
         + 'it was not that Western Europe had stopped looking up.',
   },
   {
@@ -100,8 +101,9 @@ const NOVAE = [
         + 'that it stood two and a half to three times the size of Venus and shed light like a quarter of '
         + 'the Moon; modern estimates put it near magnitude −7.5, bright enough to throw shadows at night. '
         + 'It sat low in the south, which is where ibn Ridwan reported it.\n\n'
-        + 'This one the whole world wrote down. Records survive from China, Japan, Iraq, Egypt, Italy and '
-        + 'Switzerland, where the monks of Saint Gall left the most northerly account of it. Latin Christendom '
+        + 'This one the whole world wrote down. Some thirty records survive, from China, Japan, Korea, Iraq, '
+        + 'Egypt, Italy, the Low Countries and Switzerland, where the monks of Saint Gall left the fullest '
+        + 'European account of it. Latin Christendom '
         + 'watched this one and wrote it down, which makes the silence of 1054 harder to explain, not easier.',
   },
 ];
