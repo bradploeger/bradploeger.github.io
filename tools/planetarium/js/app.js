@@ -413,6 +413,7 @@ const gridMat = lineMaterial([0.35, 0.55, 0.75], 0.35);
 const eclMat = lineMaterial([0.95, 0.7, 0.35], 0.5);
 const altazMat = lineMaterial([0.4, 0.75, 0.5], 0.35, false);
 let constLines, eqGrid, eclLine, altazGrid, SKYDATA = { lines: [], names: [], stars: [] };
+let SAY = {};
 function buildLines() {
   const c = [];
   for (const seg of SKYDATA.lines) for (let i = 1; i < seg.length; i++) greatCircle(eqVec(...seg[i - 1]), eqVec(...seg[i]), c);
@@ -1146,6 +1147,60 @@ function riseSet(name) {
   riseCache = { key, v }; return v;
 }
 function infoRow(k, v) { return `<tr><td>${k}</td><td>${v}</td></tr>`; }
+/* Pronunciation. Each clip is a small mp3 rendered from Brad's own Piper voice
+   and served from this origin, so nothing is spoken by a third party and the
+   whole thing still works offline. If a clip is missing the browser's own
+   speech is asked to read the respelling instead, which is why the respelling
+   is written the way it is said. */
+const saySlug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+let sayBlob = null, sayWanted = null, sayAudio = null;
+
+/* All 207 clips sit end to end in one file. Concatenated MP3 frames stay
+   valid, so a clip is just a byte range of it; the sprite is fetched once,
+   on the first click, and every clip after that plays with no network. */
+function saySprite() {
+  if (!sayBlob) {
+    sayBlob = fetch('audio/say.mp3').then(r => {
+      if (!r.ok) throw new Error(r.status);
+      return r.arrayBuffer();
+    });
+  }
+  return sayBlob;
+}
+
+function sayFallback(slug) {       // no sprite: let the browser read it aloud
+  try {
+    const u = new SpeechSynthesisUtterance(SAY[slug].s.toLowerCase().replace(/-/g, ' '));
+    u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+  } catch (e) { /* no speech either; the respelling is still on screen */ }
+}
+
+function speakName(name) {
+  const slug = saySlug(name), e = SAY[slug];
+  if (!e) return;
+  const btn = $('sayBtn');
+  if (sayAudio) { sayAudio.pause(); sayAudio = null; }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  const done = () => { if (sayWanted === slug) btn.removeAttribute('data-playing'); };
+  sayWanted = slug;
+  btn.setAttribute('data-playing', '1');
+  saySprite().then(buf => {
+    if (sayWanted !== slug) return;          // a later click won
+    const url = URL.createObjectURL(new Blob([new Uint8Array(buf, e.o, e.n)], { type: 'audio/mpeg' }));
+    const a = new Audio(url);
+    sayAudio = a;
+    const end = () => { done(); URL.revokeObjectURL(url); };
+    a.addEventListener('ended', end);
+    a.addEventListener('error', end);
+    a.play().catch(end);
+  }).catch(() => {
+    sayBlob = null;                          // let a later click try again
+    done();
+    sayFallback(slug);
+  });
+}
+
 function updateInfo(force) {
   const s = S.selected, box = $('info');
   if (!s) { box.style.display = 'none'; return; }
@@ -1153,6 +1208,9 @@ function updateInfo(force) {
   infoT = performance.now();
   box.style.display = 'block';
   $('infoName').textContent = s.name;
+  const slug = saySlug(s.name), hasSay = !!SAY[slug];
+  $('infoSay').textContent = hasSay ? SAY[slug].s : '';
+  $('sayBtn').classList.toggle('on', hasSay);
   $('follow').classList.toggle('on', S.follow === s.name);
   const rows = [];
   let sub = '', est = '', lore = SKYDATA.lore?.[s.name] || '';
@@ -1324,6 +1382,7 @@ function pick(cx, cy) {
 $('follow').onclick = () => { if (!S.selected) return; S.follow = S.follow === S.selected.name ? null : S.selected.name; updateInfo(true); scheduleHash(); };
 $('center').onclick = () => { const v = selectedVec(); if (v) { const aa = vecAzAlt(v); S.yaw = aa.az; S.pitch = aa.alt; } };
 $('closeInfo').onclick = () => { S.selected = null; S.follow = null; updateInfo(true); };
+$('sayBtn').onclick = () => { if (S.selected) speakName(S.selected.name); };
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
@@ -1503,7 +1562,11 @@ async function init() {
   for (const el of document.querySelectorAll('[data-layer]')) el.checked = !!S.layers[el.dataset.layer];
   moonMat.uniforms.map.value = moonTexture();
   band.material.uniforms.map.value = horizonTexture();
-  const [sky] = await Promise.all([fetch('data/sky.json').then(r => r.json()).catch(() => SKYDATA), loadTZ()]);
+  const [sky, say] = await Promise.all([
+    fetch('data/sky.json').then(r => r.json()).catch(() => SKYDATA),
+    fetch('data/say.json').then(r => r.json()).catch(() => ({})),
+    loadTZ()]);
+  SAY = say;
   SKYDATA = sky; buildLines();
   setLocation(S.lat, S.lon, S.place);
   if (h && isFinite(h.rate)) setRate(h.rate);
@@ -1512,6 +1575,6 @@ async function init() {
   for (const d of TILE_LEVELS.slice(1)) loadLevel(d, false);
   setTimeout(() => { $('loading').style.display = 'none'; }, 8000);
   requestAnimationFrame(frame);
-  window.__planetarium = { S, SKY, SKYDATA, hits: () => labelHits, setLocation, findSolar, findLunar, refreshNow, renderer, scene, camera, levels };
+  window.__planetarium = { S, SKY, SKYDATA, SAY, hits: () => labelHits, setLocation, findSolar, findLunar, refreshNow, updateInfo, speakName, renderer, scene, camera, levels };
 }
 init();
