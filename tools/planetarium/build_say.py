@@ -110,7 +110,36 @@ OVERRIDE = {
 "Yed Posterior":    "yedd poss-teereeor",
 "Yed Prior":        "yedd pryor",
 "Zubenelgenubi":    "zoobenel-jenoobee",
+
+# --- the rest of the named stars espeak mispronounces -----------------
+"Acubens":          "ak-yoobenz",
+"Adhafera":         "adda-feera",
+"Aldhiba":          "al-theeba",
+"Aldulfin":         "al-dulfin",
+"Alkalurops":       "alkuh-loorops",
+"Almizan":          "al-mizan",
+"Alterf":           "al-terf",
+"Alzirr":           "al-zirr",
+"Deneb Kaitos Shemali": "denneb kye-toss shemahlee",
+"Dziban":           "zeeban",
+"Fuyue":            "foo-yweh",
+"Guniibuu":         "goo-neeboo",
+"Kang":             "kahng",
+"Minelauva":        "minnel-awva",
+"Miram":            "myram",
+"Misam":            "mye-sam",
+"Mula":             "moola",
+"Propus":           "prohpus",
+"Rasalas":          "rassa-lass",
+"Rijl al Awwa":     "rijjul al ahwa",
+"Saclateni":        "sackluh-teenee",
+"Sadaltager":       "sadal-tayjer",
+"Taiyangshou":      "tye-yang-show",
+"Wei":              "way",
+"Xuange":           "shwan-guh",
+"Zhang":            "jahng",
 }
+
 
 
 # Where the derived respelling reads badly, show this instead. The audio is

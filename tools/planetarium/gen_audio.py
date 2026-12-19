@@ -23,7 +23,8 @@ def slug(name):
 
 def main():
     sky = json.load(open(os.path.join(HERE, "data", "sky.json")))
-    names = sorted(sky["lore"]) + list(sky["bodies"]) + ["SN 1054", "SN 1006"]
+    starnames = {s["n"] for s in sky["stars"] if s.get("n")}
+    names = sorted(starnames | set(sky["lore"])) + list(sky["bodies"]) + ["SN 1054", "SN 1006"]
     os.makedirs(OUT, exist_ok=True)
 
     voice = PiperVoice.load(MODEL)
