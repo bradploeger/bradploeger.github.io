@@ -409,15 +409,17 @@ function segments(arr, mat, order) {
   const l = new THREE.LineSegments(g, mat); l.frustumCulled = false; l.renderOrder = order; return l;
 }
 const constMat = lineMaterial([0.42, 0.56, 0.95], 0.38);
+const constHiMat = lineMaterial([1.0, 0.72, 0.38], 0.95);
 const gridMat = lineMaterial([0.35, 0.55, 0.75], 0.35);
 const eclMat = lineMaterial([0.95, 0.7, 0.35], 0.5);
 const altazMat = lineMaterial([0.4, 0.75, 0.5], 0.35, false);
-let constLines, eqGrid, eclLine, altazGrid, SKYDATA = { lines: [], names: [], stars: [] };
-let SAY = {};
+let constLines, constHi, eqGrid, eclLine, altazGrid, SKYDATA = { lines: [], names: [], stars: [] };
+let SAY = {}, CONSTS = {};
 function buildLines() {
   const c = [];
   for (const seg of SKYDATA.lines) for (let i = 1; i < seg.length; i++) greatCircle(eqVec(...seg[i - 1]), eqVec(...seg[i]), c);
   constLines = segments(c, constMat, 3); eqGroup.add(constLines);
+  constHi = segments([0, 0, 0, 0, 0, 0], constHiMat, 4); constHi.visible = false; eqGroup.add(constHi);
   const g = [];
   for (let dec = -80; dec <= 80; dec += 10) for (let ra = 0; ra < 360; ra += 2) g.push(...eqVec(ra, dec).map(x => x * SKY_R), ...eqVec(ra + 2, dec).map(x => x * SKY_R));
   for (let ra = 0; ra < 360; ra += 15) for (let dec = -90; dec < 90; dec += 2) g.push(...eqVec(ra, dec).map(x => x * SKY_R), ...eqVec(ra, dec + 2).map(x => x * SKY_R));
@@ -899,6 +901,7 @@ function updateScene() {
   starUniforms.uScreenPPD.value = pxPerRad() * D2R;
   // equatorial overlays
   const nightA = clamp(1 - th * 1.25, 0.06, 1);
+  if (constHi) constHi.visible = L.constLines && !!(S.selected && S.selected.kind === 'constellation' && CONSTS[S.selected.name]?.p?.length);
   if (constLines) { constLines.visible = L.constLines; eqGrid.visible = L.eqgrid; eclLine.visible = L.ecliptic; altazGrid.visible = L.altaz;
     constMat.uniforms.uAlpha.value = .34 * nightA; gridMat.uniforms.uAlpha.value = .33 * nightA; eclMat.uniforms.uAlpha.value = .5 * nightA; altazMat.uniforms.uAlpha.value = .35 * nightA; }
   // Sun
@@ -1018,7 +1021,12 @@ function drawLabels() {
   const aboveGround = (v) => !L.ground || v.y > -0.004;
   if (L.constNames) for (const [name, ra, dec] of SKYDATA.names) {
     const v = eqToWorld(ra, dec); if (!aboveGround(v)) continue;
-    const p = project(v); if (p) text(name.toUpperCase(), p[0], p[1], `rgba(150,170,235,${.55 * night})`, 10.5, 'center', 500);
+    const p = project(v); if (!p) continue;
+    labelHits.push({ kind: 'constellation', name, x: p[0], y: p[1] });
+    const on = S.selected && S.selected.kind === 'constellation' && S.selected.name === name;
+    text(name.toUpperCase(), p[0], p[1],
+      on ? `rgba(255,186,120,${.95 * night})` : `rgba(150,170,235,${.55 * night})`,
+      on ? 11.5 : 10.5, 'center', on ? 700 : 500);
   }
   const labelMag = 1.6 + 3.0 * smooth(60, 8, S.fov);     // more names the further you zoom in
   for (const st of SKYDATA.stars) {
@@ -1062,6 +1070,10 @@ function selectedVec() {
   const s = S.selected; if (!s) return null;
   if (s.kind === 'body') return SKY.bodies[s.name]?.vec || null;
   if (s.kind === 'nova') return eqToWorld(s.nova.ra, s.nova.dec);
+  if (s.kind === 'constellation') {
+    const l = SKYDATA.names.find(n => n[0] === s.name);
+    return l ? eqToWorld(l[1], l[2]) : null;
+  }
   return eqToWorld(s.star.r, s.star.d);
 }
 
@@ -1201,9 +1213,152 @@ function speakName(name) {
   });
 }
 
+
+/* ---------------------------------------------------------------- figure 3D
+   A constellation drawn as it really sits in space. Each star keeps its true
+   direction and is placed at a radius that rises with its true distance, so
+   the depth is compressed but the sightline is not: at yaw 0 the eye sits
+   exactly at Earth and the figure matches the sky precisely. Drag away from
+   that and the pattern falls apart, which is the whole point. */
+const FIG = { name: null, pts: [], segs: [], c: [0, 0, 0], yaw: 0, pitch: 0, drag: null };
+const FIG_NEAR = 1.0, FIG_FAR = 3.0;        // model radii for nearest and farthest
+
+function figBuild(name) {
+  const d = CONSTS[name];
+  FIG.name = name; FIG.pts = []; FIG.segs = []; FIG.yaw = FIG.pitch = 0;
+  if (!d || !d.s.length) return false;
+  const known = d.s.map(v => v.ly).filter(Boolean);
+  const lo = Math.min(...known), hi = Math.max(...known);
+  const fallback = Math.exp(known.reduce((a, b) => a + Math.log(b), 0) / known.length);
+  const span = Math.log(hi / lo) || 1;
+  for (const v of d.s) {
+    const ly = v.ly || fallback;
+    const r = FIG_NEAR + (FIG_FAR - FIG_NEAR) * (Math.log(ly / lo) / span);
+    const ra = v.r * D2R, de = v.d * D2R;
+    FIG.pts.push({
+      p: [Math.cos(de) * Math.cos(ra) * r, Math.cos(de) * Math.sin(ra) * r, Math.sin(de) * r],
+      m: v.m, ly: v.ly, n: v.n, est: !v.ly,
+    });
+  }
+  FIG.segs = d.e;
+  const n = FIG.pts.length;
+  FIG.c = [0, 1, 2].map(k => FIG.pts.reduce((a, q) => a + q.p[k], 0) / n);
+  return true;
+}
+
+function figDraw() {
+  const cv = $('figCanvas'), g = cv.getContext('2d');
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  if (!FIG.pts.length) return;
+
+  const C = FIG.c, len = Math.hypot(...C) || 1;
+  const fwd = C.map(v => v / len);                       // Earth -> figure
+  let up = [0, 0, 1];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = v => { const n = Math.hypot(...v) || 1; return v.map(x => x / n); };
+  if (Math.abs(dot(fwd, up)) > 0.98) up = [0, 1, 0];
+  const right = norm(cross(fwd, up));
+  up = norm(cross(right, fwd));
+
+  // eye orbits the figure through Earth's position; yaw 0, pitch 0 == Earth
+  const cy = Math.cos(FIG.pitch), sy = Math.sin(FIG.pitch);
+  const off = [0, 1, 2].map(k =>
+    -len * (cy * (Math.cos(FIG.yaw) * fwd[k] + Math.sin(FIG.yaw) * right[k]) + sy * up[k]));
+  const eye = [0, 1, 2].map(k => C[k] + off[k]);
+  const vz = norm([0, 1, 2].map(k => C[k] - eye[k]));
+  const vx = norm(cross(vz, up));
+  const vy = cross(vx, vz);
+
+  const cam = FIG.pts.map(q => {
+    const d2 = [0, 1, 2].map(k => q.p[k] - eye[k]);
+    const z = dot(d2, vz);
+    return { x: dot(d2, vx), y: dot(d2, vy), z, q };
+  });
+  const vis = cam.filter(c => c.z > 0.02);
+  if (!vis.length) return;
+  // fit whatever is in front of the camera into the box
+  let m = 0;
+  for (const c of vis) m = Math.max(m, Math.abs(c.x / c.z), Math.abs(c.y / c.z));
+  const f = (Math.min(W, H) * 0.42) / (m || 1);
+  const sx = c => W / 2 + (c.x / c.z) * f, sy2 = c => H / 2 - (c.y / c.z) * f;
+
+  g.lineWidth = 1;
+  g.strokeStyle = 'rgba(255,176,103,.55)';
+  for (const [a, b] of FIG.segs) {
+    const A = cam[a], B = cam[b];
+    if (!A || !B || A.z <= 0.02 || B.z <= 0.02) continue;
+    g.beginPath(); g.moveTo(sx(A), sy2(A)); g.lineTo(sx(B), sy2(B)); g.stroke();
+  }
+  for (const c of vis) {
+    const r = Math.max(1.1, 3.4 - c.q.m * 0.42);
+    g.beginPath(); g.arc(sx(c), sy2(c), r, 0, 7);
+    if (c.q.est) { g.strokeStyle = 'rgba(190,205,240,.65)'; g.lineWidth = 1; g.stroke(); }
+    else { g.fillStyle = 'rgba(226,232,246,.95)'; g.fill(); }
+  }
+  const turned = Math.round(Math.hypot(FIG.yaw, FIG.pitch) * R2D);
+  $('figView').textContent = turned < 2 ? 'Earth view \u2014 drag to leave' : `Turned ${turned}\u00b0 from Earth`;
+}
+
+function figShow(name) {
+  const box = $('fig3d'), ok = figBuild(name);
+  box.classList.toggle('on', ok);
+  if (!ok) return;
+  const d = CONSTS[name];
+  $('figNote').textContent = d.near && d.far && d.far > d.near * 1.2
+    ? `These stars lie between ${Math.round(d.near).toLocaleString()} and ${Math.round(d.far).toLocaleString()} light years away. `
+      + 'Depth is compressed to fit; the directions are exact.'
+    : 'Depth is compressed to fit; the directions are exact.';
+  figDraw();
+}
+
+function figInit() {
+  const cv = $('figCanvas');
+  const start = e => {
+    FIG.drag = { x: e.clientX, y: e.clientY };
+    cv.classList.add('drag'); cv.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    if (!FIG.drag) return;
+    FIG.yaw += (e.clientX - FIG.drag.x) * 0.012;
+    FIG.pitch = clamp(FIG.pitch + (e.clientY - FIG.drag.y) * 0.012, -1.45, 1.45);
+    FIG.drag = { x: e.clientX, y: e.clientY };
+    figDraw();
+  };
+  const end = e => { FIG.drag = null; cv.classList.remove('drag'); };
+  cv.addEventListener('pointerdown', start);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  $('figReset').onclick = () => { FIG.yaw = FIG.pitch = 0; figDraw(); };
+  addEventListener('resize', () => { if (FIG.name) figDraw(); });
+}
+
+/* The selected constellation's own polylines, redrawn in the highlight colour
+   on top of the rest. SKYDATA.lines is a flat list, and consts.json records
+   which of them belong to each figure. */
+function highlightConst(name) {
+  if (!constHi) return;
+  const idx = name && CONSTS[name] ? CONSTS[name].p : null;
+  if (!idx || !idx.length) { constHi.visible = false; return; }
+  const c = [];
+  for (const i of idx) {
+    const seg = SKYDATA.lines[i];
+    for (let k = 1; k < seg.length; k++) greatCircle(eqVec(...seg[k - 1]), eqVec(...seg[k]), c);
+  }
+  constHi.geometry.dispose();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3));
+  constHi.geometry = g; constHi.visible = S.layers.constLines;
+}
+
 function updateInfo(force) {
   const s = S.selected, box = $('info');
-  if (!s) { box.style.display = 'none'; return; }
+  if (!s) { box.style.display = 'none'; $('fig3d').classList.remove('on'); FIG.name = null; highlightConst(null); return; }
   if (!force && performance.now() - infoT < 250) return;
   infoT = performance.now();
   box.style.display = 'block';
@@ -1245,6 +1400,20 @@ function updateInfo(force) {
       if (rs.set) rows.push(['Sets', fmtLocal(rs.set, false, false)]);
     }
     if (d.lore) lore = d.lore;
+  } else if (s.kind === 'constellation') {
+    const d = CONSTS[s.name] || {}, l = SKYDATA.names.find(n => n[0] === s.name);
+    const v = l ? eqToWorld(l[1], l[2]) : null, aa = v ? vecAzAlt(v) : null;
+    sub = 'Constellation';
+    if (d.s && d.s.length) rows.push(['Figure stars', String(d.s.length)]);
+    if (d.near && d.far) {
+      rows.push(['Nearest of them', `${Math.round(d.near).toLocaleString()} light years`],
+        ['Farthest of them', `${Math.round(d.far).toLocaleString()} light years`]);
+      const named = d.s.filter(x => x.n && x.ly).sort((a, b) => a.m - b.m).slice(0, 2);
+      for (const x of named) rows.push([x.n, `${Math.round(x.ly).toLocaleString()} light years`]);
+    }
+    if (aa) rows.push(['Altitude', `${aa.alt.toFixed(1)}\u00b0`], ['Azimuth', `${aa.az.toFixed(1)}\u00b0`]);
+    est = 'A constellation is a direction, not a place. These stars line up only from here, and nothing holds them together.';
+    lore = d.o || '';
   } else if (s.kind === 'nova') {
     const n = s.nova, nv = (SKY.novae || []).find((x) => x.n.id === n.id);
     sub = n.sub;
@@ -1288,6 +1457,12 @@ function updateInfo(force) {
   $('infoEst').style.display = est ? 'block' : 'none';
   $('infoLore').textContent = lore;
   $('infoLore').style.display = lore ? 'block' : 'none';
+  if (s.kind === 'constellation') {
+    if (FIG.name !== s.name) figShow(s.name); else $('fig3d').classList.add('on');
+  } else {
+    $('fig3d').classList.remove('on'); FIG.name = null;
+  }
+  highlightConst(s.kind === 'constellation' ? s.name : null);
 }
 let lastClock = 0;
 function updateClock(force) {
@@ -1375,6 +1550,7 @@ function pick(cx, cy) {
   S.selected = !best ? null
     : best.kind === 'body' ? { kind: 'body', name: best.name }
     : best.kind === 'nova' ? { kind: 'nova', name: best.name, nova: best.nova }
+    : best.kind === 'constellation' ? { kind: 'constellation', name: best.name }
     : { kind: 'star', name: best.name, star: best.star };
   if (!best) S.follow = null;
   updateInfo(true);
@@ -1383,6 +1559,7 @@ $('follow').onclick = () => { if (!S.selected) return; S.follow = S.follow === S
 $('center').onclick = () => { const v = selectedVec(); if (v) { const aa = vecAzAlt(v); S.yaw = aa.az; S.pitch = aa.alt; } };
 $('closeInfo').onclick = () => { S.selected = null; S.follow = null; updateInfo(true); };
 $('sayBtn').onclick = () => { if (S.selected) speakName(S.selected.name); };
+figInit();
 addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!S.playing); }
@@ -1562,11 +1739,12 @@ async function init() {
   for (const el of document.querySelectorAll('[data-layer]')) el.checked = !!S.layers[el.dataset.layer];
   moonMat.uniforms.map.value = moonTexture();
   band.material.uniforms.map.value = horizonTexture();
-  const [sky, say] = await Promise.all([
+  const [sky, say, consts] = await Promise.all([
     fetch('data/sky.json').then(r => r.json()).catch(() => SKYDATA),
     fetch('data/say.json').then(r => r.json()).catch(() => ({})),
+    fetch('data/consts.json').then(r => r.json()).catch(() => ({})),
     loadTZ()]);
-  SAY = say;
+  SAY = say; CONSTS = consts;
   SKYDATA = sky; buildLines();
   setLocation(S.lat, S.lon, S.place);
   if (h && isFinite(h.rate)) setRate(h.rate);
@@ -1575,6 +1753,6 @@ async function init() {
   for (const d of TILE_LEVELS.slice(1)) loadLevel(d, false);
   setTimeout(() => { $('loading').style.display = 'none'; }, 8000);
   requestAnimationFrame(frame);
-  window.__planetarium = { S, SKY, SKYDATA, SAY, hits: () => labelHits, setLocation, findSolar, findLunar, refreshNow, updateInfo, speakName, renderer, scene, camera, levels };
+  window.__planetarium = { S, SKY, SKYDATA, SAY, CONSTS, FIG, figShow, figDraw, highlightConst, hits: () => labelHits, setLocation, findSolar, findLunar, refreshNow, updateInfo, speakName, renderer, scene, camera, levels };
 }
 init();

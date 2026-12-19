@@ -142,7 +142,36 @@ OVERRIDE = {
 "Wei":              "way",
 "Xuange":           "shwan-guh",
 "Zhang":            "jahng",
+
+# --- constellation names ----------------------------------------------
+"Apus":                 "eigh-pus",
+"Aquarius":             "aquaireeus",
+"Aries":                "aireez",
+"Auriga":               "aw-ryga",
+"Camelopardalis":       "kuh-melo-pardaliss",
+"Canes Venatici":       "kayneez ve-nattisy",
+"Cepheus":              "seefee-us",
+"Chamaeleon":           "kuh-meeleeon",
+"Coma Berenices":       "kohma berruh-nyseez",
+"Corona Austrina":      "kuh-rohna aws-trynuh",
+"Equuleus":             "ekwoolius",
+"Eridanus":             "iriddanus",
+"Horologium":           "horruh-lohjeeum",
+"Indus":                "inndus",
+"Lacerta":              "luh-surta",
+"Lepus":                "leepus",
+"Monoceros":            "muh-nosserus",
+"Ophiuchus":            "offee-yookus",
+"Orion":                "oh-ryun",
+"Pavo":                 "payvoh",
+"Puppis":               "puppiss",
+"Sagitta":              "suh-jitta",
+"Serpens Caput":        "serpenz kap-ut",
+"Triangulum Australe":  "try-anggyulum aws-traylee",
+"Vela":                 "veela",
+"Volans":               "vohlanz",
 }
+
 
 
 
