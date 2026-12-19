@@ -19,6 +19,8 @@ Several of these names have two accepted readings.
 OVERRIDE = {
 # Sun, Moon, planets: espeak knows these, but these two need help
 "Mars":             "marz",
+"Saturn":           "sattern",     # espeak gives a full "sat-ERN"; this reduces it
+"Uranus":           "yuranus",     # keeps YOO-ra-nus rather than the other reading
 "Pluto":            "plooto",
 
 # the two guest stars
@@ -31,7 +33,7 @@ OVERRIDE = {
 "Acrab":            "eigh-krab",
 "Acrux":            "eigh-kruks",
 "Adhara":           "uh-dahra",
-"Albireo":          "al-birreeoh",
+"Albireo":          "al-beereeoh",
 "Alcor":            "al-kore",
 "Alcyone":          "alsighonee",
 "Aldebaran":        "al-debberan",
@@ -119,7 +121,9 @@ OVERRIDE = {
 "Alkalurops":       "alkuh-loorops",
 "Almizan":          "al-mizan",
 "Alterf":           "al-terf",
-"Alzirr":           "al-zirr",
+"Alzirr":           "al-zeer",
+"Al Dafirah":       "al dafeera",
+"Namalsadirah":     "namal-sadeera",
 "Deneb Kaitos Shemali": "denneb kye-toss shemahlee",
 "Dziban":           "zeeban",
 "Fuyue":            "foo-yweh",
@@ -166,6 +170,9 @@ MAP = [
     ("w","w"),("z","z"),
 ]
 VOWELS = set("aeiouy")
+NUCLEI = {"aɪ","aʊ","eɪ","oʊ","ɔɪ","ɪə","ɛə","ʊə",
+          "iː","uː","ɑː","ɔː","ɜː","ɚ","ɐ","ə","æ",
+          "ɛ","ɪ","ʊ","ʌ","ɒ","ɔ","ᵻ","i","u","a","e","o"}
 
 def respell(ipa_words):
     ipa_words = [p for w in ipa_words for p in w.split(" ") if p]
@@ -186,7 +193,7 @@ def respell(ipa_words):
             for sym, rep in MAP:
                 if w.startswith(sym, i):
                     if rep:
-                        segs.append((rep, rep[0] in VOWELS))
+                        segs.append((rep, sym in NUCLEI))
                     i += len(sym)
                     break
             else:
