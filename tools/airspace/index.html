@@ -264,7 +264,17 @@ details.adv > div { display: flex; flex-direction: column; gap: 8px; }
 }
 @media (max-width: 1250px) { #help { display: none; } }
 @media (prefers-reduced-motion: reduce) { #status .bar i { transition: none; } }
+/* App mode (app/README.md): the host app draws the controls. Only the scene and the map credit stay, plus the card and legend if asked for. */
+html.app :is(#panel, #readout, #status, #help, #ctx, #intro) { display: none; }
+html.app:not(.with-card) #info, html.app:not(.with-legend) #legend { display: none; }
+html.app #attrib { top: auto; right: auto; left: calc(12px + var(--in-l, 0px)); bottom: calc(8px + var(--in-b, 0px)); }
+html.app #legend { top: calc(12px + var(--in-t, 0px)); left: calc(12px + var(--in-l, 0px)); right: auto; bottom: auto; }
+html.app #info { top: auto; left: calc(12px + var(--in-l, 0px)); right: calc(12px + var(--in-r, 0px)); bottom: calc(34px + var(--in-b, 0px)); width: auto; max-width: 420px; max-height: 45vh; }
 </style>
+<script>
+// App mode: opened with ?app, or built by scripts/build-app.js (which adds data-app). Set early so the panels never flash up.
+if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(location.search).has('app')) document.documentElement.classList.add('app');
+</script>
 </head>
 <body>
 
@@ -492,6 +502,8 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 const $ = (id) => document.getElementById(id);
+// App mode state, or null on the website. The commands are at the end of this script; app/README.md describes them.
+const APP = document.documentElement.classList.contains('app') ? { card: false, fps: 30, last: 0, paused: false, insets: { top: 0, right: 0, bottom: 0, left: 0 }, want: null, told: false } : null;
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
 // TFRs: the TFR relay (Cloudflare Worker, proxy/tfr-worker/) builds them from tfr.faa.gov and keeps them for up to
 // 30 minutes. The copy in this repo is only a fallback for when the relay can't be reached.
@@ -566,7 +578,7 @@ const fmtPress = (hpa) => hpa == null || !isFinite(hpa) ? '—' : S.units.press 
 const ftToY = (ft) => ft * KM_PER_FT; // scene y in km before vertical stretch
 
 // ------------------------------------------------------------ saved settings
-const PREFS_KEY = 'airspace-viewer:prefs:v1';
+const PREFS_KEY = APP ? 'airspace-app:prefs:v1' : 'airspace-viewer:prefs:v1';
 const isNum = (v) => typeof v === 'number' && isFinite(v);
 const clampNum = (v, lo, hi, d) => isNum(v) ? Math.min(hi, Math.max(lo, v)) : d;
 function readPrefs() { try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null'); return p && typeof p === 'object' ? p : null; } catch (e) { return null; } }
@@ -607,6 +619,7 @@ function applyPrefs(p) {
   if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
 }
 applyPrefs(PREFS);
+if (APP) S.src = 'app';   // traffic comes from the host app
 let savedView = PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) && PREFS.view.key ? PREFS.view : null;
 let prefsOff = false, saveTimer = 0;
 const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
@@ -1217,7 +1230,9 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const panelOpen = w > 760 && !$('panel').classList.contains('collapsed');
-  if (panelOpen) camera.setViewOffset(w, h, -165, 0, w, h); else camera.clearViewOffset();
+  const n = APP && APP.insets;
+  if (n) camera.setViewOffset(w, h, (n.right - n.left) / 2, (n.bottom - n.top) / 2, w, h);   // center the scene in the part the app leaves clear
+  else if (panelOpen) camera.setViewOffset(w, h, -165, 0, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
   sizeScreenSprites();
   acUni.viewH.value = h;
@@ -1226,6 +1241,7 @@ function resize() {
 
 // ------------------------------------------------------------ status line
 function status(text, frac, isErr) {
+  if (APP) appEmit('status', { text: text ?? null, progress: frac ?? null, error: !!isErr });
   const el = $('status');
   if (text == null) { el.hidden = true; return; }
   el.hidden = false; el.classList.toggle('err', !!isErr);
@@ -1530,7 +1546,7 @@ function rebuildVolumes() {
   }
   applyVisibility();
   sizeScreenSprites();
-  if (prevVol) { const v = VOL.list.find((x) => x.id === prevVol && x.obj.visible); if (v) selectVolume(v); else $('info').hidden = true; }
+  if (prevVol) { const v = VOL.list.find((x) => x.id === prevVol && x.obj.visible); if (v) selectVolume(v); else { $('info').hidden = true; if (APP) appSelection(); } }
   else if (SEL.type) updateInfo();
 }
 const bandOverlaps = (v) => v.hi.ft >= S.band[0] && v.lo.ft <= S.band[1];
@@ -2124,6 +2140,7 @@ async function pollTraffic() {
   clearTimeout(AC.timer);
   if (!S.traffic) return;
   const seq = ++AC.seq;
+  if (S.src === 'app') return;   // the host app sends traffic with airspace.setTraffic()
   if (S.src === 'demo') {
     try { const j = await getJSON(DEMO_URL); if (seq !== AC.seq) return; AC.err = null; AC.map.clear(); ingest(j, false); }
     catch (e) { AC.err = 'Couldn’t load the demo snapshot.'; updateTrafficNote(); }
@@ -2436,7 +2453,7 @@ const SEL = { type: null, ac: null, vol: null, apt: null, lastClick: null, hits:
 function clearSelection(silent) {
   if (SEL.vol) restoreVol(SEL.vol);
   SEL.type = SEL.ac = SEL.vol = SEL.apt = null;
-  if (!silent) { $('info').hidden = true; rebuildTrails(); requestRender(); }
+  if (!silent) { $('info').hidden = true; rebuildTrails(); requestRender(); if (APP) appSelection(); }
 }
 function restoreVol(v) {
   if (!v.obj) return;
@@ -3031,6 +3048,7 @@ function modelFrame(now) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && MV.box && MV.box.isConnected && !MV.raf) MV.raf = requestAnimationFrame(modelFrame); });
 
 function updateInfo() {
+  if (APP) { appSelection(); if (!APP.card) return; }
   const card = $('info'), keepScroll = card.scrollTop, keepKey = card.dataset.key; card.innerHTML = '';
   const key = SEL.type === 'apt' ? 'apt:' + (SEL.apt.GLOBAL_ID || SEL.apt.IDENT) : SEL.type === 'ac' ? 'ac:' + SEL.ac.hex : SEL.type === 'vol' ? 'vol:' + SEL.vol.name : '';
   card.dataset.key = key; requestAnimationFrame(() => { if (key && key === keepKey) card.scrollTop = keepScroll; });
@@ -3329,6 +3347,7 @@ async function newArea({ keepView, after } = {}) {
   buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain();
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
+  if (APP) appEmit('area', appArea());
   pollTraffic();
   await refreshAirspace();
   if (seq !== areaSeq) return;
@@ -3391,6 +3410,10 @@ function flyTo(v) {
 let lastLabelRefresh = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (APP) {   // live traffic redraws all the time, so cap the frame rate to save battery, except while the view is being dragged
+    if (APP.paused || (!interacting && now - APP.last < 1000 / APP.fps - 2)) return;
+    APP.last = now;
+  }
   controls.autoRotate = S.spin;
   if (controls.update()) dirty = true;
   if (TERR.h) { const c = camera.position, y = ftToY(groundFt(c.x, c.z)) * S.exag + 0.3; if (Math.hypot(c.x, c.z) < TERR.ext && c.y < y) { c.y = y; camera.lookAt(controls.target); dirty = true; } }
@@ -3511,13 +3534,141 @@ function bindUI() {
   $('intro').addEventListener('click', (e) => { if (e.target === $('intro')) closeIntro(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('intro').hidden) closeIntro(); });
   let seenIntro = null; try { seenIntro = localStorage.getItem(INTRO_KEY); } catch (e) {}
-  if (seenIntro !== INTRO_V) openIntro();
+  if (seenIntro !== INTRO_V && !APP) openIntro();
   $('btn-reset-prefs').addEventListener('click', () => { prefsOff = true; try { localStorage.removeItem(PREFS_KEY); localStorage.removeItem('airspace-viewer:sections'); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); });
   $('toggle-panel').addEventListener('click', () => {
     const p = $('panel'), c = p.classList.toggle('collapsed');
     $('toggle-panel').textContent = c ? 'Show' : 'Hide'; $('toggle-panel').setAttribute('aria-expanded', String(!c)); resize();
   });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && SEL.type) clearSelection(); });
+}
+
+// ------------------------------------------------------------ app mode
+// Commands for a host app (window.airspace) and the events it gets back. See app/README.md.
+function appEmit(type, data) {
+  const msg = { type, ...data };
+  try { window.webkit?.messageHandlers?.airspace?.postMessage(msg); } catch (e) { console.error(e); }   // iOS
+  try { window.airspaceNative?.postMessage(JSON.stringify(msg)); } catch (e) { console.error(e); }      // Android
+  window.dispatchEvent(new CustomEvent('airspace', { detail: msg }));
+}
+const appArea = () => ({ id: S.center.id || '', name: S.center.name || '', city: S.center.city || '', lat: S.center.lat, lon: S.center.lon, elevationFt: S.center.elev ?? null, radiusNm: S.radius });
+function appSelected() {
+  if (SEL.type === 'ac') {
+    const o = SEL.ac, a = o.a || {}, cur = o.cur || [o.x, o.ft, o.z], ll = P.inv(cur[0], cur[2]), fc = forecastOf(o, Date.now());
+    return { kind: 'aircraft', hex: o.hex, callsign: o.cs || null, flight: flightName(o.cs), registration: a.r || null, typeCode: a.t || null, typeName: o.type.name, squawk: a.squawk || null, emergency: !!o.emerg,
+      onGround: o.ground, altitudeFt: o.ground ? null : ftOf(a), speedKt: o.gs, trackDeg: o.track, verticalFpm: o.vs, lat: ll.lat, lon: ll.lon, reportAgeS: o.age,
+      forecast: fc ? { minutes: Math.round(fc.until / 60), lands: !!fc.lands } : null };
+  }
+  if (SEL.type === 'vol') { const v = SEL.vol; return { kind: 'airspace', id: String(v.id), name: v.name, detail: v.sub || null, layer: v.layer, floor: v.lo.txt, ceiling: v.hi.txt, tfr: v.tfr ? v.tfr.id : null, inEffect: v.tfr ? v.status === 'active' : null }; }
+  if (SEL.type === 'apt') { const c = airportCenter(SEL.apt); return { kind: 'airport', id: c.id, name: c.name, city: c.city, lat: c.lat, lon: c.lon, elevationFt: c.elev }; }
+  return null;
+}
+function appSelection() {
+  const sel = appSelected();
+  if (sel) APP.want = null;
+  if (!sel && !APP.told) return;
+  APP.told = !!sel; appEmit('selection', { selection: sel });
+}
+// Aim the camera at a selected thing without changing the viewing angle.
+function appLookAt(x, yKm, z, dist) {
+  const off = camera.position.clone().sub(controls.target).setLength(dist);
+  controls.target.set(x, yKm * S.exag, z); camera.position.copy(controls.target).add(off); controls.update(); requestRender();
+}
+function appPickAircraft(hex, look) {
+  const o = AC.list.find((x) => x.hex === hex); if (!o) return false;
+  SEL.hits = []; selectAircraft(o);
+  if (look) appLookAt(o.x, ftToY(o.ft), o.z, Math.max(30, radiusKm() * 0.4));
+  return true;
+}
+// Each option drives the website's own control, so both behave the same: [control id, kind, attribute of its buttons]
+const APP_OPTS = {
+  radius: ['radius', 'seg', 'r'], traffic: ['traffic', 'check'], labels: ['labels', 'seg', 'l'], trails: ['trails', 'check'], dropLines: ['drops', 'check'], groundTraffic: ['gnd', 'check'],
+  declutter: ['declutter', 'check'], aircraftSize: ['acsize', 'range'], airspaceTags: ['tags', 'check'], airspaceStyle: ['style', 'seg', 's'], airspaceOpacity: ['op', 'range'],
+  verticalStretch: ['exag', 'range'], spin: ['spin', 'check'], recenterOnDrag: ['follow', 'check'], map: ['chart', 'select'], mapBrightness: ['chartb', 'range'], autoBrightness: ['autob', 'check'],
+  terrain: ['terrain', 'check'], airports: ['map-airports', 'check'], states: ['map-states', 'check'], counties: ['map-counties', 'check'], roads: ['map-roads', 'check'], cities: ['map-cities', 'check'], classAFloor: ['classa', 'check'],
+  distance: ['u-dist', 'seg', 'u'], altitude: ['u-alt', 'seg', 'u'], speed: ['u-spd', 'seg', 'u'], temperature: ['u-temp', 'seg', 'u'], pressure: ['u-press', 'seg', 'u'],
+};
+function appSet(k, v) {
+  const fire = (c, type) => c.dispatchEvent(new Event(type, { bubbles: true }));
+  if (k === 'layers') { if (!v || typeof v !== 'object') return false; let ok = true; for (const [l, on] of Object.entries(v)) if (LAYER[l] && typeof on === 'boolean') setLayer(l, on); else ok = false; return ok; }
+  if (k === 'altitudeBand') {
+    if (!Array.isArray(v) || !v.every(isNum) || v.length !== 2 || v[0] >= v[1]) return false;
+    const set = (id, x) => { $(id).value = x; fire($(id), 'input'); };
+    if (v[0] >= S.band[1]) { set('bhi', v[1]); set('blo', v[0]); } else { set('blo', v[0]); set('bhi', v[1]); }
+    return true;
+  }
+  if (k === 'source') { if (!['app', 'live', 'demo'].includes(v)) return false; if (v !== S.src) { S.src = v; AC.map.clear(); AC.list = []; AC.fetchedAt = 0; if (SEL.type === 'ac') clearSelection(); ingestEmpty(); pollTraffic(); } return true; }
+  if (k === 'card' || k === 'legend') {
+    if (typeof v !== 'boolean') return false;
+    document.documentElement.classList.toggle('with-' + k, v);
+    if (k === 'card') { APP.card = v; if (v && SEL.type) updateInfo(); }
+    return true;
+  }
+  if (k === 'maxFps') { if (!isNum(v) || v < 5 || v > 120) return false; APP.fps = v; return true; }
+  const o = Object.hasOwn(APP_OPTS, k) && APP_OPTS[k]; if (!o) return false;
+  const c = $(o[0]);
+  if (o[1] === 'check') { if (typeof v !== 'boolean') return false; if (c.checked !== v) { c.checked = v; fire(c, 'change'); } return true; }
+  if (o[1] === 'range') { if (!isNum(v)) return false; c.value = v; fire(c, 'input'); return true; }
+  if (o[1] === 'select') { if (![...c.options].some((x) => x.value === v)) return false; if (c.value !== v) { c.value = v; fire(c, 'change'); } return true; }
+  const b = [...c.querySelectorAll('button')].find((x) => x.dataset[o[2]] === String(v)); if (!b) return false;
+  if (b.getAttribute('aria-pressed') !== 'true') b.click();
+  return true;
+}
+function appGet(k) {
+  const [id, kind, attr] = APP_OPTS[k], c = $(id);
+  if (kind === 'check') return c.checked;
+  if (kind === 'range') return +c.value;
+  if (kind === 'select') return c.value;
+  const b = c.querySelector('button[aria-pressed="true"]'), v = b ? b.dataset[attr] : null;
+  return k === 'radius' ? +v : v;
+}
+if (APP) {
+  $('chart').querySelector('option[value="osm"]').remove();   // OpenStreetMap's public tile server isn't meant for apps
+  window.airspace = Object.freeze({
+    version: 1,
+    // 'KDEN', 'Denver' or { lat, lon }. Resolves to true once the area has changed, false if it wasn't found.
+    async goTo(where, { radius } = {}) {
+      const t = where && typeof where === 'object' ? (isNum(where.lat) && isNum(where.lon) ? where.lat.toFixed(5) + ',' + where.lon.toFixed(5) : '') : where, was = S.radius;
+      if ([30, 60, 100, 150].includes(radius)) S.radius = radius;
+      const ok = !!await goWhere(t);
+      if (!ok) S.radius = was;
+      return ok;
+    },
+    // Changes any number of settings; returns the names it didn't accept.
+    set(options) { return Object.entries(options || {}).filter(([k, v]) => !appSet(k, v)).map(([k]) => k); },
+    // The forecaster's (or readsb's) JSON, as an object or as text. False if it was ignored.
+    setTraffic(feed) {
+      if (S.src !== 'app' || !S.traffic) return false;
+      let j = feed; if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { return false; } }
+      const list = j && (j.ac || j.aircraft); if (!Array.isArray(list)) return false;
+      ingest({ now: j.now, ac: list.filter((a) => a && typeof a === 'object') }, true);
+      if (APP.want) { if (Date.now() > APP.want.until) APP.want = null; else appPickAircraft(APP.want.hex, APP.want.look); }
+      return true;
+    },
+    // { hex, look } | { airport } | { airspace } | null. An aircraft that isn't there yet is selected if it shows up within a minute.
+    select(what) {
+      APP.want = null;
+      if (!what) { clearSelection(); return true; }
+      if (what.hex) {
+        const hex = String(what.hex).toLowerCase(); if (appPickAircraft(hex, !!what.look)) return true;
+        APP.want = { hex, look: !!what.look, until: Date.now() + 60000 }; return false;
+      }
+      if (what.airport) { const id = String(what.airport).toUpperCase(), p = APTS.list.find((x) => x.a.ICAO_ID === id || x.a.IDENT === id); if (!p) return false; SEL.hits = []; selectAirport(p.a); return true; }
+      if (what.airspace) { const v = VOL.list.find((x) => String(x.id) === String(what.airspace) && x.obj && x.obj.visible); if (!v) return false; SEL.hits = []; selectVolume(v); flyTo(v); return true; }
+      return false;
+    },
+    view(name) { const f = { overview: viewOverview, top: viewTop, side: viewSide }[name]; if (!f) return false; f(); return true; },
+    // Edges covered by the app's own controls, in CSS pixels.
+    setInsets(n) {
+      for (const k of Object.keys(APP.insets)) { if (n && isNum(n[k])) APP.insets[k] = Math.max(0, n[k]); document.documentElement.style.setProperty('--in-' + k[0], APP.insets[k] + 'px'); }
+      resize();
+    },
+    pause(on) { APP.paused = !!on; requestRender(); },
+    state() {
+      const options = Object.fromEntries(Object.keys(APP_OPTS).map((k) => [k, appGet(k)]));
+      return { area: appArea(), selection: appSelected(), aircraft: AC.list.length, options: { ...options, layers: { ...S.layers }, altitudeBand: [...S.band], source: S.src, card: APP.card, legend: document.documentElement.classList.contains('with-legend'), maxFps: APP.fps } };
+    },
+  });
 }
 
 // ------------------------------------------------------------ start
@@ -3530,14 +3681,14 @@ requestAnimationFrame(frame);
   drawLegend();
   loadTfrs();
   if (HASH) {
-    if (HASH.radius) S.radius = HASH.radius;
+    if (HASH.radius) { S.radius = HASH.radius; syncPanel(); }
     const sameArea = (S.center.id || '').toUpperCase() === HASH.where.toUpperCase() || HASH.where.replace(/\s/g, '') === S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
     if (!sameArea && await goWhere(HASH.where)) return;
   }
   const restore = savedView && savedView.key === viewKey();
   newArea({ keepView: restore });
   if (restore) { camera.position.fromArray(savedView.cam); controls.target.fromArray(savedView.target); controls.update(); }
-})();
+})().finally(() => { if (APP) appEmit('ready', { version: 1 }); });
 
 </script>
 </body>
