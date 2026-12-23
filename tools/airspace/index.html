@@ -553,7 +553,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt', temp: 'C', press: 'inHg' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, autoB: true, follow: true, declutter: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, follow: true, declutter: true, chart: 'none', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -614,7 +614,8 @@ function applyPrefs(p) {
     if (p.units.press === 'inHg' || p.units.press === 'hPa') S.units.press = p.units.press;
   }
   if (p.map) for (const k of Object.keys(S.map)) if (typeof p.map[k] === 'boolean') S.map[k] = p.map[k];
-  if (['sec', 'tac', 'osm', 'sat', 'none'].includes(p.chart)) S.chart = p.chart;
+  // The sectional used to be the default and was saved whether or not it was picked, so it moves to the plain map once.
+  if (['sec', 'tac', 'osm', 'sat', 'none'].includes(p.chart) && !(p.chart === 'sec' && p.chartV !== 2)) S.chart = p.chart;
   if (isNum(p.chartB)) S.groundB.sec = S.groundB.tac = clampNum(p.chartB, 0.15, 1, 0.6);   // older saved setting
   if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
 }
@@ -627,7 +628,7 @@ function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
   const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB, relayDefault: true, sizeV: 2,
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB, relayDefault: true, sizeV: 2, chartV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
