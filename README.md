@@ -67,6 +67,9 @@ Not linked from the home page and marked `noindex`. Share the address directly.
   [`tools/airspace/proxy/`](tools/airspace/proxy/README.md). A bundled snapshot of New York traffic
   (`tools/airspace/data/sample-traffic-nyc.json`) is the "Demo snapshot" option.
 
+- **Storms**: with "Live 3D weather radar" on (it's off at first), the page downloads the newest scan from the nearest
+  NEXRAD radar, straight from NOAA's public archive on AWS, and checks for a new one every minute.
+  `tools/airspace/core/radar-worker.js` decodes it on the viewer's device, so there's no server to run. `?storm` shows a saved storm.
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
   from it, out to 30 minutes (straight ahead where the feed's forecast stops).
 - **App mode**: `?app` shows only the scene, controlled by a phone app around it. Commands, events and the bundling

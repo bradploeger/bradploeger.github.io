@@ -12,4 +12,5 @@ with no build step. The viewer page still carries its own copy of this logic; it
 | `weather.js` | METAR and D-ATIS through the TFR worker (weather.gov fallback), METAR decoder |
 | `traffic.js` | Live ADS-B traffic from the forecaster feed |
 | `frequencies.js` | Airport frequencies: FAA ATIS plus OurAirports tower, ground, CTAF, AWOS and more |
+| `radar-worker.js` | Web Worker: decodes a NEXRAD Level II file and fills a 3D box of reflectivity around an area |
 | `navaids.js` | VORs, DMEs and NDBs near a point (FAA NavaidComponents) |

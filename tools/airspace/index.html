@@ -338,16 +338,17 @@ if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(loc
       </div>
     </details>
 
-    <details class="sec" id="g-storm" open hidden>
-      <summary><h2>Storms (prototype)</h2></summary>
+    <details class="sec" id="g-storm" hidden>
+      <summary><h2>Storms</h2></summary>
       <div class="body">
-        <label class="check"><input type="checkbox" id="storm" checked>Show 3D radar</label>
+        <label class="check"><input type="checkbox" id="storm">Live 3D weather radar</label>
         <div class="slider"><span>Density</span><output id="stormd-out"></output><input type="range" id="stormd" min="0.05" max="1" step="0.05" value="0.35"></div>
         <div class="slider"><span>Hide weaker than</span><output id="stormlo-out"></output><input type="range" id="stormlo" min="10" max="50" step="5" value="20"></div>
         <canvas id="storm-lg" width="560" height="56" style="width:100%;height:28px;display:block"></canvas>
         <p class="note" id="storm-note"></p>
       </div>
     </details>
+
     <details class="sec" id="g-tfr">
       <summary><h2>TFRs <span class="count" id="tfr-count"></span></h2></summary>
       <div class="body">
@@ -407,7 +408,7 @@ if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(loc
         <p class="note">Click an aircraft or an airspace volume for details. A selected aircraft with FAA flight-plan data shows its forecast path for up to 30 minutes as a dashed line, inside a fan that widens and fades as it gets less certain (an estimate, not for navigation), and dims the others. Aircraft without one appear where they last reported; press Esc or click empty space to clear. This browser saves your settings and view.</p>
         <div class="row"><button class="btn grow" id="btn-intro">About Airspace 3D, privacy and my other projects</button></div>
         <div class="row"><button class="btn grow" id="btn-reset-prefs">Reset all settings</button></div>
-        <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; the viewer smooths narrow peaks, more so in large areas. Not for terrain avoidance. With 3D terrain off, the viewer draws the ground flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
+        <p class="note">Charts are for reference only and may not be current. Terrain uses the same vertical stretch as aircraft and airspace; the viewer smooths narrow peaks, more so in large areas. Not for terrain avoidance. With 3D terrain off, the viewer draws the ground flat at the center airport's elevation. Aircraft altitudes are barometric as reported. Airspace: <a href="https://adds-faa.opendata.arcgis.com/" target="_blank" rel="noopener">FAA Aeronautical Information Services</a> (28-day cycle). TFRs: <a href="https://tfr.faa.gov/" target="_blank" rel="noopener">tfr.faa.gov</a>, copied here about twice an hour. Traffic: community ADS-B from <a href="https://adsb.lol" target="_blank" rel="noopener">adsb.lol</a> (ODbL) or <a href="https://airplanes.live" target="_blank" rel="noopener">airplanes.live</a>. Weather radar: NOAA/NWS <a href="https://registry.opendata.aws/noaa-nexrad/" target="_blank" rel="noopener">NEXRAD Level II</a> on AWS. Aircraft type names: ICAO Doc 8643 via the <a href="https://www.mictronics.de/aircraft-database/" target="_blank" rel="noopener">Mictronics database</a>. Ground maps: FAA VFR sectional and terminal area charts (56-day cycle), <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>, and USGS National Map orthoimagery (public domain). Terrain: USGS 3DEP, SRTM and GMTED2010, courtesy of the U.S. Geological Survey, and other sources via <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen, AWS Open Data; <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">full credits</a>). Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth.</p>
       </div>
     </details>
   </div>
@@ -466,7 +467,7 @@ if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(loc
     <section>
       <h3>Your privacy</h3>
       <p>I protect the privacy of everyone who uses my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If anyone ever sponsors a project, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong> <a href="/manifesto/">My manifesto</a> explains why.</p>
-      <p>Airspace 3D has no accounts, cookies, analytics or third-party advertising networks, and it never asks for your location. Your settings stay in your own browser. To fetch traffic and weather it sends only the area you're viewing. Like any web page, it loads charts, terrain, fonts and code from public services (the FAA, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
+      <p>Airspace 3D has no accounts, cookies, analytics or third-party advertising networks, and it never asks for your location. Your settings stay in your own browser. To fetch traffic and weather it sends only the area you're viewing. Like any web page, it loads charts, terrain, fonts and code from public services (the FAA, USGS, OpenStreetMap, NOAA’s radar archive on Amazon Web Services, Google Fonts and jsDelivr), which see an ordinary web request.</p>
     </section>
     <footer>
       <p class="fine">For reference and curiosity only. Not for navigation or flight planning: check official charts and NOTAMs.</p>
@@ -514,7 +515,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 const $ = (id) => document.getElementById(id);
 // App mode state, or null on the website. The commands are at the end of this script; app/README.md describes them.
 const APP = document.documentElement.classList.contains('app') ? { card: false, fps: 30, last: 0, paused: false, insets: { top: 0, right: 0, bottom: 0, left: 0 }, want: null, told: false } : null;
-const STORM_DEMO = new URLSearchParams(location.search).has('storm') && !APP;   // ?storm: the 3D radar prototype
+const STORM_DEMO = new URLSearchParams(location.search).has('storm') && !APP;   // ?storm: a saved storm instead of live radar
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
 // TFRs: the TFR relay (Cloudflare Worker, proxy/tfr-worker/) builds them from tfr.faa.gov and keeps them for up to
 // 30 minutes. The copy in this repo is only a fallback for when the relay can't be reached.
@@ -564,7 +565,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt', temp: 'C', press: 'inHg' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, autoB: true, follow: true, declutter: true, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, follow: true, declutter: true, chart: APP ? 'none' : 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -641,7 +642,7 @@ function savePrefsNow() {
   const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB } = S;
   const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, chart, groundB, relayDefault: true, sizeV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
-  try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
+  try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...p, storm: STORM ? { on: STORM.on, lo: STORM.lo, density: STORM.density } : undefined })); } catch (e) { /* storage full or blocked */ }
 }
 function savePrefs() { if (prefsOff) return; clearTimeout(saveTimer); saveTimer = setTimeout(savePrefsNow, 600); }
 window.addEventListener('pagehide', () => savePrefsNow());
@@ -1230,11 +1231,13 @@ function buildClassA() {
   const l = textSprite('CLASS A · 18,000 ft MSL', '#8fa3b8', 12, 600, 4); l.position.set(R * 0.72, 0, -R * 0.72); classAGroup.add(l);
   layoutClassA();
 }
-// ------------------------------------------------------------ storms (prototype, only with ?storm in the address)
-// One saved piece of the National Weather Service's 3D radar mosaic (MRMS), drawn as a see-through volume at true height.
-// The ray march and colors are the ones in NEXRAD 3D Weather Radar. Data: data/sample-storm.json says what's in the .bin.gz,
-// one byte of dBZ per cell (0 = nothing), west to east, then north to south, then bottom to top.
-const STORM = STORM_DEMO ? { on: true, lo: 20, density: 0.35, src: null, grid: null, n: window.innerWidth < 760 ? 192 : 288 } : null;
+// ------------------------------------------------------------ storms
+// Weather radar drawn as a see-through volume at true height, with the ray march and colors of NEXRAD 3D Weather Radar.
+// Live: the newest scan from the nearest NEXRAD radar, straight from NOAA's public archive on AWS. core/radar-worker.js decodes it.
+// With ?storm in the address: a saved piece of the National Weather Service's 3D mosaic (MRMS). data/sample-storm.json says what's in
+// the .bin.gz, one byte of dBZ per cell (0 = nothing), west to east, then north to south, then bottom to top.
+const STORM = APP ? null : { on: STORM_DEMO, lo: 20, density: 0.35, src: null, grid: null, n: window.innerWidth < 760 ? 192 : 288 };
+if (STORM && !STORM_DEMO && PREFS && PREFS.storm) { const p = PREFS.storm; STORM.on = p.on === true; STORM.lo = clampNum(p.lo, 10, 50, 20); STORM.density = clampNum(p.density, 0.05, 1, 0.35); }
 const DBZ_MAX = 80, DBZ_COLORS = [[0, '#019ff4'], [10, '#019ff4'], [15, '#0300f4'], [20, '#02fd02'], [25, '#01c501'], [30, '#008e00'], [35, '#fdf802'], [40, '#e5bc00'], [45, '#fd9500'], [50, '#fd0000'], [55, '#d40000'], [60, '#bc0000'], [65, '#f800fd'], [70, '#9854c6'], [75, '#fdfdfd']];
 const dbzColor = (v) => { let c = DBZ_COLORS[0][1]; for (const [at, col] of DBZ_COLORS) if (v >= at) c = col; return c; };
 if (STORM) {
@@ -1289,9 +1292,12 @@ function placeStorm() {
       out[(k * n + j) * n + i] = (d[o] * (1 - fu) + d[o + 1] * fu) * (1 - fv) + (d[o + m.nx] * (1 - fu) + d[o + m.nx + 1] * fu) * fv;
     }
   }
-  STORM.mat.uniforms.vol.value?.dispose();
-  const t = new THREE.Data3DTexture(out, n, n, m.nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  STORM.mat.uniforms.vol.value = t; STORM.grid = { d: out, W, z0: m.z0 - m.dz / 2, H: m.nz * m.dz };
+  setStormGrid(out, W, m.nz, m.z0 - m.dz / 2, m.nz * m.dz);
+}
+function setStormGrid(d, W, nz, z0, H) {
+  const n = STORM.n; STORM.mat.uniforms.vol.value?.dispose();
+  const t = new THREE.Data3DTexture(d, n, n, nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  STORM.mat.uniforms.vol.value = t; STORM.grid = { d, W, nz, z0, H };
   requestRender();
 }
 function layoutStorm() {   // each frame, so it follows the vertical stretch
@@ -1301,8 +1307,8 @@ function layoutStorm() {   // each frame, so it follows the vertical stretch
   u.steps.value = interacting || S.spin ? 120 : window.innerWidth < 760 ? 200 : 320; u.lo.value = STORM.lo / DBZ_MAX; u.density.value = STORM.density;
 }
 const stormAt = (x, yKm, z) => {
-  const g = STORM.grid, n = STORM.n, i = Math.floor((x / g.W + 0.5) * n), j = Math.floor((z / g.W + 0.5) * n), k = Math.floor((yKm - g.z0) / g.H * STORM.src.nz);
-  return i < 0 || j < 0 || k < 0 || i >= n || j >= n || k >= STORM.src.nz ? 0 : g.d[(k * n + j) * n + i];
+  const g = STORM.grid, n = STORM.n, i = Math.floor((x / g.W + 0.5) * n), j = Math.floor((z / g.W + 0.5) * n), k = Math.floor((yKm - g.z0) / g.H * g.nz);
+  return i < 0 || j < 0 || k < 0 || i >= n || j >= n || k >= g.nz ? 0 : g.d[(k * n + j) * n + i];
 };
 // How much of an aircraft still shows through the storm between it and the camera: aircraft are drawn on top, so without this one
 // behind a storm would look like it's in front. Never below 0.3, so none gets lost.
@@ -1313,18 +1319,89 @@ function stormFade(x, yKm, z) {
   for (let i = 0; i < N; i++) { const f = (i + 0.5) / N * reach, v = stormAt(x + dx * f, yKm + dy * f, z + dz * f) / DBZ_MAX; if (v >= lo) sum += 0.06 + Math.pow((v - lo) / (1 - lo), 1.4); }
   return Math.max(0.3, Math.exp(-sum * STORM.density * L * reach / N));
 }
+// ---- live radar
+const RADAR_BUCKET = 'https://unidata-nexrad-level2.s3.amazonaws.com/', RADAR_MAX_KM = 300, RADAR_OLD_MIN = 40;
+// radar positions (lat, lon), from NEXRAD 3D Weather Radar
+const RADARS = `KABR 45.4558 -98.4131|KABX 35.1497 -106.8233|KAKQ 36.9839 -77.0075|KAMA 35.2333 -101.7089|KAMX 25.6106 -80.4131|KAPX 44.9072 -84.7197|KARX 43.8228 -91.1911|KATX 48.1947 -122.4944|KBBX 39.4961 -121.6317|KBGM 42.1997 -75.9850|KBHX 40.4983 -124.2919|KBIS 46.7708 -100.7603|KBIX 30.4104 -88.9244|KBLX 45.8539 -108.6061|KBMX 33.1719 -86.7697|KBOX 41.9558 -71.1375|KBRO 25.9156 -97.4186|KBUF 42.9486 -78.7369|KBYX 24.5969 -81.7033|KCAE 33.9486 -81.1186|KCBW 46.0392 -67.8069|KCBX 43.4908 -116.2344|KCCX 40.9231 -78.0039|KCLE 41.4131 -81.8600|KCLX 32.6556 -81.0422|KCRP 27.7839 -97.5108|KCXX 44.5111 -73.1664|KCYS 41.1519 -104.8061|KDAX 38.5011 -121.6767|KDDC 37.7608 -99.9683|KDFX 29.2725 -100.2803|KDGX 32.2800 -89.9844|KDIX 39.9469 -74.4111|KDLH 46.8369 -92.2097|KDMX 41.7311 -93.7228|KDOX 38.8256 -75.4400|KDTX 42.6997 -83.4717|KDVN 41.6117 -90.5808|KDYX 32.5383 -99.2542|KEAX 38.8103 -94.2642|KEMX 31.8936 -110.6303|KENX 42.5864 -74.0644|KEOX 31.4603 -85.4594|KEPZ 31.8731 -106.6975|KESX 35.7011 -114.8914|KEVX 30.5642 -85.9214|KEWX 29.7036 -98.0281|KEYX 35.0978 -117.5600|KFCX 37.0242 -80.2742|KFDR 34.3622 -98.9761|KFDX 34.6353 -103.6294|KFFC 33.3633 -84.5658|KFSD 43.5878 -96.7289|KFSX 34.5744 -111.1983|KFTG 39.7867 -104.5453|KFWS 32.5728 -97.3028|KGGW 48.2064 -106.6242|KGJX 39.0622 -108.2131|KGLD 39.3669 -101.7000|KGRB 44.4983 -88.1111|KGRK 30.7217 -97.3828|KGRR 42.8939 -85.5447|KGSP 34.8831 -82.2203|KGWX 33.8967 -88.3289|KGYX 43.8914 -70.2569|KHDC 30.5190 -90.4070|KHDX 33.0764 -106.1222|KHGX 29.4719 -95.0789|KHNX 36.3142 -119.6311|KHPX 36.7367 -87.2850|KHTX 34.9306 -86.0836|KICT 37.6544 -97.4425|KICX 37.5908 -112.8622|KILN 39.4203 -83.8217|KILX 40.1506 -89.3367|KIND 39.7075 -86.2803|KINX 36.1750 -95.5644|KIWA 33.2892 -111.6692|KIWX 41.4086 -85.7000|KJAX 30.4844 -81.7019|KJGX 32.6750 -83.3511|KJKL 37.5908 -83.3131|KLBB 33.6542 -101.8136|KLCH 30.1250 -93.2158|KLGX 47.1158 -124.1069|KLIX 30.3367 -89.8253|KLNX 41.9578 -100.5758|KLOT 41.6044 -88.0847|KLRX 40.7397 -116.8028|KLSX 38.6989 -90.6828|KLTX 33.9892 -78.4292|KLVX 37.9753 -85.9439|KLWX 38.9763 -77.4875|KLZK 34.8364 -92.2619|KMAF 31.9433 -102.1889|KMAX 42.0811 -122.7161|KMBX 48.3925 -100.8644|KMHX 34.7758 -76.8764|KMKX 42.9678 -88.5506|KMLB 28.1131 -80.6544|KMOB 30.6794 -88.2397|KMPX 44.8489 -93.5653|KMQT 46.5311 -87.5483|KMRX 36.1683 -83.4019|KMSX 47.0411 -113.9861|KMTX 41.2628 -112.4469|KMUX 37.1553 -121.8975|KMVX 47.5281 -97.3250|KMXX 32.5367 -85.7897|KNKX 32.9189 -117.0419|KNQA 35.3447 -89.8733|KOAX 41.3203 -96.3664|KOHX 36.2472 -86.5625|KOKX 40.8656 -72.8644|KOTX 47.6806 -117.6258|KPAH 37.0683 -88.7719|KPBZ 40.5317 -80.2183|KPDT 45.6906 -118.8528|KPOE 31.1553 -92.9758|KPUX 38.4594 -104.1814|KRAX 35.6653 -78.4900|KRGX 39.7542 -119.4611|KRIW 43.0661 -108.4767|KRLX 38.3119 -81.7239|KRTX 45.7150 -122.9642|KSFX 43.1058 -112.6853|KSGF 37.2353 -93.4003|KSHV 32.4506 -93.8411|KSJT 31.3711 -100.4922|KSOX 33.8178 -117.6350|KSRX 35.2906 -94.3617|KTBW 27.7053 -82.4019|KTFX 47.4597 -111.3844|KTLH 30.3975 -84.3289|KTLX 35.3331 -97.2775|KTWX 38.9969 -96.2325|KTYX 43.7558 -75.6800|KUDX 44.1250 -102.8294|KUEX 40.3208 -98.4417|KVAX 30.8900 -83.0019|KVBX 34.8381 -120.3958|KVNX 36.7408 -98.1275|KVTX 34.4117 -119.1786|KVWX 38.2600 -87.7247|KYUX 32.4953 -114.6558|PABC 60.7928 -161.8742|PACG 56.8528 -135.5292|PAEC 64.5114 -165.2950|PAHG 60.7259 -151.3515|PAIH 59.4619 -146.3011|PAKC 58.6794 -156.6294|PAPD 65.0356 -147.4992|PGUA 13.4544 144.8083|PHKI 21.8942 -159.5522|PHKM 20.1256 -155.7778|PHMO 21.1328 -157.1800|PHWA 19.0950 -155.5689|TJUA 18.1175 -66.0786`.split('|').map((r) => { const [id, lat, lon] = r.split(' '); return { id, lat: +lat, lon: +lon }; });
+const LIVE = { worker: null, seq: 0, wait: new Map(), site: null, key: '', time: 0, busy: false, again: false, checkedAt: 0, err: '' };
+function radarCall(msg, transfer) {
+  if (!LIVE.worker) {
+    const fail = (t) => { for (const w of LIVE.wait.values()) w.no(new Error(t)); LIVE.wait.clear(); };
+    LIVE.worker = new Worker('core/radar-worker.js');
+    LIVE.worker.onmessage = (e) => { const w = LIVE.wait.get(e.data.id); LIVE.wait.delete(e.data.id); if (w) e.data.error ? w.no(new Error(e.data.error)) : w.ok(e.data.result); };
+    LIVE.worker.onerror = () => { fail('the radar decoder stopped'); LIVE.worker.terminate(); LIVE.worker = null; LIVE.key = ''; };
+  }
+  return new Promise((ok, no) => { const id = ++LIVE.seq; LIVE.wait.set(id, { ok, no }); LIVE.worker.postMessage({ ...msg, id }, transfer || []); });
+}
+// The newest finished scan from the last 40 minutes. Files are named by when the scan started, in UTC.
+async function newestScan(site) {
+  const now = Date.now(), from = new Date(now - RADAR_OLD_MIN * 60000), days = [new Date(now), from].map((t) => t.toISOString().slice(0, 10).replace(/-/g, '/'));
+  for (const day of new Set(days)) {
+    const pre = day + '/' + site + '/', at = pre + site + from.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
+    const r = await fetch(RADAR_BUCKET + '?list-type=2&prefix=' + encodeURIComponent(pre) + '&start-after=' + encodeURIComponent(at), { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const keys = [...(await r.text()).matchAll(/<Key>([^<]+)<\/Key>/g)].map((m) => m[1]).filter((k) => /_V\d\d$/.test(k));
+    if (keys.length) return keys[keys.length - 1];
+  }
+  return null;
+}
+function clearStorm() { STORM.grid = null; STORM.at = null; requestRender(); }
+async function updateRadar() {
+  if (!STORM || STORM_DEMO || !STORM.on) return;
+  if (LIVE.busy) { LIVE.again = true; return; }
+  LIVE.busy = true; LIVE.checkedAt = Date.now();
+  const at = P, moved = () => at !== P || !STORM.on;
+  try {
+    const near = RADARS.map((r) => ({ ...r, d: P.fwd(r.lat, r.lon).d })).filter((r) => r.d < RADAR_MAX_KM).sort((a, b) => a.d - b.d).slice(0, 3);
+    if (!LIVE.key) radarNote('Looking for the newest scan…');
+    let site = null, key = null;
+    for (const r of near) { key = await newestScan(r.id); if (moved()) return; if (key) { site = r; break; } }   // a radar that's down: try the next one
+    LIVE.site = site; LIVE.err = near.length ? key ? '' : 'The radars near here haven’t posted a scan in the last ' + RADAR_OLD_MIN + ' minutes.' : 'There’s no National Weather Service radar near here.';
+    if (!key) { LIVE.key = ''; clearStorm(); return; }
+    if (key !== LIVE.key) {
+      if (!STORM.grid) radarNote('Loading ' + site.id + '…');
+      const r = await fetch(RADAR_BUCKET + key, { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+      const buf = await r.arrayBuffer(); if (moved()) return;
+      LIVE.key = ''; const v = await radarCall({ cmd: 'load', buffer: buf }, [buf]);
+      LIVE.key = key; LIVE.time = v.time; STORM.at = null;
+    }
+    if (moved()) return;
+    if (STORM.at !== at) {   // a new scan or a new area
+      const W = radiusKm() * 2.3, nz = 45, H = 18, g = await radarCall({ cmd: 'grid', lat0: at.lat0, lon0: at.lon0, width: W, n: STORM.n, nz, height: H });
+      if (moved()) return;
+      setStormGrid(g.data, W, nz, 0, H); STORM.at = at;
+    }
+  } catch (e) { LIVE.err = 'Couldn’t get the newest scan (' + (e.name === 'TimeoutError' ? 'timed out' : e.message) + '). Trying again in a minute.'; } finally {
+    LIVE.busy = false; if (LIVE.again) { LIVE.again = false; updateRadar(); } else radarStatus();
+  }
+}
+function radarNote(t, warn) { $('storm-note').textContent = t; $('storm-note').classList.toggle('warn', !!warn); }
+function radarStatus() {
+  if (!STORM || STORM_DEMO || LIVE.busy) return;
+  if (!STORM.on) { radarNote('Shows rain, snow and hail around this area in 3D, from the nearest National Weather Service radar. Each update is a download of about 2 to 20 MB, every 5 to 10 minutes, so Wi-Fi is best.'); return; }
+  const min = Math.round((Date.now() - LIVE.time) / 60000);
+  if (STORM.grid && min > RADAR_OLD_MIN) clearStorm();
+  if (!STORM.grid) { radarNote(LIVE.err || 'No recent scan.', true); return; }
+  let max = 0; for (const v of STORM.grid.d) if (v > max) max = v;
+  radarNote(LIVE.site.id + ' radar, scan started ' + min + ' min ago. ' + (max < STORM.lo ? 'Nothing stronger than ' + STORM.lo + ' dBZ here right now. ' : '') + (LIVE.err ? LIVE.err + ' ' : '') +
+    'One radar can’t see straight up, or low down far away, so storms there can have gaps. An aircraft behind a storm is dimmed. Data: NOAA/NWS NEXRAD. Not for navigation.', !!LIVE.err);
+}
+setInterval(() => { if (document.hidden) return; if (Date.now() - LIVE.checkedAt > 60000) updateRadar(); else radarStatus(); }, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - LIVE.checkedAt > 60000) updateRadar(); });
 function bindStorm() {
   if (!STORM) return;
   $('g-storm').hidden = false;
-  const sync = () => { $('stormd-out').textContent = Math.round(STORM.density * 100) + '%'; $('stormlo-out').textContent = STORM.lo + ' dBZ'; requestRender(); };
-  $('storm').addEventListener('change', (e) => { STORM.on = e.target.checked; sync(); });
+  const sync = () => { $('stormd-out').textContent = Math.round(STORM.density * 100) + '%'; $('stormlo-out').textContent = STORM.lo + ' dBZ'; requestRender(); if (!STORM_DEMO) { radarStatus(); savePrefs(); } };
+  $('storm').checked = STORM.on; $('stormd').value = STORM.density; $('stormlo').value = STORM.lo;
+  $('storm').addEventListener('change', (e) => { STORM.on = e.target.checked; sync(); updateRadar(); });
   $('stormd').addEventListener('input', (e) => { STORM.density = +e.target.value; sync(); });
   $('stormlo').addEventListener('input', (e) => { STORM.lo = +e.target.value; sync(); });
   const g = $('storm-lg').getContext('2d'), X = (v) => (v - 10) / 65 * 560;
   for (let x = 0; x < 560; x++) { g.fillStyle = dbzColor(10 + x / 560 * 65); g.fillRect(x, 0, 1, 24); }
   g.fillStyle = '#9fb2c4'; g.font = `500 21px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center'; for (const v of [20, 30, 40, 50, 60]) g.fillText(v + (v === 20 ? ' dBZ' : ''), X(v), 31);
   sync();
-  $('storm-note').textContent = 'Loading…';
+  if (!STORM_DEMO) return;
+  $('g-storm').open = true; $('storm-note').textContent = 'Loading…';
   loadStorm().then(() => {
     $('storm-note').textContent = 'One saved scan: southern Georgia and the Florida Panhandle, ' + STORM.src.time.slice(0, 16).replace('T', ' ') + ' UTC, with the traffic from that minute. Colors show how strongly rain and ice reflect radar. ' +
       'An aircraft behind a storm is dimmed. Data: NOAA/NWS MRMS. Not live, and not for navigation.';
@@ -3527,6 +3604,7 @@ async function newArea({ keepView, after } = {}) {
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
   controls.maxDistance = Math.min(1800, Math.max(300, R * 8));
   buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain(); placeStorm();
+  if (STORM && !STORM_DEMO) { clearStorm(); updateRadar(); }
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
   if (APP) appEmit('area', appArea());
