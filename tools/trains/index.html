@@ -276,7 +276,7 @@ cv.onkeydown=e=>{const s=60/cam.k,k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[
 const size=new ResizeObserver(()=>{const w=W,r=cv.parentElement.getBoundingClientRect(),z=W?cam.k/fitCam(mode).k:1;W=r.width;H=r.height;DPR=Math.min(2.5,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;const f=fitCam(mode);if(!w||z<1.05)Object.assign(cam,f);dirty=true;if(m===1||m===0)draw()});
 new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').onchange=theme;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){fails=0;poll()}});
-if(location.hash!=='#diagram'){mode=m=0;$('vMap').setAttribute('aria-pressed',true);$('vDia').setAttribute('aria-pressed',false)}
+if(location.hash!=='#diagram')mode=m=0;$('vMap').setAttribute('aria-pressed',!mode);$('vDia').setAttribute('aria-pressed',!!mode);
 const hi=$('hi'),narrow=matchMedia('(max-width:680px)'),frameHim=()=>hi.querySelector('svg').setAttribute('viewBox',narrow.matches?'-35 28 430 324':'0 0 360 520');frameHim();narrow.onchange=frameHim;$('help').onclick=()=>hi.showModal();const seen=()=>{try{localStorage.setItem('welcomed','1')}catch{}},bye=()=>{seen();hi.close()};$('go').onclick=bye;hi.onclick=e=>{if(e.target===hi)bye()};hi.onclose=seen;let met=null;try{met=localStorage.getItem('welcomed')}catch{}if(!met)hi.showModal();
 theme();refresh(true);size.observe(cv.parentElement);requestAnimationFrame(frame);poll();setInterval(poll,POLL);setInterval(status,1000);
 globalThis.__t={parseLive,proj,trains:()=>trains,ST,BY,setMode,pick,cam,liveS,N,place,byClock};
