@@ -20,7 +20,7 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 
 | App | Path | What it is |
 | --- | --- | --- |
-| SkyTag | [`/apps/skytag/`](https://bradploeger.com/apps/skytag/) | Labels live aircraft in the phone's camera view |
+| SkyTag | [`/apps/skytag/`](https://bradploeger.com/apps/skytag/) | Labels live aircraft in the phone's camera view, with Airspace 3D built in as its 3D view |
 | BP-83 | [`/apps/bp83/`](https://bradploeger.com/apps/bp83/) | Graphing calculator with a TI-83 style keypad. The playable web version that used to be at `/tools/bp83/` is in git history (last in commit `54f2cfe`); that address now redirects here |
 
 ## Games
