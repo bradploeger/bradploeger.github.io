@@ -18,6 +18,7 @@ Android) draws the controls, sends in the traffic and gets events back. The webs
 | `set({ ... })` | Changes settings and returns the names it didn't accept |
 | `view('overview' / 'top' / 'side')` | Moves the camera |
 | `setInsets({ top, right, bottom, left })` | Edges covered by the app's controls, in CSS pixels; the scene centers in what's left |
+| `setViewer({ lat, lon, altFt, look, up, tanX, tanY, rangeNm })` | Marks where the person is and draws the part of the sky the phone is pointed at. `look` and `up` are `[east, north, up]` from true north; `tanX`, `tanY` are the tangents of half the picture's width and height. Call it several times a second as the phone moves; `null` removes it |
 | `pause(true / false)` | Stops drawing while another screen covers it |
 | `state()` | The area, selection, aircraft count and every setting |
 
@@ -51,6 +52,7 @@ Each is an object with a `type`:
 - **Fetch traffic natively.** It keeps the request secret out of the page and avoids browser origin rules. Ask for `?path=1` to get forecast paths.
 - **Privacy.** `goTo({ lat, lon })` sends that point to the FAA's servers, and the map and terrain tiles show the rough area.
   Round the user's own position to the 0.1° grid first, as SkyTag does.
+  `setViewer` is the exception: it takes the exact position, which is only drawn, never saved, sent or included in `state()`.
 - **Open links in the system browser**, and don't allow navigation away from the bundled page.
 - **Show the credits and the warning.** The panel's About section (all data credits) and "Not for navigation or flight planning" are
   hidden in app mode, so the app must show them itself.
