@@ -49,7 +49,7 @@ ol li.past{color:var(--dim)}ol li span{flex:1}ol time{font-variant-numeric:tabul
 @media(max-width:760px){#zoom{grid-auto-flow:column}main{flex-direction:column-reverse}aside{width:auto;height:36%;border:0;border-top:1px solid var(--rule)}h1{font-size:22px}header{gap:6px 10px}#status{order:5;flex-basis:100%}.seg button{padding:0 12px}#speed{flex:1}}
 </style>
 <header><div><a class="home" href="/">← Brad's Projects</a><h1>Every Amtrak train</h1></div>
-<div class="seg" role="group" aria-label="View"><button id="vMap" aria-pressed="false">Map</button><button id="vDia" aria-pressed="true">Diagram</button></div>
+<div class="seg" role="group" aria-label="View"><button id="vMap" aria-pressed="true">Map</button><button id="vDia" aria-pressed="false">Diagram</button></div>
 <select id="speed" aria-label="Clock speed"><option value="1">Right now</option><option value="60">1 minute a second</option><option value="600">10 minutes a second</option></select>
 <button id="help">How to use it</button>
 <div id="status" role="status">Placing trains</div></header>
@@ -276,7 +276,7 @@ cv.onkeydown=e=>{const s=60/cam.k,k={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[
 const size=new ResizeObserver(()=>{const w=W,r=cv.parentElement.getBoundingClientRect(),z=W?cam.k/fitCam(mode).k:1;W=r.width;H=r.height;DPR=Math.min(2.5,devicePixelRatio||1);cv.width=W*DPR;cv.height=H*DPR;const f=fitCam(mode);if(!w||z<1.05)Object.assign(cam,f);dirty=true;if(m===1||m===0)draw()});
 new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').onchange=theme;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){fails=0;poll()}});
-if(location.hash==='#map'){mode=m=0;$('vMap').setAttribute('aria-pressed',true);$('vDia').setAttribute('aria-pressed',false)}
+if(location.hash!=='#diagram'){mode=m=0;$('vMap').setAttribute('aria-pressed',true);$('vDia').setAttribute('aria-pressed',false)}
 const hi=$('hi'),narrow=matchMedia('(max-width:680px)'),frameHim=()=>hi.querySelector('svg').setAttribute('viewBox',narrow.matches?'-35 28 430 324':'0 0 360 520');frameHim();narrow.onchange=frameHim;$('help').onclick=()=>hi.showModal();const seen=()=>{try{localStorage.setItem('welcomed','1')}catch{}},bye=()=>{seen();hi.close()};$('go').onclick=bye;hi.onclick=e=>{if(e.target===hi)bye()};hi.onclose=seen;let met=null;try{met=localStorage.getItem('welcomed')}catch{}if(!met)hi.showModal();
 theme();refresh(true);size.observe(cv.parentElement);requestAnimationFrame(frame);poll();setInterval(poll,POLL);setInterval(status,1000);
 globalThis.__t={parseLive,proj,trains:()=>trains,ST,BY,setMode,pick,cam,liveS,N,place,byClock};
