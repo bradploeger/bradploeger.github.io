@@ -338,6 +338,16 @@ if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(loc
       </div>
     </details>
 
+    <details class="sec" id="g-storm" open hidden>
+      <summary><h2>Storms (prototype)</h2></summary>
+      <div class="body">
+        <label class="check"><input type="checkbox" id="storm" checked>Show 3D radar</label>
+        <div class="slider"><span>Density</span><output id="stormd-out"></output><input type="range" id="stormd" min="0.05" max="1" step="0.05" value="0.35"></div>
+        <div class="slider"><span>Hide weaker than</span><output id="stormlo-out"></output><input type="range" id="stormlo" min="10" max="50" step="5" value="20"></div>
+        <canvas id="storm-lg" width="560" height="56" style="width:100%;height:28px;display:block"></canvas>
+        <p class="note" id="storm-note"></p>
+      </div>
+    </details>
     <details class="sec" id="g-tfr">
       <summary><h2>TFRs <span class="count" id="tfr-count"></span></h2></summary>
       <div class="body">
@@ -504,6 +514,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 const $ = (id) => document.getElementById(id);
 // App mode state, or null on the website. The commands are at the end of this script; app/README.md describes them.
 const APP = document.documentElement.classList.contains('app') ? { card: false, fps: 30, last: 0, paused: false, insets: { top: 0, right: 0, bottom: 0, left: 0 }, want: null, told: false } : null;
+const STORM_DEMO = new URLSearchParams(location.search).has('storm') && !APP;   // ?storm: the 3D radar prototype
 const ARC = 'https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/arcgis/rest/services/';
 // TFRs: the TFR relay (Cloudflare Worker, proxy/tfr-worker/) builds them from tfr.faa.gov and keeps them for up to
 // 30 minutes. The copy in this repo is only a fallback for when the relay can't be reached.
@@ -515,7 +526,7 @@ const TFR_URLS = [
 ];
 const TYPES_URL = 'data/aircraft-types.json';   // ICAO type code -> [name, icon shape, kind] (scripts/build-types.js)
 const AIRLINES_URL = 'data/airlines.json';     // ICAO airline code -> [name, 1 for an airline or 0 for private-jet operators]
-const DEMO_URL = 'data/sample-traffic-nyc.json';
+const DEMO_URL = STORM_DEMO ? 'data/sample-storm-traffic.json' : 'data/sample-traffic-nyc.json';
 // Live traffic for this site: the ADS-B position forecaster's feed server (bradploeger/aircraft-position-forecaster).
 // A relay address typed in the panel overrides it (proxy/ has a Cloudflare Worker relay you can run yourself).
 const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
@@ -619,9 +630,10 @@ function applyPrefs(p) {
   if (p.groundB) for (const k of Object.keys(S.groundB)) S.groundB[k] = clampNum(p.groundB[k], 0.15, 1, S.groundB[k]);
 }
 applyPrefs(PREFS);
+if (STORM_DEMO) { S.center = { id: 'KTLH', name: 'Tallahassee International', city: 'Tallahassee, FL', lat: 30.3965, lon: -84.3503, elev: 81 }; S.radius = 60; S.src = 'demo'; S.traffic = true; S.exag = 4; S.style = 'glass'; S.band = [0, 60000]; S.tags = false; S.layers = { ...S.layers, MOA: false, WA: false, PR: false, E: false, E5: false }; $('where').value = 'KTLH'; }
 if (APP) S.src = 'app';   // traffic comes from the host app
-let savedView = PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) && PREFS.view.key ? PREFS.view : null;
-let prefsOff = false, saveTimer = 0;
+let savedView = !STORM_DEMO && PREFS && PREFS.view && Array.isArray(PREFS.view.cam) && Array.isArray(PREFS.view.target) && PREFS.view.key ? PREFS.view : null;
+let prefsOff = STORM_DEMO, saveTimer = 0;
 const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
@@ -635,7 +647,7 @@ function savePrefs() { if (prefsOff) return; clearTimeout(saveTimer); saveTimer 
 window.addEventListener('pagehide', () => savePrefsNow());
 
 // A link like /tools/airspace/#KDEN or #KDEN/100 picks the area.
-const HASH = (() => {
+const HASH = STORM_DEMO ? null : (() => {
   const m = decodeURIComponent(location.hash.slice(1)).match(/^([A-Za-z0-9]{2,5}|-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?)(?:\/(\d+))?$/);
   return m ? { where: m[1], radius: [30, 60, 100, 150].includes(+m[2]) ? +m[2] : null } : null;
 })();
@@ -1217,6 +1229,106 @@ function buildClassA() {
   classAGroup.add(disc);
   const l = textSprite('CLASS A · 18,000 ft MSL', '#8fa3b8', 12, 600, 4); l.position.set(R * 0.72, 0, -R * 0.72); classAGroup.add(l);
   layoutClassA();
+}
+// ------------------------------------------------------------ storms (prototype, only with ?storm in the address)
+// One saved piece of the National Weather Service's 3D radar mosaic (MRMS), drawn as a see-through volume at true height.
+// The ray march and colors are the ones in NEXRAD 3D Weather Radar. Data: data/sample-storm.json says what's in the .bin.gz,
+// one byte of dBZ per cell (0 = nothing), west to east, then north to south, then bottom to top.
+const STORM = STORM_DEMO ? { on: true, lo: 20, density: 0.35, src: null, grid: null, n: window.innerWidth < 760 ? 192 : 288 } : null;
+const DBZ_MAX = 80, DBZ_COLORS = [[0, '#019ff4'], [10, '#019ff4'], [15, '#0300f4'], [20, '#02fd02'], [25, '#01c501'], [30, '#008e00'], [35, '#fdf802'], [40, '#e5bc00'], [45, '#fd9500'], [50, '#fd0000'], [55, '#d40000'], [60, '#bc0000'], [65, '#f800fd'], [70, '#9854c6'], [75, '#fdfdfd']];
+const dbzColor = (v) => { let c = DBZ_COLORS[0][1]; for (const [at, col] of DBZ_COLORS) if (v >= at) c = col; return c; };
+if (STORM) {
+  const lut = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) { const c = parseInt(dbzColor(i / 255 * DBZ_MAX).slice(1), 16); lut.set([c >> 16, c >> 8 & 255, c & 255, 255], i * 4); };
+  STORM.lut = new THREE.DataTexture(lut, 256, 1, THREE.RGBAFormat); STORM.lut.needsUpdate = true;
+  STORM.mat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
+    uniforms: { vol: { value: null }, lut: { value: STORM.lut }, camLocal: { value: new THREE.Vector3() }, boxSize: { value: new THREE.Vector3(1, 1, 1) }, steps: { value: 320 }, lo: { value: 0 }, density: { value: 0 }, stretch: { value: 1 } },
+    vertexShader: 'out vec3 vLocal; void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      precision highp float; precision highp sampler3D;
+      in vec3 vLocal; out highp vec4 outColor;
+      uniform sampler3D vol; uniform sampler2D lut; uniform vec3 camLocal, boxSize; uniform float steps, lo, density, stretch;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec3 ro = camLocal, rd = normalize(vLocal - camLocal), inv = 1.0 / rd, t0 = (-0.5 - ro) * inv, t1 = (0.5 - ro) * inv;
+        vec3 a0 = min(t0, t1), a1 = max(t0, t1);
+        float tn = max(max(a0.x, a0.y), max(a0.z, 0.0)), tf = min(min(a1.x, a1.y), a1.z);
+        if (tf <= tn) discard;
+        float dt = (tf - tn) / steps, km = length(rd * boxSize / vec3(1.0, stretch, 1.0)) * dt, jitter = hash(gl_FragCoord.xy);   // true distance, not stretched
+        vec4 acc = vec4(0.0);
+        for (float i = 0.0; i < steps; i += 1.0) {
+          vec3 p = ro + rd * (tn + (i + jitter) * dt);
+          float v = texture(vol, vec3(p.x + 0.5, p.z + 0.5, p.y + 0.5)).r * 255.0 / ${DBZ_MAX.toFixed(1)};
+          if (v < lo) continue;
+          float a = smoothstep(0.0, 0.04, v - lo) * (0.06 + pow(clamp((v - lo) / (1.0 - lo), 0.0, 1.0), 1.4));
+          a = 1.0 - exp(-a * density * km);
+          acc.rgb += (1.0 - acc.a) * a * texture(lut, vec2(v, 0.5)).rgb; acc.a += (1.0 - acc.a) * a;
+          if (acc.a > 0.97) break;
+        }
+        if (acc.a < 0.004) discard;
+        outColor = vec4(acc.rgb / acc.a, acc.a);
+      }` });
+  STORM.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), STORM.mat); STORM.mesh.frustumCulled = false; STORM.mesh.visible = false; STORM.mesh.renderOrder = 4.5; scene.add(STORM.mesh);
+}
+async function loadStorm() {
+  const [m, z] = await Promise.all([getJSON('data/sample-storm.json'), fetch('data/sample-storm.bin.gz').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r; })]);
+  const d = new Uint8Array(await new Response(z.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  if (d.length !== m.nx * m.ny * m.nz) throw new Error('unexpected size');
+  STORM.src = { ...m, d }; placeStorm();
+}
+// Resamples the latitude/longitude cells onto a square grid in the scene's own projection. Run again when the area changes.
+function placeStorm() {
+  if (!STORM || !STORM.src) return;
+  const m = STORM.src, n = STORM.n, W = radiusKm() * 2.3, out = new Uint8Array(n * n * m.nz);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const ll = P.inv(((i + 0.5) / n - 0.5) * W, ((j + 0.5) / n - 0.5) * W), u = (ll.lon - m.west) / m.step, v = (m.north - ll.lat) / m.step;
+    const a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b; if (a < 0 || b < 0 || a >= m.nx - 1 || b >= m.ny - 1) continue;
+    for (let k = 0; k < m.nz; k++) {
+      const o = (k * m.ny + b) * m.nx + a, d = m.d;
+      out[(k * n + j) * n + i] = (d[o] * (1 - fu) + d[o + 1] * fu) * (1 - fv) + (d[o + m.nx] * (1 - fu) + d[o + m.nx + 1] * fu) * fv;
+    }
+  }
+  STORM.mat.uniforms.vol.value?.dispose();
+  const t = new THREE.Data3DTexture(out, n, n, m.nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  STORM.mat.uniforms.vol.value = t; STORM.grid = { d: out, W, z0: m.z0 - m.dz / 2, H: m.nz * m.dz };
+  requestRender();
+}
+function layoutStorm() {   // each frame, so it follows the vertical stretch
+  const g = STORM.grid, u = STORM.mat.uniforms; STORM.mesh.visible = !!g && STORM.on; if (!STORM.mesh.visible) return;
+  STORM.mesh.scale.set(g.W, g.H * S.exag, g.W); STORM.mesh.position.set(0, (g.z0 + g.H / 2) * S.exag, 0); STORM.mesh.updateMatrixWorld();
+  u.boxSize.value.copy(STORM.mesh.scale); u.stretch.value = S.exag; u.camLocal.value.copy(STORM.mesh.worldToLocal(camera.position.clone()));
+  u.steps.value = interacting || S.spin ? 120 : window.innerWidth < 760 ? 200 : 320; u.lo.value = STORM.lo / DBZ_MAX; u.density.value = STORM.density;
+}
+const stormAt = (x, yKm, z) => {
+  const g = STORM.grid, n = STORM.n, i = Math.floor((x / g.W + 0.5) * n), j = Math.floor((z / g.W + 0.5) * n), k = Math.floor((yKm - g.z0) / g.H * STORM.src.nz);
+  return i < 0 || j < 0 || k < 0 || i >= n || j >= n || k >= STORM.src.nz ? 0 : g.d[(k * n + j) * n + i];
+};
+// How much of an aircraft still shows through the storm between it and the camera: aircraft are drawn on top, so without this one
+// behind a storm would look like it's in front. Never below 0.3, so none gets lost.
+function stormFade(x, yKm, z) {
+  if (!STORM || !STORM.grid || !STORM.on) return 1;
+  const c = camera.position, cy = c.y / S.exag, dx = c.x - x, dy = cy - yKm, dz = c.z - z, L = Math.hypot(dx, dy, dz), reach = Math.min(1, STORM.grid.W * 1.5 / L), N = 90;
+  let sum = 0; const lo = STORM.lo / DBZ_MAX;
+  for (let i = 0; i < N; i++) { const f = (i + 0.5) / N * reach, v = stormAt(x + dx * f, yKm + dy * f, z + dz * f) / DBZ_MAX; if (v >= lo) sum += 0.06 + Math.pow((v - lo) / (1 - lo), 1.4); }
+  return Math.max(0.3, Math.exp(-sum * STORM.density * L * reach / N));
+}
+function bindStorm() {
+  if (!STORM) return;
+  $('g-storm').hidden = false;
+  const sync = () => { $('stormd-out').textContent = Math.round(STORM.density * 100) + '%'; $('stormlo-out').textContent = STORM.lo + ' dBZ'; requestRender(); };
+  $('storm').addEventListener('change', (e) => { STORM.on = e.target.checked; sync(); });
+  $('stormd').addEventListener('input', (e) => { STORM.density = +e.target.value; sync(); });
+  $('stormlo').addEventListener('input', (e) => { STORM.lo = +e.target.value; sync(); });
+  const g = $('storm-lg').getContext('2d'), X = (v) => (v - 10) / 65 * 560;
+  for (let x = 0; x < 560; x++) { g.fillStyle = dbzColor(10 + x / 560 * 65); g.fillRect(x, 0, 1, 24); }
+  g.fillStyle = '#9fb2c4'; g.font = `500 21px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center'; for (const v of [20, 30, 40, 50, 60]) g.fillText(v + (v === 20 ? ' dBZ' : ''), X(v), 31);
+  sync();
+  $('storm-note').textContent = 'Loading…';
+  loadStorm().then(() => {
+    $('storm-note').textContent = 'One saved scan: southern Georgia and the Florida Panhandle, ' + STORM.src.time.slice(0, 16).replace('T', ' ') + ' UTC, with the traffic from that minute. Colors show how strongly rain and ice reflect radar. ' +
+      'An aircraft behind a storm is dimmed. Data: NOAA/NWS MRMS. Not live, and not for navigation.';
+  }).catch((e) => { $('storm-note').textContent = 'Couldn’t load the storm (' + e.message + ').'; });
 }
 function layoutClassA() { classAGroup.position.y = ftToY(CLASS_A_FT) * S.exag; classAGroup.visible = S.classA; }
 
@@ -2165,9 +2277,9 @@ function updateTrafficNote() {
   if (S.src === 'demo') {
     const d = AC.snapshot ? new Date(AC.snapshot) : null;
     const far = P.fwd(40.64, -73.78).d > radiusKm() + 60;
-    n.append('A real snapshot of the New York area' + (d ? ' from ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '') + ', frozen in time. ');
+    n.append('A real snapshot of the ' + (STORM_DEMO ? 'Tallahassee' : 'New York') + ' area' + (d ? ' from ' + d.toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '') + ', frozen in time. ');
     if (far) {
-      const b = document.createElement('a'); b.href = '#'; b.textContent = 'Go to New York';
+      const b = document.createElement('a'); b.href = '#'; b.textContent = STORM_DEMO ? 'Go to Tallahassee' : 'Go to New York';
       b.addEventListener('click', (e) => { e.preventDefault(); goWhere('KJFK'); }); n.append(b);
     }
     if (AC.err) { n.classList.add('warn'); n.textContent = AC.err; }
@@ -2427,7 +2539,7 @@ function updateAircraft(now) {
     if (TERR.h) tmp3[1] = o.ground ? gft : Math.max(tmp3[1], gft + 30);   // reported altitudes are approximate: never draw one underground
     o.cur = [tmp3[0], tmp3[1], tmp3[2]];
     const y = ftToY(tmp3[1]), sel = SEL.type === 'ac' && SEL.ac === o;
-    const alpha = dim && !sel ? DIM : 1;
+    const alpha = Math.min(dim && !sel ? DIM : 1, sel || o.emerg ? 1 : stormFade(tmp3[0], y, tmp3[2]));
     if (o.emerg) { tmpC[0] = 1; tmpC[1] = 0.25; tmpC[2] = 0.2; } else if (o.ground) { tmpC[0] = 0.6; tmpC[1] = 0.66; tmpC[2] = 0.74; } else altColor(tmp3[1], tmpC);
     acAttitude(o, now, att);
     addModel(att[0] == null ? 'nodir' : o.type.shape, tmp3[0], y * S.exag, tmp3[2], att[0] || 0, att[1], sel ? SEL_SIZE : o.emerg ? 1.4 : o.ground ? 0.65 : 1, tmpC, alpha);
@@ -3414,7 +3526,7 @@ async function newArea({ keepView, after } = {}) {
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
   controls.maxDistance = Math.min(1800, Math.max(300, R * 8));
-  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain();
+  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain(); placeStorm();
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
   if (APP) appEmit('area', appArea());
@@ -3506,6 +3618,7 @@ function frame(now) {
   if (pulse) { const k = 0.55 + 0.45 * Math.sin(now / 420); const m = MATS.TFR; if (m) m.edge.opacity = 0.45 + 0.55 * k; }
   updateAircraft(Date.now());
   if (S.labels === 'full' && AC.live && now - lastLabelRefresh > 15000) { lastLabelRefresh = now; rebuildLabels(false); }
+  if (STORM) layoutStorm();
   renderer.render(scene, camera);
 }
 
@@ -3753,7 +3866,7 @@ if (APP) {
 
 // ------------------------------------------------------------ start
 window.addEventListener('resize', resize);
-bindUI(); syncPanel(); resize(); drawLegend(); updateTrafficNote();
+bindUI(); bindStorm(); syncPanel(); resize(); drawLegend(); updateTrafficNote();
 requestAnimationFrame(frame);
 (async () => {
   // labels are drawn into canvases, so give the web font a moment to arrive first
