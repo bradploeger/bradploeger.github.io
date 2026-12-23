@@ -69,6 +69,8 @@ Not linked from the home page and marked `noindex`. Share the address directly.
 
 - **Forecast paths**: the viewer asks the relay for `?path=1` and draws the selected aircraft's path
   from it, out to 30 minutes (straight ahead where the feed's forecast stops).
+- **App mode**: `?app` shows only the scene, controlled by a phone app around it. Commands, events and the bundling
+  script are described in [`tools/airspace/app/README.md`](tools/airspace/app/README.md).
 - **Terrain**: elevation tiles from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) open dataset,
   read straight from the browser. The ground map is draped over it at the same vertical stretch as everything else.
 - **Aircraft types**: `tools/airspace/data/aircraft-types.json` gives each ICAO type code a plain-English
