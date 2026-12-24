@@ -18,6 +18,7 @@ const NAMES = [
 ];
 const TITLE = NAMES.join(' ');
 const PIRATE = 'Beelzebub’s Rain Lantern';   // the one exception: what the Pirate calls it. Five quick taps on the title show it, one more puts the real name back.
+const pirateSays = (name) => window.pirate ? name.replace('Marthasville', 'La Charette') : name;   // he only knows the old river village
 // His map names the neighbors too. Each has a spot for the whole-country view, then spots along the border for close-ups: [lat, lon].
 const PIRATE_LANDS = [
   ['Maple Leaf Icelanders', [51.6, -101], [[49.9, -121.5], [49.9, -114], [49.9, -105], [49.9, -98], [49.4, -88.5], [42.5, -81.9], [43.3, -80], [45.3, -77], [46.4, -72.3], [46.6, -66.8]]],
@@ -159,7 +160,7 @@ function label(text, x, z, px) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false })); s.position.set(x, 0, z); s.center.set(0.5, -0.1); s.userData = { px, ar: c.width / c.height }; s.renderOrder = 6; sprites.add(s);
 }
 function sizeSprites() { const k = 2 * Math.tan(camera.fov * D2R / 2) / innerHeight; for (const s of sprites.children) s.scale.set(s.userData.px * s.userData.ar * k, s.userData.px * k, 1); }
-addEventListener('pirate', () => { if (P) { buildMap(); draw(); } });
+addEventListener('pirate', () => { if (P) { buildMap(); info(); draw(); } });
 function buildMap() {
   clear(map); clear(sprites);
   const far = S.view ? S.r * KM_NM * 1.6 : 4000, add = (lines, color, opacity) => {
@@ -173,7 +174,7 @@ function buildMap() {
     const near = (S.view ? border : [all]).map(([lat, lon]) => P.fwd(lat, lon)).sort((a, b) => a[2] - b[2])[0];
     if (!S.view || near[2] < S.r * KM_NM * 1.4) { kept.push(near); label(name, near[0], near[1], phone && !S.view ? 17 : 24); }
   }
-  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
+  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(pirateSays(name), x, z, 15); } }
   sizeSprites();
 }
 
@@ -250,7 +251,7 @@ async function load() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 function info() {
-  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? S.view.name : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
+  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? pirateSays(S.view.name) : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
   const t = new Date(V.head.time), age = Math.max(0, Math.round((Date.now() - t) / 60000)); e.className = age > OLD_MIN ? 'old' : ''; e.style.whiteSpace = 'pre-line';
   e.textContent = `${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${age} min ago` + (V.max ? `\nstrongest ${V.max} dBZ` + (V.top ? `\ntops ${Math.round(V.top * 3.28084)},000 ft` : '') : '');
 }
@@ -310,7 +311,7 @@ $('b-panel').addEventListener('click', () => panel($('panel').hidden));
 $('find').addEventListener('submit', (e) => {
   e.preventDefault(); const q = $('where').value.trim(), m = q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/); if (!q) return;
   if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) at(+m[1], +m[2]);
-  else { const s = q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
+  else { const s = window.pirate && /^la char/i.test(q) ? 'marthasville' : q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
   if (phone) panel(false);
 });
 $('b-me').addEventListener('click', () => { if (!navigator.geolocation) { say('This browser can’t share a location.'); return; } say('Finding your area…');
