@@ -18,6 +18,7 @@ const NAMES = [
 ];
 const TITLE = NAMES.join(' ');
 const PIRATE = 'Beelzebub’s Rain Lantern';   // the one exception: what the Pirate calls it. Five quick taps on the title show it, one more puts the real name back.
+const pirateSays = (name) => window.pirate ? name.replace('Marthasville', 'La Charette') : name;   // he only knows the old river village
 // His map names the neighbors too. Each has a spot for the whole-country view, then spots along the border for close-ups: [lat, lon].
 const PIRATE_LANDS = [
   ['Maple Leaf Icelanders', [51.6, -101], [[49.9, -121.5], [49.9, -114], [49.9, -105], [49.9, -98], [49.4, -88.5], [42.5, -81.9], [43.3, -80], [45.3, -77], [46.4, -72.3], [46.6, -66.8]]],
@@ -94,7 +95,6 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
   <p class="note">Not for navigation or safety decisions: check <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a> for warnings.</p>
   <p class="note">This page sends the area you view to its radar server, rounded to 0.1°. “Near me” rounds your position before it leaves your device. No accounts, cookies or analytics; your settings stay in this browser.</p>
   <p class="note">Radar: NOAA/NWS MRMS. Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth. For one radar in full detail, or past storms, see <a href="/tools/nexrad/">NEXRAD 3D Weather Radar</a>.</p>
-  <p class="note"><a href="/">← Brad’s Projects</a></p>
 </div>
 <div id="foot"><canvas id="legend" width="560" height="64" aria-label="Color scale, 10 to 75 dBZ"></canvas></div>
 <div id="status" role="status">Loading…</div>
@@ -104,7 +104,7 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { US_BOUNDARIES, US_INTERSTATES, US_CITIES } from './map-data.js';
+import { US_BOUNDARIES, US_INTERSTATES, US_CITIES, US_RIVERS, US_1803 } from './map-data.js';
 
 const $ = (id) => document.getElementById(id);
 // The radar feed (storms.py in bradploeger/aircraft-position-forecaster). ?feed= points a test copy at another server.
@@ -148,7 +148,7 @@ function decodeLines(b64, numbered) {
   for (let n = rd(); n > 0; n--) { if (numbered) rd(); const l = []; for (let c = rd(); c > 0; c--) { x += rd(); y += rd(); l.push([x / 1e4, y / 1e4]); } lines.push(l); }
   return lines;
 }
-const LINES = { states: decodeLines(US_BOUNDARIES.states), counties: decodeLines(US_BOUNDARIES.counties), roads: decodeLines(US_INTERSTATES, true) };
+const LINES = { states: decodeLines(US_BOUNDARIES.states), counties: decodeLines(US_BOUNDARIES.counties), roads: decodeLines(US_INTERSTATES, true), rivers: decodeLines(US_RIVERS.big), streams: decodeLines(US_RIVERS.more), old: decodeLines(US_1803) };
 const map = new THREE.Group(); scene.add(map);
 const sprites = new THREE.Group(); scene.add(sprites);
 let roadLines = null;
@@ -160,21 +160,22 @@ function label(text, x, z, px) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false })); s.position.set(x, 0, z); s.center.set(0.5, -0.1); s.userData = { px, ar: c.width / c.height }; s.renderOrder = 6; sprites.add(s);
 }
 function sizeSprites() { const k = 2 * Math.tan(camera.fov * D2R / 2) / innerHeight; for (const s of sprites.children) s.scale.set(s.userData.px * s.userData.ar * k, s.userData.px * k, 1); }
-addEventListener('pirate', () => { if (P) { buildMap(); draw(); } });
+addEventListener('pirate', () => { $('roads').parentElement.hidden = window.pirate; if (P) { buildMap(); info(); draw(); } });
 function buildMap() {
   clear(map); clear(sprites);
   const far = S.view ? S.r * KM_NM * 1.6 : 4000, add = (lines, color, opacity) => {
     const v = []; for (const l of lines) { let a = null; for (const [lon, lat] of l) { const b = P.fwd(lat, lon), ok = b[2] < far && lat < 49.6; if (a && ok) v.push(a[0], 0, a[1], b[0], 0, b[1]); a = ok ? b : null; } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity })); map.add(m); return m; };
-  if (S.view) add(LINES.counties, 0x34495f, 0.75);
-  roadLines = add(LINES.roads, 0x8a6a3c, 0.8); roadLines.visible = S.roads;
-  add(LINES.states, 0xc4d8ec, 0.85);
+  if (S.view && !window.pirate) add(LINES.counties, 0x34495f, 0.75);
+  roadLines = add(LINES.roads, 0x8a6a3c, 0.8); roadLines.visible = S.roads && !window.pirate;
+  if (window.pirate) { add(LINES.streams, 0x3b82c4, S.view ? 0.75 : 0.35); add(LINES.rivers, 0x4a9be0, 1); }   // he sails: rivers, not highways
+  add(window.pirate ? LINES.old : LINES.states, 0xc4d8ec, 0.85);   // the Pirate's map is from 1803: 17 states, and nothing settled past the Mississippi
   const kept = [], gap = far / (phone ? 7 : 11);
   if (window.pirate) for (const [name, all, border] of PIRATE_LANDS) {
     const near = (S.view ? border : [all]).map(([lat, lon]) => P.fwd(lat, lon)).sort((a, b) => a[2] - b[2])[0];
     if (!S.view || near[2] < S.r * KM_NM * 1.4) { kept.push(near); label(name, near[0], near[1], phone && !S.view ? 17 : 24); }
   }
-  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
+  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(pirateSays(name), x, z, 15); } }
   sizeSprites();
 }
 
@@ -251,7 +252,7 @@ async function load() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 function info() {
-  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? S.view.name : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
+  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? pirateSays(S.view.name) : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
   const t = new Date(V.head.time), age = Math.max(0, Math.round((Date.now() - t) / 60000)); e.className = age > OLD_MIN ? 'old' : ''; e.style.whiteSpace = 'pre-line';
   e.textContent = `${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${age} min ago` + (V.max ? `\nstrongest ${V.max} dBZ` + (V.top ? `\ntops ${Math.round(V.top * 3.28084)},000 ft` : '') : '');
 }
@@ -311,7 +312,7 @@ $('b-panel').addEventListener('click', () => panel($('panel').hidden));
 $('find').addEventListener('submit', (e) => {
   e.preventDefault(); const q = $('where').value.trim(), m = q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/); if (!q) return;
   if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) at(+m[1], +m[2]);
-  else { const s = q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
+  else { const s = window.pirate && /^la char/i.test(q) ? 'marthasville' : q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
   if (phone) panel(false);
 });
 $('b-me').addEventListener('click', () => { if (!navigator.geolocation) { say('This browser can’t share a location.'); return; } say('Finding your area…');
