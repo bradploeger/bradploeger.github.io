@@ -17,6 +17,7 @@ const NAMES = [
   '2020',
 ];
 const TITLE = NAMES.join(' ');
+const PIRATE = 'Beelzebub’s Rain Lantern';   // the one exception: what the Pirate calls it. Five quick taps on the title show it, one more puts the real name back.
 document.title = TITLE;
 </script>
 <meta name="description" content="Live 3D weather radar for the lower 48 states: every NEXRAD radar merged into one picture. Tap a storm to fly into it.">
@@ -41,7 +42,7 @@ a { color: var(--accent); }
 .btn:hover { border-color: var(--accent); }
 .btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: var(--accent); color: var(--ink); border-color: var(--accent); }
 #read { position: fixed; top: calc(12px + var(--t)); right: calc(14px + var(--r)); text-align: right; pointer-events: none; text-shadow: 0 1px 4px var(--bg), 0 0 10px var(--bg); max-width: min(48vw, 100vw - 226px); }
-#read h1 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 700; text-wrap: balance; }
+#read h1 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 700; text-wrap: balance; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 #read h2 { margin: 4px 0 0; font-size: 17px; line-height: 1.15; font-weight: 600; color: var(--accent); }
 #read p { margin: 4px 0 0; font: 12px/1.5 var(--f-mono); color: var(--muted); }
 #read p.old { color: var(--warn); }
@@ -63,7 +64,17 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
 <canvas id="scene" aria-label="3D weather radar map"></canvas>
 <div id="bar"><button class="btn" id="b-us" hidden>← Whole US</button><button class="btn" id="b-panel" aria-expanded="false" aria-controls="panel">Options</button></div>
 <div id="read"><h1 id="r-name">Quantum Advanced Storm Arkturis 24/7 Weather Radar Tracker 2020</h1><h2 id="r-place" hidden></h2><p id="r-info"></p></div>
-<script>{ const h = document.getElementById('r-name'); h.textContent = TITLE; h.style.fontSize = Math.max(12, Math.min(22, 26 - TITLE.length / 9)) + 'px'; }   // the longer it gets, the smaller it's drawn</script>
+<script>
+{
+  const h = document.getElementById('r-name'); let taps = [];
+  const show = (t) => { h.textContent = document.title = t; h.style.fontSize = Math.max(12, Math.min(22, 26 - t.length / 9)) + 'px'; };   // the longer it gets, the smaller it's drawn
+  show(TITLE);
+  h.addEventListener('click', (e) => {
+    if (h.textContent === PIRATE) { taps = []; return show(TITLE); }
+    taps = [...taps.filter((t) => e.timeStamp - t < 2500), e.timeStamp]; if (taps.length >= 5) show(PIRATE);
+  });
+}
+</script>
 <div id="panel" hidden>
   <form id="find"><input id="where" list="cities" placeholder="City, or lat, lon" aria-label="City, or latitude and longitude" autocomplete="off"><button class="btn">Go</button></form>
   <datalist id="cities"></datalist>
