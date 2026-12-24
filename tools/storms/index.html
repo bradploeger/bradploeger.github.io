@@ -18,6 +18,11 @@ const NAMES = [
 ];
 const TITLE = NAMES.join(' ');
 const PIRATE = 'Beelzebub’s Rain Lantern';   // the one exception: what the Pirate calls it. Five quick taps on the title show it, one more puts the real name back.
+// His map names the neighbors too. Each has a spot for the whole-country view, then spots along the border for close-ups: [lat, lon].
+const PIRATE_LANDS = [
+  ['Maple Leaf Icelanders', [51.6, -101], [[49.9, -121.5], [49.9, -114], [49.9, -105], [49.9, -98], [49.4, -88.5], [42.5, -81.9], [43.3, -80], [45.3, -77], [46.4, -72.3], [46.6, -66.8]]],
+  ['Spicy Landlubbers', [26.2, -107], [[32.2, -116.3], [31.9, -114.9], [31, -111.3], [30.8, -107.3], [28.3, -102.3], [27.2, -100.4], [26.1, -99.6], [25.2, -98.4]]],
+];
 document.title = TITLE;
 </script>
 <meta name="description" content="Live 3D weather radar for the lower 48 states: every NEXRAD radar merged into one picture. Tap a storm to fly into it.">
@@ -67,7 +72,7 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
 <script>
 {
   const h = document.getElementById('r-name'); let taps = [];
-  const show = (t) => { h.textContent = document.title = t; h.style.fontSize = Math.max(12, Math.min(22, 26 - t.length / 9)) + 'px'; };   // the longer it gets, the smaller it's drawn
+  const show = (t) => { h.textContent = document.title = t; window.pirate = t === PIRATE; dispatchEvent(new Event('pirate')); h.style.fontSize = Math.max(12, Math.min(22, 26 - t.length / 9)) + 'px'; };   // the longer it gets, the smaller it's drawn
   show(TITLE);
   h.addEventListener('click', (e) => {
     if (h.textContent === PIRATE) { taps = []; return show(TITLE); }
@@ -154,6 +159,7 @@ function label(text, x, z, px) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false })); s.position.set(x, 0, z); s.center.set(0.5, -0.1); s.userData = { px, ar: c.width / c.height }; s.renderOrder = 6; sprites.add(s);
 }
 function sizeSprites() { const k = 2 * Math.tan(camera.fov * D2R / 2) / innerHeight; for (const s of sprites.children) s.scale.set(s.userData.px * s.userData.ar * k, s.userData.px * k, 1); }
+addEventListener('pirate', () => { if (P) { buildMap(); draw(); } });
 function buildMap() {
   clear(map); clear(sprites);
   const far = S.view ? S.r * KM_NM * 1.6 : 4000, add = (lines, color, opacity) => {
@@ -163,6 +169,10 @@ function buildMap() {
   roadLines = add(LINES.roads, 0x8a6a3c, 0.8); roadLines.visible = S.roads;
   add(LINES.states, 0xc4d8ec, 0.85);
   const kept = [], gap = far / (phone ? 7 : 11);
+  if (window.pirate) for (const [name, all, border] of PIRATE_LANDS) {
+    const near = (S.view ? border : [all]).map(([lat, lon]) => P.fwd(lat, lon)).sort((a, b) => a[2] - b[2])[0];
+    if (!S.view || near[2] < S.r * KM_NM * 1.4) { kept.push(near); label(name, near[0], near[1], phone && !S.view ? 17 : 24); }
+  }
   for (const [name, lat, lon] of [...US_CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
   sizeSprites();
 }
