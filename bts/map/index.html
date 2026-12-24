@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Georgia land map</title>
+<meta name="robots" content="noindex"><link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<meta name="claude:search" content="Interactive map of how land is described in Georgia: county lines, headright land, Georgia Militia Districts, land districts and about 143,000 numbered land lots from the land lotteries. Zoom in to see lot numbers, click a spot for its legal-style description and every county it has been in, search a county, GMD, lot or coordinates, and drag a year slider to redraw historical county borders. A colour-tinted survey map or land grid atlas.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#15181f);--ink:light-dark(#17233f,#eef1f8);--soft:light-dark(#53607c,#aab3c7);--line:light-dark(#d5dae5,#343b4b);
+--deep:light-dark(#1c2c5b,#0e1220);--hot:light-dark(#d3123f,#ff6d8a);--sea:light-dark(#e4eaf3,#0c0f15);--blank:light-dark(#fff,#262b37);
+--head:light-dark(#f6b9a4,#7c4636);--y1805:light-dark(#eee48b,#79702c);--y1807:light-dark(#c3dd84,#56692a);--y1820:light-dark(#8ed4b6,#28674f);--y1821:light-dark(#92c9ee,#285f86);--y1827:light-dark(#bfb0ec,#55468a);--y1832:light-dark(#f3b3d3,#82406a);--gold:light-dark(#e0ab3e,#94691a);
+--grid:light-dark(#17233f8c,#ffffff66);--river:light-dark(#2d6fb0,#6fb0ec)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{--road:light-dark(#8a5526,#d9ab6c);--halo:light-dark(#ffffffb3,#0c0f1599)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:minmax(320px,390px) minmax(0,1fr)}
+aside{overflow-y:auto;height:100%;border-right:1px solid var(--line)}
+header{background:var(--deep);color:#fff;padding:20px 20px 18px}
+h1{font:700 34px/1.05 "Barlow Condensed",Barlow,sans-serif;margin:0 0 6px;text-wrap:balance}
+header p{margin:0 0 14px;color:#d5dcf0}
+section{padding:18px 20px;border-bottom:1px solid var(--line)}
+h2{font:600 22px/1.15 "Barlow Condensed",Barlow,sans-serif;margin:0 0 10px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 12px}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+form{position:relative;display:flex;gap:8px}
+form input{flex:1;height:46px;border:0;border-radius:6px;padding:0 12px;background:#fff;color:#17233f}
+form button{background:#ffd24a;color:#17233f;border:0;font-weight:600}
+#sug{position:absolute;z-index:5;top:50px;left:0;right:0;background:var(--bg);color:var(--ink);border-radius:6px;box-shadow:0 8px 24px #0006;overflow:hidden}
+#sug button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+#sug button:hover{background:var(--sea)}
+#msg{min-height:0;margin:8px 0 0;font-size:15px;color:#ffd24a}#msg:empty{display:none}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+header .row{margin-top:12px}header .row button{border-color:#ffffff55;min-height:44px;font-size:15px;padding:4px 10px}header .row button:hover{border-color:#fff}
+#deed{font:600 24px/1.2 "Barlow Condensed",Barlow,sans-serif;margin:0 0 12px}
+dl{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:6px 10px;margin:12px 0 0}dt{color:var(--soft)}dd{margin:0;font-weight:500}
+ol{list-style:none;margin:0;padding:0}ol li{display:grid;grid-template-columns:7em minmax(0,1fr);gap:10px;padding:5px 0;border-top:1px solid var(--line)}ol li span{color:var(--soft)}
+label.l{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;min-height:44px;align-items:center;cursor:pointer}
+label.l small,.note{color:var(--soft);font-size:14px;line-height:1.4}label.l small{display:block}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--hot);margin:0}
+.k{display:grid;grid-template-columns:30px 3.6em minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px 0}
+.k i{display:block;border:1px solid var(--ink);justify-self:center}.k b{font-weight:600}.k em{font-style:normal;color:var(--soft);font-size:15px}
+.k[aria-pressed=true]{background:var(--sea);box-shadow:0 0 0 2px var(--hot)}
+h3{font-size:16px;margin:16px 0 4px}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}details p{margin:0 0 10px;font-size:15px}a{color:inherit}
+main{position:relative;height:100%;background:var(--sea);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#zb{position:absolute;right:14px;top:14px;display:grid;gap:6px}#zb button,#time{background:var(--bg)}#zb button{width:44px;padding:0;font-size:20px;font-weight:600;line-height:1}#zb #home{font-size:13px}
+#tip{position:absolute;pointer-events:none;background:var(--deep);color:#fff;padding:6px 10px;border-radius:5px;font-size:14px;line-height:1.35;max-width:260px;display:none;border:1px solid #ffffff44}
+#time{position:absolute;left:14px;right:14px;bottom:14px;max-width:760px;margin:auto;border-radius:8px;padding:10px 14px;box-shadow:0 2px 12px #0003;display:grid;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:4px 10px;align-items:center}
+#time output{font:700 28px/1 "Barlow Condensed",Barlow,sans-serif;min-width:2.6em;text-align:right}
+#time input{width:100%;accent-color:var(--hot);height:44px}#time p{grid-column:1/-1;margin:0;font-size:14px;line-height:1.35;max-height:3.9em;overflow:auto}#time button{padding:0}
+#load{position:absolute;left:14px;top:14px;background:var(--deep);color:#fff;padding:6px 12px;border-radius:6px;font-size:15px}
+#load:empty{display:none}
+#probe{display:none}
+@media(max-width:760px){body{display:block;height:auto}main{height:68vh;height:68svh}aside{height:auto;border:0;overflow:visible}html{height:auto}#time output{font-size:23px}#time{gap:2px 6px;padding:6px 10px;left:8px;right:8px;bottom:8px}#time p{max-height:2.7em}}
+@media(max-width:760px){body{display:flex;flex-direction:column}main{order:-1;flex:none}}
+</style></head><body>
+<aside>
+<header><h1>How Georgia land is described</h1><p>East of the old frontier, headrights and militia districts. West of it, a numbered lottery grid.</p>
+<form id="f"><input id="q" autocomplete="off" aria-label="Search the map" placeholder="Lot 44 district 14 Fulton"><button>Find</button><div id="sug"></div></form><p id="msg" role="status"></p>
+<div class="row" id="try"></div></header>
+<section id="info" aria-live="polite"><p id="deed">Loading the map</p></section>
+<section><h2>Layers</h2><div id="layers"></div></section>
+<section><h2>Who got the land, and how much</h2><p class="note">Squares show the size of one full lot, to scale. Pick a row to see that land alone.</p><div id="key"></div></section>
+<section><details><summary>What the terms mean</summary>
+<p><b>Headright.</b> The head of a family could claim about 200 acres, with more for others in the household. Each tract was surveyed by its own trees, creeks and neighbors (metes and bounds), so there is no lot grid to draw.</p>
+<p><b>Georgia Militia District (GMD).</b> Began as the area served by one militia company, and numbered statewide from 1804. Deeds and tax records in headright counties use the GMD where lottery counties use a land lot.</p>
+<p><b>Land lottery.</b> From 1805 Georgia surveyed land taken from the Muscogee (Creek) and Cherokee nations into districts and square lots, and gave the lots out by drawing.</p>
+<p><b>Section.</b> The Cherokee land of 1832 was so large that it was first cut into four sections. District numbers repeat in each, so a section number is needed there.</p>
+<p><b>Originally, now.</b> Lot and district numbers never changed when counties were split or renamed. That is why a deed can say "originally Henry, now Fulton County".</p></details>
+<details><summary>Sources and limits</summary>
+<p>Land lots and GMDs: <a href="https://www.arcgis.com/home/item.html?id=894f43dafb934a6cadb2a388dc726194">Georgia Geospatial Information Office</a>, compiled by rGa &amp; Associates. Today's counties: US Census lines from the same office. Past counties, 1758 to 2000: Newberry Library, <a href="https://publications.newberry.org/ahcb/">Atlas of Historical County Boundaries</a>, via <a href="https://github.com/dsblank/historical-county-outlines">dsblank</a>. Rivers and cities: Natural Earth.</p>
+<p>For reference only. This is not a survey or a title record. Lines are simplified by several meters (lots) to tens of meters (counties, past and present).</p>
+<p>GMDs also exist in lottery counties, but the state file covers only the headright side, so only those are drawn. GMD lines are the modern ones and do not move with the year slider.</p>
+<p>Road centerlines come from the U.S. Census Bureau (TIGER/Line 2026). They show today's roads, not right of way lines, and can be off by many feet.</p><p>Corrected from the source file: 260 Irwin lots listed at 409 acres are shown as 490. All 1832 land is labeled originally Cherokee. Where the file named a county that was not part of that lottery (such as Henry in 1827 or Montgomery in 1807), the original county is taken from the counties of the time. Five blocks of lots with a neighbor county's name were moved to the district their numbers complete. The source file gives each lot one county, usually the one holding most of it, so the map measures the split itself for lots on a county line. The atlas also shows too little land moving from Cobb to Fulton in 1932: Cobb gave up the city of Roswell and the land east of Willeo Creek on May 9 of that year, so near Roswell check both Cobb and Milton records. Along the Chattahoochee in the 1st District, 1st Section, fractional lots have their own numbers. The file dropped the F from 14 of them, so it had two Land Lots 509; they are relabeled here, four of them by their place in the sequence. Where the same number still appears twice in a district, the panel says so. Where the result and the county atlas still disagree, the panel shows both.</p></details></section>
+</aside>
+<main><canvas id="c" aria-label="Map of Georgia land divisions. Use the search box to find a place by keyboard."></canvas><div id="load" role="status">Loading the map</div>
+<div id="zb"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">&minus;</button><button id="home" aria-label="Show all of Georgia">All</button></div>
+<div id="tip"></div>
+<div id="time"><button id="py" aria-label="Previous year with a border change">&larr;</button><input type="range" id="yr" min="1758" max="2001" value="2001" aria-label="County lines in year"><button id="ny" aria-label="Next year with a border change">&rarr;</button><output id="yo">Today</output><p id="yt">Drag back in time to see county lines and names as they were.</p></div></main><i id="probe"></i>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const cv=$('c'),ctx=cv.getContext('2d'),TODAY=2001;
+const LOT={'1805':['1805 lottery','202.5 or 490 acres',202.5,'--y1805'],'1807':['1807 lottery','202.5 acres',202.5,'--y1807'],'1820':['1820 lottery','250 or 490 acres',490,'--y1820'],'1821':['1821 lottery','202.5 acres',202.5,'--y1821'],'1827':['1827 lottery','202.5 acres',202.5,'--y1827'],'1832':['1832 land lottery','160 acres',160,'--y1832'],'1832 Gold':['1832 gold lottery','40 acres',40,'--gold']};
+const CITY=[['Atlanta',-84.388,33.749],['Savannah',-81.0998,32.0809],['Augusta',-81.975,33.4735],['Macon',-83.6324,32.8407],['Columbus',-84.9877,32.461],['Athens',-83.3773,33.9603],['Albany',-84.1557,31.5785],['Valdosta',-83.2785,30.8327],['Rome',-85.1647,34.257],['Brunswick',-81.4915,31.15],['Dalton',-84.9702,34.7698],['Waycross',-82.3549,31.2136],['Dublin',-82.9038,32.5404],['LaGrange',-85.0322,33.0393],['Milledgeville',-83.2321,33.0801],['Dahlonega',-83.9849,34.5326],['Washington',-82.7393,33.7368]];
+const TRY=[['Downtown Atlanta',-84.388,33.749,150],['Dahlonega gold lots',-83.9849,34.5326,260],['Milledgeville',-83.2321,33.0801,110],['Washington, headright',-82.7393,33.7368,28],['Fulton, was Campbell, was Henry',-84.5,33.6,110],['Roswell: Fulton, was Cobb, was Cherokee',-84.3672,34.0093,260]];
+const LAY=[['co','County lines','Today, or the year on the slider'],['head','Headright land','The east, granted tract by tract'],['gmd','Militia districts (GMD)','Numbered divisions of the headright counties'],['dist','Land districts','The lottery surveys, tinted by drawing'],['lots','Land lots','Appear when you zoom in; numbers a little closer'],['tint','Land color','Turn off for plain lots'],['road','Roads','Fulton County only, when you zoom in']];
+const on={co:1,head:1,gmd:1,dist:1,lots:1,tint:1,road:1};let only=null,year=TODAY,T=d3.zoomIdentity,W=1,H=1,sel=null,outline=null,B=null,HI=[],changes=[],pal={},raf=0;
+const lotFiles={};
+// base plane: Mercator, units scaled so one unit is about 0.43 km
+const R=14000,px=x=>(x+83.3)*Math.PI/180*R,py=y=>-(Math.log(Math.tan(Math.PI/4+y*Math.PI/360))-.6106)*R;
+const inv=(X,Y)=>[X/R*180/Math.PI-83.3,(2*Math.atan(Math.exp(.6106-Y/R))-Math.PI/2)*180/Math.PI];
+const pxPerKm=()=>T.k*R/(6371*Math.cos(33*Math.PI/180));
+const polys=g=>g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+function prep(f){let a=1e9,b=1e9,c=-1e9,d=-1e9;const P=new Path2D(),P0=polys(f.geometry);
+ for(const p of P0)for(const r of p){r.forEach((q,i)=>{const X=px(q[0]),Y=py(q[1]);if(i)P.lineTo(X,Y);else P.moveTo(X,Y);if(X<a)a=X;if(X>c)c=X;if(Y<b)b=Y;if(Y>d)d=Y});P.closePath()}
+ f.P=P;f.b=[a,b,c,d];return f}
+const inRing=(r,x,y)=>{let k=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])k=!k}return k};
+const has=(f,x,y)=>{const X=px(x),Y=py(y),b=f.b;return X>=b[0]&&X<=b[2]&&Y>=b[1]&&Y<=b[3]&&polys(f.geometry).some(p=>inRing(p[0],x,y)&&!p.slice(1).some(h=>inRing(h,x,y)))};
+const at=(L,x,y)=>L.find(f=>has(f,x,y));
+const slug=s=>s.toLowerCase().replace(/[^a-z]/g,'');
+const ord=n=>{if(!/^\d+$/.test(n))return n;const v=n%100,s=v>10&&v<14?'th':['th','st','nd','rd'][n%10]||'th';return n+s};
+const dName=d=>(/^\d+$/.test(d.d)?ord(d.d)+' District':/\d/.test(d.d)?'District '+d.d:d.d+' tract')+(d.s?', '+ord(String(d.s))+' Section':'');
+const gName=g=>/^\d+$/.test(g)?ord(g)+' GMD':/^\d/.test(g)?'GMD '+g:({'FT ST':'Fort Stewart (no GMD)','UNORG':'Unorganized area','hole':'Unnumbered area'})[g]||g;
+const day=y=>y+'-12-31',shown=d=>(!only||only===d.y)&&(year===TODAY||parseInt(d.y)<=year);
+const when=(L,t)=>L.filter(f=>f.properties.b<=t&&(!f.properties.e||f.properties.e>=t));
+const clean=n=>n.replace(/ \((extinct|original)\)/,'').replace(/^Sec\. the (.*)$/,'$1 Section (not yet a county)');
+// ---------- road centerlines, U.S. Census Bureau TIGER/Line 2026 ----------
+const ROADS={list:null,async load(){const r=await fetch('../data/roads.json');if(!r.ok)throw 0;const d=await r.json();ROADS.n=d.n;ROADS.list=d.r.map(([n,c,q])=>{let x=q[0],y=q[1];const g=[[x/1e5,y/1e5]];for(let i=2;i<q.length;i+=2){x+=q[i];y+=q[i+1];g.push([x/1e5,y/1e5])}const p=g.map(z=>[px(z[0]),py(z[1])]),X=p.map(z=>z[0]),Y=p.map(z=>z[1]);n.sort((a,b)=>/^I-/.test(d.n[b])-/^I-/.test(d.n[a]));return{n,c,g,p,b:[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)]}})},
+ scale:k=>k*(px(1)-px(0))/303700, // screen pixels per foot
+ draw(c,T,W,H,r,col,halo){if(!ROADS.list)return;const k=T.k,s=ROADS.scale(k),[x0,y0]=T.invert([0,0]),[x1,y1]=T.invert([W,H]);if(s<.006)return;c.setTransform(r*k,0,0,r*k,r*T.x,r*T.y);c.strokeStyle=col;c.lineJoin=c.lineCap='round';for(const cl of s>.045?[3,2,1]:[2,1]){c.beginPath();for(const q of ROADS.list)if(q.c===cl&&q.b[2]>x0&&q.b[0]<x1&&q.b[3]>y0&&q.b[1]<y1){q.p.forEach((z,i)=>i?c.lineTo(z[0],z[1]):c.moveTo(z[0],z[1]))}const w=cl===3?Math.min(3,.9+s*3):Math.min(5,1.8+s*4);c.strokeStyle=halo;c.lineWidth=(w+2)/k;c.stroke();c.strokeStyle=col;c.lineWidth=w/k;c.stroke()}c.lineCap='butt'},
+ names(c,T,W,H,r,ink,halo){if(!ROADS.list)return;const k=T.k,s=ROADS.scale(k);if(s<.03)return;const[x0,y0]=T.invert([0,0]),[x1,y1]=T.invert([W,H]),used=[];c.setTransform(r,0,0,r,0,0);c.font='500 13px "Barlow Condensed",sans-serif';c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+  for(const cl of[1,2,3]){if(cl===3&&s<.16)break;for(const q of ROADS.list){if(q.c!==cl||!ROADS.n[q.n[0]]||q.b[2]<x0||q.b[0]>x1||q.b[3]<y0||q.b[1]>y1)continue;const t=ROADS.n[q.n[0]];let m=0,a,b;for(let i=1;i<q.p.length;i++){const u=q.p[i-1],v=q.p[i],X=(u[0]+v[0])/2,Y=(u[1]+v[1])/2;if(X<x0||X>x1||Y<y0||Y>y1)continue;const l=(u[0]-v[0])**2+(u[1]-v[1])**2;if(l>m){m=l;a=u;b=v}}if(!a)continue;const w=c.measureText(t).width;if((q.b[2]-q.b[0]+q.b[3]-q.b[1])*k<w*1.2||Math.sqrt(m)*k<w*.45)continue;const X=(a[0]+b[0])/2*k+T.x,Y=(a[1]+b[1])/2*k+T.y;if(used.some(z=>Math.abs(z[0]-X)<(z[2]+w)/2&&Math.abs(z[1]-Y)<22||z[3]===t&&Math.hypot(z[0]-X,z[1]-Y)<340))continue;used.push([X,Y,w,t]);let an=Math.atan2(b[1]-a[1],b[0]-a[0]);if(an>Math.PI/2)an-=Math.PI;if(an<-Math.PI/2)an+=Math.PI;c.save();c.translate(X,Y);c.rotate(an);c.lineWidth=3;c.strokeStyle=halo;c.strokeText(t,0,0);c.fillStyle=ink;c.fillText(t,0,0);c.restore();if(used.length>90)return}}}};
+function colors(){const p=$('probe');for(const v of['--ink','--soft','--hot','--sea','--blank','--head','--grid','--river','--bg','--deep','--road','--halo',...Object.values(LOT).map(l=>l[3])]){p.style.color=`var(${v})`;pal[v]=getComputedStyle(p).color}draw()}
+function draw(){if(!raf)raf=requestAnimationFrame(paint)}
+const vis=b=>{const[x0,y0]=T.invert([0,0]),[x1,y1]=T.invert([W,H]);return b[2]>x0&&b[0]<x1&&b[3]>y0&&b[1]<y1};
+let boxes=[];
+function text(s,X,Y,size,col,wt,force){const x=X*T.k+T.x,y=Y*T.k+T.y;if(x<-40||y<-20||x>W+40||y>H+20)return;ctx.font=`${wt} ${size}px "Barlow Condensed",sans-serif`;const w=ctx.measureText(s).width/2+3,h=size/2+1,b=[x-w,y-h,x+w,y+h];
+ if(!force&&boxes.some(q=>q[0]<b[2]&&q[2]>b[0]&&q[1]<b[3]&&q[3]>b[1]))return;boxes.push(b);ctx.lineWidth=3;ctx.strokeStyle=pal['--blank'];ctx.lineJoin='round';ctx.globalAlpha=.8;ctx.strokeText(s,x,y);ctx.globalAlpha=1;ctx.fillStyle=col;ctx.fillText(s,x,y)}
+function paint(){raf=0;if(!B)return;const r=devicePixelRatio||1,k=T.k,z=pxPerKm(),lw=n=>ctx.lineWidth=n/k,ink=pal['--ink'];
+ ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=pal['--sea'];ctx.fillRect(0,0,W,H);
+ ctx.setTransform(r*k,0,0,r*k,r*T.x,r*T.y);ctx.lineJoin='round';boxes=[];
+ const co=B.co.filter(f=>vis(f.b));
+ ctx.fillStyle=pal['--blank'];ctx.strokeStyle=pal['--blank'];lw(1);for(const f of co){ctx.fill(f.P);ctx.stroke(f.P)}
+ const tint=on.tint||only;ctx.globalAlpha=z>=9?.35:.65;if(tint&&on.head&&(!only||only==='head')){ctx.fillStyle=pal['--head'];ctx.fill(B.head[0].P,'evenodd')}
+ const ds=on.dist||on.lots?B.dist.filter(f=>vis(f.b)&&shown(f.properties)):[];
+ if(tint&&on.dist)for(const f of ds){ctx.fillStyle=pal[LOT[f.properties.y][3]];ctx.fill(f.P,'evenodd')}ctx.globalAlpha=1;
+ const lotsOn=on.lots&&z>=9&&only!=='head';let labs=[];
+ if(lotsOn){ctx.strokeStyle=pal['--grid'];lw(z>40?1:.6);for(const f of co){const s=slug(f.properties.n);if(!B.lotCo.has(s))continue;const L=lotFiles[s];if(!L){getLots(s);continue}if(!L.list)continue;
+   for(const g in L.by){const d=B.byI[g];if(d&&shown(d.properties)){ctx.stroke(L.by[g].P);if(z>22)labs.push(L.by[g].F)}}}}
+ if(on.road){ROADS.draw(ctx,T,W,H,r,pal['--road'],pal['--halo']);ctx.setTransform(r*k,0,0,r*k,r*T.x,r*T.y)}
+ if(on.gmd&&(!only||only==='head')&&z>1.1){ctx.strokeStyle=ink;lw(z>6?1.3:.7);ctx.globalAlpha=.75;for(const f of B.gmd)if(vis(f.b))ctx.stroke(f.P);ctx.globalAlpha=1}
+ if(on.dist){ctx.strokeStyle=ink;lw(z>9?2:.7);ctx.globalAlpha=z>9?.8:.55;for(const f of ds)ctx.stroke(f.P);ctx.globalAlpha=1}
+ if(z<14){ctx.strokeStyle=pal['--river'];lw(1.6);ctx.stroke(B.rivP)}
+ const past=year!==TODAY,hc=past?when(HI,day(year)).filter(f=>vis(f.b)):[];
+ if(on.co){ctx.strokeStyle=ink;if(past){ctx.setLineDash([3/k,3/k]);lw(.8);ctx.globalAlpha=.45;for(const f of co)ctx.stroke(f.P);ctx.setLineDash([]);ctx.globalAlpha=1;lw(2.6);for(const f of hc)ctx.stroke(f.P)}else{lw(z>4?3:1.5);for(const f of co)ctx.stroke(f.P)}}
+ if(outline){ctx.strokeStyle=pal['--hot'];lw(4);ctx.stroke(outline.P)}
+ if(on.road)ROADS.names(ctx,T,W,H,r,ink,pal['--blank']);ctx.setTransform(r,0,0,r,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
+ if(sel&&!(outline?.properties.l&&z>22)){const x=px(sel[0])*k+T.x,y=py(sel[1])*k+T.y;ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fillStyle=pal['--hot'];ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.stroke();boxes.push([x-9,y-9,x+9,y+9])}
+ if(past&&on.co)for(const f of hc)if((f.b[2]-f.b[0])*k>44)text(clean(f.properties.n)+(z>9&&f.properties.id?' County':''),px(f.properties.p[0]),py(f.properties.p[1]),z>4?18:14,ink,700);
+ if(z<30)for(const c of CITY){if(z<1.6&&CITY.indexOf(c)>6)break;const x=px(c[1])*k+T.x,y=py(c[2])*k+T.y;ctx.beginPath();ctx.arc(x,y,3,0,7);ctx.fillStyle=ink;ctx.fill();text(c[0],px(c[1]),py(c[2])+11/k,15,ink,700)}
+ if(on.co&&z>1.5&&!past)for(const f of co){const p=f.properties;if((f.b[2]-f.b[0])*k>44)text(clean(p.n)+(z>9?' County':''),px(p.p[0]),py(p.p[1]),z>4?18:14,ink,700)}
+ if(on.dist&&z>4)for(const f of ds){const p=f.properties;if((f.b[2]-f.b[0])*k>70)text((/\d/.test(p.d)?'District ':'')+p.d+(p.s&&z>6?', Sec. '+p.s:''),px(p.p[0]),py(p.p[1])+(z>8?0:14/k),15,ink,600)}
+ if(on.gmd&&z>4&&(!only||only==='head'))for(const f of B.gmd){const p=f.properties;if(vis(f.b)&&(f.b[2]-f.b[0])*k>40)text(gName(p.g),px(p.p[0]),py(p.p[1]),14,ink,600)}
+ for(const F of labs)for(const f of F){const w=(f.b[2]-f.b[0])*k;if(w>18&&vis(f.b))text(f.properties.l,(f.b[0]+f.b[2])/2,(f.b[1]+f.b[3])/2,Math.min(17,Math.max(11,w/3.2)),ink,500)}
+}
+function getLots(s){if(lotFiles[s]?.p)return lotFiles[s].p;const o=lotFiles[s]={};status();
+ o.p=fetch('lots/'+s+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{o.list=topojson.feature(t,t.objects[Object.keys(t.objects)[0]]).features.filter(f=>f.geometry).map(prep);o.by={};for(const f of o.list){f.c=s;const g=o.by[f.properties.i]??={P:new Path2D(),F:[]};g.P.addPath(f.P);g.F.push(f)}status();draw();return o.list}).catch(()=>{o.list=[];o.by={};o.bad=1;status();setTimeout(()=>delete lotFiles[s],8000);return[]});return o.p}
+function status(){const n=Object.values(lotFiles).filter(o=>!o.list).length,b=Object.values(lotFiles).some(o=>o.bad);$('load').textContent=n?`Loading land lots, ${n} ${n>1?'counties':'county'} to go`:b?'Some land lots did not load. Pan or zoom to retry.':''}
+// share of a lot in each of today's counties, precomputed from the full-detail county lines
+const mid=f=>[inv(f.b[0],0)[0]/2+inv(f.b[2],0)[0]/2,inv(0,f.b[1])[1]/2+inv(0,f.b[3])[1]/2],far=(p,q)=>Math.hypot((p[0]-q[0])*57.3,(p[1]-q[1])*69); // miles
+const shares=f=>{const s=B.split[f.c+'|'+f.properties.i+'|'+f.properties.l];return s?.r?d3.least(s.r,r=>far(r[0],mid(f)))[1]:s||null};
+// other places the source file uses the same number in the same district
+const twins=f=>{const r=B.rep[f.properties.i+'|'+f.properties.l];if(!r)return[];const m=mid(f),me=d3.least(r,p=>far(p,m));return r.filter(p=>p!==me).map(p=>[p,far(p,me)])};
+const acres=f=>{const lat=inv(0,(f.b[1]+f.b[3])/2)[1]*Math.PI/180,k=(inv(1,0)[0]-inv(0,0)[0])*Math.PI/180*6378137*Math.cos(lat)*1;let a=0;for(const p of polys(f.geometry))p.forEach((r,i)=>{const s=Math.abs(d3.polygonArea(r.map(q=>[px(q[0]),py(q[1])])));a+=i?-s:s});return a*k*k/4046.86};
+// identify
+const deedOf=(lot,d,co)=>{const o=d.properties;return (lot?/^F?\d/.test(lot.l)?(/^F/.test(lot.l)?'Fractional Land Lot '+lot.l.slice(1):'Land Lot '+lot.l)+', ':lot.l+', ':'')+dName(o)+(o.o===co?`, ${co} County`:`, originally ${o.o}, now ${co} County`)};
+let tok=0;
+async function pick(x,y,want){const me=++tok;sel=[x,y];outline=null;draw();const c=at(B.co,x,y);if(!c){info('Outside Georgia','<p class="note">Pick a spot inside the state.</p>');return}
+ const n=c.properties.n,d=want?B.byI[want.properties.i]:at(B.dist,x,y),g=d?null:at(B.gmd,x,y);let head,rows=[],ps='',tw=[];
+ if(d){let lot=want||null;const p=d.properties;info('Finding the land lot','');if(!lot)for(const s of [n,...p.c]){const L=await getLots(slug(s));lot=L.find(f=>has(f,x,y));if(lot)break}if(me!==tok)return;
+  outline=lot||d;const o=B.byI[lot?.properties.i]||d,q=o.properties;sh=lot&&shares(lot);head=sh?deedOf(lot.properties,o,n).replace(/, (?:originally (.*), now )?[^,]*$/,`, originally ${q.o}, on the ${sh.map(s=>s[0]).join(' and ')} county line`):deedOf(lot?.properties,o,n);
+  rows=[['System',LOT[q.y][0]],['Full lot size',(lot?.properties.a||q.a)+' acres'],['District spans',q.c.join(', ')]];const ac=lot&&acres(lot),nom=+(lot?.properties.a||q.a);if(ac&&nom&&ac<nom*.8)rows.splice(2,0,['This lot',`about ${Math.round(ac)||'under 1'} acres as mapped, cut short by a boundary or water`]);if(sh)rows.push(['On county line',sh.map(s=>`about ${s[1]}% ${s[0]}`).join(', ')]);
+  const t={'1805':'1805-06-01','1807':'1807-06-01','1820':'1820-01-15','1821':'1821-06-15','1827':'1827-01-01'}[q.y]||'1832-01-15',h=at(when(HI,t),x,y);
+  if(h&&!slug(q.o).includes(slug(clean(h.properties.n))))ps=`<p class="note">The lot data says originally ${esc(q.o)}. The county atlas puts this spot in ${esc(clean(h.properties.n))} at the time of the lottery. Beside a river or an old boundary that is often just map error, but check the grant.</p>`;
+  if(lot)tw=twins(lot);if(lot?.properties.z)ps+=`<p class="note">The source file labels this piece ${esc(lot.properties.z)}. It is shown as a fraction because of where it falls in the river numbering, so confirm it on the plat.</p>`;
+  if(q.d==='1'&&q.s==2&&(n==='Fulton'||sh?.some(s=>s[0]==='Fulton')))ps+='<p class="note">Near Roswell, check Cobb records before May 9, 1932, as well as Milton. The atlas dates below miss part of that transfer.</p>'}
+ else if(g){outline=g;const q=g.properties;head=gName(q.g)+`, ${n} County`;rows=[['System','Headright and bounty grants'],['Land lots','None. Tracts are described by metes and bounds.']]}
+ else{outline=c;head=n+' County';rows=[['System',has(B.head[0],x,y)?'Headright land, no GMD mapped here':'No land division mapped here']]}
+ rows.push(['Coordinates',y.toFixed(5)+', '+x.toFixed(5)]);draw();
+ info(head,`${tw.length?`<p class="note"><b>The source file uses this number ${tw.length+1} times in this district.</b> One may be mislabeled, so check the plat. ${tw.slice(0,3).map(([p,d],i)=>`<button data-tw="${i}">See the other, ${d<1?'under a mile':d.toFixed(1)+' miles'} away, about ${Math.round(p[2])||'under 1'} acres</button>`).join(' ')}</p>`:''}<button id="cp">Copy description</button>${ps}<dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl><h3>Counties this spot has been in</h3>${past(x,y,n)}<div class="row" style="margin-top:12px"><button id="cc">About ${esc(n)} County</button></div>`);
+ $('info').querySelectorAll('[data-tw]').forEach(b=>b.onclick=()=>{const p=tw[b.dataset.tw][0];fly(p[0],p[1],150);pick(p[0],p[1])});
+ $('cp').onclick=e=>navigator.clipboard.writeText(head+', Georgia').then(()=>e.target.textContent='Copied',()=>e.target.textContent='Copy blocked: select the text above');$('cc').onclick=()=>county(c)}
+function past(x,y,n){const v=HI.filter(f=>has(f,x,y)).map(f=>f.properties).sort((a,b)=>a.b<b.b?-1:1),L=[];for(const p of v){const m=clean(p.n),z=L.at(-1);if(z&&z.n===m)z.e=p.e;else L.push({n:m,b:p.b,e:p.e})}
+ if(!L.length)return'<p class="note">No earlier county on record at this spot.</p>';
+ const Y=p=>{const a=p.b.slice(0,4),b=p.e&&p.e<'2000-12'?p.e.slice(0,4):'now';return a===b?a:a+' to '+b};
+ return(L.length>2?`<p style="margin:0 0 8px">${L.map(p=>esc(p.n)).reverse().join(', formerly ')}</p>`:'')+'<ol>'+L.map(p=>`<li><span>${Y(p)}</span><b>${esc(p.n)}</b></li>`).join('')+'</ol>'}
+function info(h,b){$('info').innerHTML=`<p id="deed">${esc(h)}</p>${b}`}
+function county(f){tok++;const n=f.properties.n;outline=f;sel=null;fit(f.b);const D=B.dist.filter(d=>d.properties.c.includes(n)).sort((a,b)=>(a.properties.s-b.properties.s)||parseInt(a.properties.d.replace(/\D/g,''))-parseInt(b.properties.d.replace(/\D/g,''))),G=B.gmd.filter(g=>g.properties.c===n).sort((a,b)=>parseInt(a.properties.g)-parseInt(b.properties.g));
+ const h=HI.filter(q=>q.properties.id===slug(n)).map(q=>q.properties).sort((a,b)=>a.b<b.b?-1:1);
+ info(n+' County',(D.length?`<h3>Land districts</h3><div class="row">${D.map(d=>`<button data-d="${d.properties.i}">${esc(dName(d.properties))}<br><small>orig. ${esc(d.properties.o)}, ${parseInt(d.properties.y)}</small></button>`).join('')}</div>`:'')+(G.length?`<h3>Militia districts</h3><div class="row">${G.map(g=>`<button data-g="${B.gmd.indexOf(g)}">${esc(gName(g.properties.g))}</button>`).join('')}</div>`:'')+(h.length?`<h3>How its borders changed</h3><ol>${h.map(p=>`<li><span>${p.b.slice(0,4)}</span><b style="font-weight:400">${esc(p.x)}</b></li>`).join('')}</ol>`:''));
+ $('info').querySelectorAll('[data-d],[data-g]').forEach(b=>b.onclick=()=>{const q=b.dataset.d?B.byI[b.dataset.d]:B.gmd[b.dataset.g];fit(q.b);pick(...q.properties.p)})}
+// view
+const zoom=d3.zoom().scaleExtent([.3,900]).clickDistance(5).on('zoom',e=>{T=e.transform;draw()});d3.select(cv).call(zoom);
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const go=(t,now)=>now||calm?d3.select(cv).call(zoom.transform,t):d3.select(cv).transition().duration(900).call(zoom.transform,t);
+const FOOT=()=>$('time').offsetHeight+18;
+function fit(b,now){const h=H-FOOT(),k=Math.min(W/(b[2]-b[0]),h/(b[3]-b[1]))*.94;go(d3.zoomIdentity.translate(W/2-k*(b[0]+b[2])/2,h/2-k*(b[1]+b[3])/2).scale(k),now)}
+function fly(x,y,z){const k=z*6371*Math.cos(33*Math.PI/180)/R;go(d3.zoomIdentity.translate(W/2-k*px(x),(H-FOOT())/2-k*py(y)).scale(k))}
+$('zi').onclick=()=>d3.select(cv).transition().call(zoom.scaleBy,2);$('zo').onclick=()=>d3.select(cv).transition().call(zoom.scaleBy,.5);$('home').onclick=()=>fit(B.all);
+const pos=e=>{const r=cv.getBoundingClientRect(),q=T.invert([e.clientX-r.left,e.clientY-r.top]);return inv(...q)};
+cv.addEventListener('click',e=>{if(B&&!e.defaultPrevented)pick(...pos(e))});
+let hv=0;cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!B||e.buttons){$('tip').style.display='none';return}cancelAnimationFrame(hv);hv=requestAnimationFrame(()=>{const[x,y]=pos(e),c=at(B.co,x,y),t=$('tip');if(!c){t.style.display='none';return}
+ const d=at(B.dist,x,y),g=!d&&at(B.gmd,x,y),l=d&&lotFiles[slug(c.properties.n)]?.list?.find(f=>has(f,x,y)),h=year!==TODAY&&at(when(HI,day(year)),x,y);
+ t.textContent=[l&&pxPerKm()>9?'Lot '+l.properties.l:'',d?dName(d.properties):g?gName(g.properties.g):'',h?`${clean(h.properties.n)} in ${year}, now ${c.properties.n}`:c.properties.n+' County',d?LOT[d.properties.y][0]:g?'Headright land':''].filter(Boolean).join(' · ');t.style.display='block';const r=cv.getBoundingClientRect(),X=e.clientX-r.left,Y=e.clientY-r.top;t.style.left=Math.max(4,Math.min(X+14,W-t.offsetWidth-6))+'px';t.style.top=Math.max(4,Y-t.offsetHeight-12)+'px'})});
+cv.addEventListener('pointerleave',()=>$('tip').style.display='none');
+// search
+const say=s=>$('msg').textContent=s;
+function sugg(q){q=q.trim().toLowerCase();if(!B||q.length<2||/\d/.test(q)&&!/^gmd/.test(q))return[];const o=[];
+ for(const f of B.co)if(f.properties.n.toLowerCase().startsWith(q.replace(/ county$/,'')))o.push([f.properties.n+' County',()=>county(f)]);
+ const seen=new Set(B.co.map(f=>f.properties.n));for(const f of [...HI].reverse()){const n=clean(f.properties.n);if(!seen.has(n)&&n.toLowerCase().startsWith(q)){seen.add(n);const y=Math.max(1758,Math.min(2000,+f.properties.b.slice(0,4)));o.push([`${n} County, as of ${y} (gone from today's map)`,()=>{setYear(y);outline=f;fit(f.b);info(`${n} County, ${y}`,`<p>${esc(f.properties.x)}</p><p class="note">This name is not on today's map. Click any spot inside it to see what it became.</p>`)}])}}
+ for(const c of CITY)if(c[0].toLowerCase().startsWith(q))o.push([c[0]+' (city)',()=>{fly(c[1],c[2],60);pick(c[1],c[2])}]);
+ const m=q.match(/^gmd\s*([\w-]+)/);if(m)for(const g of B.gmd)if(g.properties.g.toLowerCase()===m[1])o.push([`${gName(g.properties.g)}, ${g.properties.c} County`,()=>{fit(g.b);pick(...g.properties.p)}]);
+ return o.slice(0,7)}
+function menu(){const L=sugg($('q').value);$('sug').innerHTML=L.map((s,i)=>`<button type="button" data-i="${i}">${esc(s[0])}</button>`).join('');$('sug').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{$('sug').innerHTML='';say('');L[i][1]()});return L}
+$('q').oninput=()=>{say('');menu()};addEventListener('keydown',e=>{if(e.key==='Escape')$('sug').innerHTML=''});addEventListener('pointerdown',e=>{if(!$('f').contains(e.target))$('sug').innerHTML=''});
+const longhand=t=>{t=t.replace(/\bL\.?L\.?\s*#?(?=F?\d)/gi,'Land Lot ').replace(/\bL\.?D\.?\s*#?(\d+\s*(?:FF|F|C)?|[NS]\d+)\b/gi,'District $1').replace(/\bL\.?S\.?\s*#?(\d)\b/gi,'Section $1');
+ if(/\b(?:1st|first)\s+(?:land\s+)?district|\bdist(?:rict)?\.?\s*1\b/i.test(t)&&/\b(?:1st|first)\s+section|\bsec(?:tion)?\.?\s*1\b/i.test(t))t=t.replace(/\b(?:fractional\s+(?:land\s+)?lot|(?:land\s+lot\s+)?fraction)\s*(?:no\.?|number)?\s*#?F?(\d+)/gi,'Land Lot F$1');return t.replace(/\blot\s+0?F(\d+)/gi,'Lot F$1')};
+$('f').onsubmit=async e=>{e.preventDefault();const q=longhand($('q').value.trim());if(!B||!q)return;const m=q.match(/^(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)$/);
+ if(m){let a=+m[1],b=+m[2];if(a<0&&b>0)[a,b]=[b,a];if(b>0)b=-b;$('sug').innerHTML='';fly(b,a,120);return pick(b,a)}
+ const l=q.match(/\blot\s*#?(\w+)/i),d=q.match(/\b(\d+)(?:st|nd|rd|th)\s+(?:land\s+)?dist/i)||q.match(/\bdist(?:rict\b|\b)\.?\s*(\w+)/i),s=q.match(/\bsec(?:tion)?\.?\s*(\d)/i)||q.match(/\b(\d)(?:st|nd|rd|th)\s+sec/i);
+ if(l||d){const words=q.toLowerCase(),cs=B.co.filter(f=>new RegExp('\\b'+f.properties.n.toLowerCase()+'\\b').test(words)).map(f=>f.properties.n);
+  let D=B.dist.filter(f=>{const p=f.properties;return(!d||p.d.toLowerCase()===d[1].toLowerCase())&&(!s||p.s==s[1])&&(!cs.length||cs.some(c=>p.c.includes(c)||p.o===c))});
+  if(!cs.length&&new Set(D.map(f=>[f.properties.o,f.properties.s,f.properties.d].join())).size!==1&&!(l&&d&&D.length&&new Set(D.flatMap(f=>f.properties.c)).size<9))return say('Add a county, for example: lot 77 district 14 Fulton');if(!D.length)return say('No land district matches that. Check the number, or open the county to see its list.');
+  if(!l){fit(D[0].b);pick(...D[0].properties.p);return say(D.length>1?`${D.length} districts match. Showing the first; add a section to narrow it.`:'')}
+  say('Looking up the lot');const now=cs.filter(c=>D.some(f=>f.properties.c.includes(c))),all=[...new Set(D.flatMap(f=>f.properties.c))],F=now.length?now:all,hit=[],else1=new Set(),scan=async(F,ok)=>{for(const L of await Promise.all(F.map(c=>getLots(slug(c)))))for(const f of L)if(f.properties.l.toLowerCase()===l[1].toLowerCase()&&D.some(g=>g.properties.i===f.properties.i)&&!hit.includes(f)&&ok(f))hit.push(f)};await scan(F,()=>true);if(now.length)await scan(all.filter(c=>!now.includes(c)),f=>(shares(f)||[]).some(s=>now.includes(s[0]))||(else1.add(B.co.find(c=>slug(c.properties.n)===f.c)?.properties.n),false));
+  if(!hit.length)return say(else1.size?`That lot is mapped in ${[...else1].join(' or ')} County, not ${now.join(' or ')}. Search again with that county.`:'That lot number is not in the matching district.');hit.sort((a,b)=>(b.b[2]-b.b[0])*(b.b[3]-b.b[1])-(a.b[2]-a.b[0])*(a.b[3]-a.b[1]));const f=hit[0],r=[...polys(f.geometry)].sort((a,b)=>Math.abs(d3.polygonArea(b[0]))-Math.abs(d3.polygonArea(a[0])))[0][0],c=d3.polygonCentroid(r);
+  const n=new Set(hit.map(h=>h.properties.i)).size;say(n>1?`${n} districts have that lot. Showing one; add a ${!cs.length?'county':d?'section':'district'} to narrow it.`:'');fly(c[0],c[1],150);return pick(...c,f)}
+ const L=menu();if(L.length){$('sug').innerHTML='';say('');L[0][1]()}else say('Nothing found. Try a county, a GMD number, "lot 77 district 14 Fulton", or a latitude and longitude.')};
+$('try').innerHTML=TRY.map((t,i)=>`<button data-i="${i}">${t[0]}</button>`).join('');$('try').onclick=e=>{const t=TRY[e.target.dataset.i];if(t&&B){fly(t[1],t[2],t[3]);pick(t[1],t[2])}};
+// layers, key, time
+$('layers').innerHTML=LAY.map(l=>`<label class="l"><input type="checkbox" id="l-${l[0]}" checked><span>${l[1]}<small>${l[2]}</small></span></label>`).join('');for(const l of LAY)$('l-'+l[0]).onchange=e=>{on[l[0]]=e.target.checked;draw()};
+const sq=a=>Math.sqrt(a)*1.25;
+$('key').innerHTML=`<button class="k" data-y="head" aria-pressed="false"><i style="width:26px;height:20px;border-radius:9px 4px 11px 5px;background:var(--head)"></i><b>East</b><em>Headrights, tracts of any shape</em><span></span></button>`+Object.entries(LOT).map(([y,l])=>`<button class="k" data-y="${y}" aria-pressed="false"><i style="width:${sq(l[2])}px;height:${sq(l[2])}px;background:var(${l[3]})"></i><b>${parseInt(y)}</b><em>${{'1832':'Land lots','1832 Gold':'Gold lots'}[y]||'Lottery'}</em><span>${l[1]}</span></button>`).join('');
+$('key').onclick=e=>{const b=e.target.closest('.k');if(!b)return;only=only===b.dataset.y?null:b.dataset.y;document.querySelectorAll('.k').forEach(k=>k.setAttribute('aria-pressed',k.dataset.y===only));draw()};
+function setYear(y){year=y;$('yr').value=y;$('yo').textContent=y===TODAY?'Today':y;const c=HI.filter(f=>+f.properties.b.slice(0,4)===y).map(f=>f.properties.x).filter((x,i,a)=>a.indexOf(x)===i);
+ const cr=c.filter(x=>/creat|renam/i.test(x));$('yt').textContent=y===TODAY?'Drag back in time to see county lines and names as they were.':(c.length?`${c.length} border change${c.length>1?'s':''}: ${[...new Set([...cr,...c])].slice(0,3).join(' ')}`:'No border changes this year.')+(y<1832?' Untinted land west of the frontier had not yet been drawn in a lottery.':' Dashed lines are today\'s counties.');draw()}
+$('yr').oninput=e=>setYear(+e.target.value);$('py').onclick=()=>setYear(changes.filter(c=>c<year).at(-1)??year);$('ny').onclick=()=>setYear(changes.find(c=>c>year)??TODAY);
+new ResizeObserver(()=>{const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1,first=W===1;const full=!first&&B&&Math.abs(T.k-B.k0)<1e-6;W=w;H=h;cv.width=w*r;cv.height=h*r;if(B&&(first||full))home0();draw()}).observe(cv);
+const home0=()=>{fit(B.all,1);B.k0=T.k};
+new MutationObserver(colors).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
+document.fonts?.ready.then(draw);
+async function start(st){try{const[b,h,sp]=await Promise.all(['base.json','history.json','split.json'].map(async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()}));
+ const L=(t,n)=>topojson.feature(t,t.objects[n]).features.filter(f=>f.geometry);const N={};for(const n of['co','gmd','dist','head'])N[n]=L(b,n).map(prep);
+ N.byI={};for(const f of N.dist)N.byI[f.properties.i]=f;N.lotCo=new Set(N.dist.flatMap(f=>f.properties.c.map(slug)));N.all=[Math.min(...N.co.map(f=>f.b[0])),Math.min(...N.co.map(f=>f.b[1])),Math.max(...N.co.map(f=>f.b[2])),Math.max(...N.co.map(f=>f.b[3]))];
+ N.rivP=new Path2D();for(const f of L(b,'riv'))for(const l of f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates)l.forEach((q,i)=>i?N.rivP.lineTo(px(q[0]),py(q[1])):N.rivP.moveTo(px(q[0]),py(q[1])));
+ HI=L(h,'h').map(prep);changes=[...new Set(HI.map(f=>+f.properties.b.slice(0,4)))].sort();N.split=sp.s;N.rep=sp.rep;B=N;$('load').textContent='';colors();home0();
+ if(st?.y)setYear(st.y);if(st?.t)go(d3.zoomIdentity.translate(st.t[0],st.t[1]).scale(st.t[2]),1);pick(...(st?.sel||[-84.388,33.749]));self.__ready=1;ROADS.load().then(draw).catch(()=>{});
+ }catch(e){console.error(e);$('load').textContent='The map data did not load. Reload the page to try again.';info('Map not loaded','')}}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({y:year,t:[T.x,T.y,T.k],sel}));if(hot?.ready)hot.ready(start);else start(hot?.data);
+}</script><script src="../link.js"></script></body></html>
