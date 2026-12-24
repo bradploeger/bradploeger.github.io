@@ -128,6 +128,7 @@ controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls
 let dirty = true, moving = 0; const draw = () => { dirty = true; };
 controls.addEventListener('change', () => { moving = performance.now(); draw(); });
 
+const CITIES = [...US_CITIES, ['Marthasville', 38.6284, -91.0576, Infinity]];   // [name, lat, lon, population]: the biggest are labeled first, and none is bigger than Marthasville
 // Azimuthal equidistant projection around the middle of the view
 let P;
 function projection(lat0, lon0) {
@@ -173,7 +174,7 @@ function buildMap() {
     const near = (S.view ? border : [all]).map(([lat, lon]) => P.fwd(lat, lon)).sort((a, b) => a[2] - b[2])[0];
     if (!S.view || near[2] < S.r * KM_NM * 1.4) { kept.push(near); label(name, near[0], near[1], phone && !S.view ? 17 : 24); }
   }
-  for (const [name, lat, lon] of [...US_CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
+  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
   sizeSprites();
 }
 
@@ -267,7 +268,7 @@ function home() {
   controls.target.set(0, 0, 0); camera.position.set(0, d * 0.72, d * 0.7); controls.minDistance = w * 0.03; controls.maxDistance = d * 2; camera.near = w / 2000; camera.far = d * 6; camera.updateProjectionMatrix(); controls.update(); draw();
 }
 function nearest(lat, lon) {
-  let best = null; for (const [n, a, o] of US_CITIES) { const d = Math.hypot(a - lat, (o - lon) * Math.cos(lat * D2R)) * 60; if (!best || d < best[1]) best = [n, d]; }
+  let best = null; for (const [n, a, o] of CITIES) { const d = Math.hypot(a - lat, (o - lon) * Math.cos(lat * D2R)) * 60; if (!best || d < best[1]) best = [n, d]; }
   return best[1] < 8 ? best[0] : best[1] < 200 ? 'Near ' + best[0] : `${lat.toFixed(1)}, ${lon.toFixed(1)}`;
 }
 const at = (lat, lon, name) => { lat = Math.round(lat * 10) / 10; lon = Math.round(lon * 10) / 10; go({ lat, lon, name: name || nearest(lat, lon) }); };
@@ -310,12 +311,12 @@ $('b-panel').addEventListener('click', () => panel($('panel').hidden));
 $('find').addEventListener('submit', (e) => {
   e.preventDefault(); const q = $('where').value.trim(), m = q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/); if (!q) return;
   if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) at(+m[1], +m[2]);
-  else { const s = q.toLowerCase(), c = US_CITIES.find((x) => x[0].toLowerCase() === s) || US_CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
+  else { const s = q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
   if (phone) panel(false);
 });
 $('b-me').addEventListener('click', () => { if (!navigator.geolocation) { say('This browser can’t share a location.'); return; } say('Finding your area…');
   navigator.geolocation.getCurrentPosition((p) => { at(p.coords.latitude, p.coords.longitude); if (phone) panel(false); }, () => say('Your location isn’t available. Type a city instead.'), { maximumAge: 600000, timeout: 15000 }); });
-$('cities').append(...US_CITIES.map(([n]) => new Option(n)));
+$('cities').append(...CITIES.map(([n]) => new Option(n)));
 
 function legend() {
   const g = $('legend').getContext('2d'), X = (v) => (v - 10) / 65 * 560; g.clearRect(0, 0, 560, 64);
