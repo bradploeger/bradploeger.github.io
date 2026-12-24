@@ -197,6 +197,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
 <style>
 :root { box-sizing: border-box; }
 [hidden]:not([hidden=until-found i]) { display: none !important; }
+body.us #panel details.sec:not(#g-about), body.us #attrib { display: none; }
 #panel header { flex-wrap: wrap; row-gap: 4px; }
 #panel header .home { flex-basis: 100%; font-size: 12.5px; letter-spacing: 0.02em; color: var(--accent); text-decoration: none; }
 #panel header .home:hover { text-decoration: underline; }
@@ -210,9 +211,18 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
   <header>
     <a class="home" href="/">← Brad's Projects</a>
     <h1>NEXRAD 3D<small>Weather Radar</small></h1>
+    <button class="btn" id="btn-us">Whole US</button>
     <button class="btn" id="toggle-panel" aria-expanded="true">Hide</button>
   </header>
   <div class="scroll">
+    <section id="g-us" hidden>
+      <p class="note">Live radar for the lower 48, with every NEXRAD radar merged into one 3D picture. <b>Tap anywhere</b> to open the nearest radar's latest scan in full detail. The small dots are the radars.</p>
+      <div class="slider"><span>Hide weaker than</span><output id="uslo-out"></output><input type="range" id="uslo" min="5" max="50" step="5" aria-label="Hide weaker than"></div>
+      <div class="slider"><span>Density</span><output id="usden-out"></output><input type="range" id="usden" min="0.05" max="1" step="0.05" aria-label="Density"></div>
+      <div class="slider"><span>Vertical stretch</span><output id="usex-out"></output><input type="range" id="usex" min="1" max="50" step="1" aria-label="Vertical stretch"></div>
+      <div class="row"><button class="btn grow" id="us-home">Reset view</button></div>
+      <p class="note">Clear can also mean no radar coverage, especially in the mountains and offshore. Data: NOAA/NWS MRMS.</p>
+    </section>
     <details class="sec" id="g-radar" open>
       <summary><h2>Radar &amp; time</h2></summary>
       <div class="body">
@@ -407,7 +417,8 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     <section>
       <h3>How to use it</h3>
       <ol>
-        <li><b>Pick a radar.</b> Type a site such as KTLX, or tap <b>Nearest to me</b>.</li>
+        <li><b>Start with the whole country.</b> <b>Whole US</b> shows live storms from every radar at once, in 3D. Tap a storm to open the nearest radar there.</li>
+        <li><b>Or pick a radar.</b> Type a site such as KTLX, or tap <b>Nearest to me</b>.</li>
         <li><b>Load a scan.</b> <b>Latest scan</b> gets the newest one. To look back, choose a date and <b>Find scans</b>, then step through them with ‹ and ›. Tick <b>Follow new scans</b> to keep watching a storm as it develops.</li>
         <li><b>Choose what to see</b> under Product &amp; display: reflectivity, velocity or the dual-polarization products, drawn as points, a translucent volume or nested shells. Use <b>Filter</b> to strip away the light returns.</li>
         <li><b>Move around.</b> Drag to turn it, scroll or pinch to zoom, and right-drag or Shift-drag to pan (two fingers on a touch screen). Storm, Top and Side in View jump to set angles.</li>
@@ -433,7 +444,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line-
     <section>
       <h3>Your privacy</h3>
       <p>I protect the privacy of everyone who uses my projects. I build them to show off my work and to promote my paid apps, like SkyTag. If anyone ever sponsors a project, I'll say so plainly. <strong>I will never use your personal data as a revenue stream.</strong> <a href="/manifesto/">My manifesto</a> explains why.</p>
-      <p>NEXRAD 3D Weather Radar has no accounts, cookies, analytics or third-party advertising networks. If you tap Nearest to me, your browser uses your location only to pick the radar and never sends it anywhere. Your browser reads the files you open and never uploads them. Your settings stay in your own browser. Like any web page, it loads radar data, maps, terrain, fonts and code from public services (NOAA's archive on AWS, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request.</p>
+      <p>NEXRAD 3D Weather Radar has no accounts, cookies, analytics or third-party advertising networks. If you tap Nearest to me, your browser uses your location only to pick the radar and never sends it anywhere. Your browser reads the files you open and never uploads them. Your settings stay in your own browser. Like any web page, it loads radar data, maps, terrain, fonts and code from public services (NOAA's archive on AWS, USGS, OpenStreetMap, Google Fonts and jsDelivr), which see an ordinary web request. The whole-country view comes from my own radar server, which always sends the whole country, so it never learns which storm you're looking at.</p>
     </section>
     <footer>
       <p class="fine">Radar data as recorded, for curiosity and learning. Not for warnings or safety decisions: follow the National Weather Service.</p>
@@ -1261,6 +1272,7 @@ function savePrefsNow() {
     units: S.units, product: S.product, mode: S.mode, density: S.density, gridW: S.gridW,
     exag: S.exag, psize: S.psize, refMask: S.refMask, dens: S.dens, gamma: S.gamma,
     clip: S.clip, spin: S.spin, ground: S.ground, groundB: S.groundB, terrain: S.terrain, autoB: S.autoB, gv: 2, filt: S.filt, source: S.source, auto: $('auto').checked, site: siteVal(),
+    us: { on: US.on, lo: US.lo, den: US.den, ex: US.ex },
     map: Object.fromEntries(['states', 'counties', 'roads', 'cities'].map(n => [n, $('map-' + n).checked])),
   };
   if (S.meta && S.gridCenter) {
@@ -1925,6 +1937,158 @@ function layoutVolume() {
   volMat.uniforms.boxCenter.value.set(S.gridCenter.x, Hh / 2, S.gridCenter.z);
 }
 
+// ------------------------------------------------------------ whole-country view
+// The National Weather Service's 3D mosaic of every radar (MRMS), from this site's radar feed (storms.py in
+// bradploeger/aircraft-position-forecaster). It has its own scene and camera, so the single-radar view is left as it was.
+const US_FEED = 'https://ads-b.arkturis.com/v2/storms/us', US_W = 5000, US_D = 3300, US_REFRESH_MS = 240000, US_OLD_MIN = 20;   // km; the feed gets a new scan about every 4 minutes
+const smallScreen = () => Math.min(window.innerWidth, window.innerHeight) < 760;
+const US = { on: false, lo: 20, den: 0.35, ex: 20, head: null, max: 0, seq: 0, gen: 0, timer: 0, moved: 0, settled: true, built: false, fit: 1, cells: null,
+  scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(45, 1, 2, 30000), controls: null, mesh: null };
+if (PREFS && PREFS.us) { US.lo = clampNum(PREFS.us.lo, 5, 50, US.lo); US.den = clampNum(PREFS.us.den, 0.05, 1, US.den); US.ex = clampNum(PREFS.us.ex, 1, 50, US.ex); }
+US.controls = new OrbitControls(US.camera, canvas); US.controls.enabled = false;
+US.controls.enableDamping = true; US.controls.dampingFactor = 0.08; US.controls.maxPolarAngle = Math.PI * 0.49; US.controls.minDistance = 150; US.controls.maxDistance = 12000;
+US.controls.addEventListener('change', () => { US.moved = performance.now(); requestRender(); });
+const US_MID = { lat: 38.5, lon: -96.5 };
+function usInverse(x, z) {   // the way back from projectFrom(US_MID, lat, lon)
+  const d2r = Math.PI / 180, d = Math.hypot(x, z), p0 = US_MID.lat * d2r; if (d < 1e-9) return [US_MID.lat, US_MID.lon];
+  const c = d / 6371, a = Math.atan2(x, -z), sp = Math.sin(p0) * Math.cos(c) + Math.cos(p0) * Math.sin(c) * Math.cos(a);
+  return [Math.asin(sp) / d2r, US_MID.lon + Math.atan2(Math.sin(a) * Math.sin(c) * Math.cos(p0), Math.cos(c) - Math.sin(p0) * sp) / d2r];
+}
+function usLabels() {
+  clearGroup(US.labels);
+  const kept = [], gap = smallScreen() ? 700 : 330;
+  for (const [name, la, lo] of [...US_CITIES].sort((a, b) => b[3] - a[3])) {
+    if (la > 49.6 || la < 24 || lo < -126 || kept.length >= 40) continue;
+    const q = projectFrom(US_MID, la, lo); if (kept.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < gap)) continue; kept.push(q);
+    const l = makeLabel(name, '#b9c9d8', 1); l.material.sizeAttenuation = false; l.material.depthTest = false; l.center.set(0.5, -0.15); l.position.set(q.x, 0, q.z); l.renderOrder = 6; US.labels.add(l);
+  }
+}
+function buildUS() {
+  if (US.built) return; US.built = true;
+  const seg = [];
+  for (const l of MAP_LINES.states) { let a = null; for (let k = 0; k < l.length; k += 2) { const q = l[k + 1] < 49.6 && l[k] > -130 && l[k] < -60 && l[k + 1] > 23 ? projectFrom(US_MID, l[k + 1], l[k]) : null; if (a && q) seg.push(a.x, 0, a.z, q.x, 0, q.z); a = q; } }
+  US.scene.add(lineSegs(seg, new THREE.LineBasicMaterial({ color: 0xc4d8ec, transparent: true, opacity: 0.85 }), 0));
+  const dots = []; for (const [la, lo] of Object.values(SITE_LL)) if (la > 24 && la < 49.6 && lo > -126 && lo < -66) { const q = projectFrom(US_MID, la, lo); dots.push(q.x, 0, q.z); }
+  const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.Float32BufferAttribute(dots, 3));
+  US.scene.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0x66b6e0, size: 4, sizeAttenuation: false, transparent: true, opacity: 0.8 })));
+  US.labels = new THREE.Group(); US.scene.add(US.labels); usLabels();
+  document.fonts.load('600 44px "Barlow Semi Condensed"').then(() => { usLabels(); resize(); }, () => {});   // again once the web font is here
+  const lut = new Uint8Array(1024); for (let i = 0; i < 256; i++) { const c = colorAt('REF', i / 255 * 80); lut.set([c[0], c[1], c[2], 255], i * 4); }
+  const lt = new THREE.DataTexture(lut, 256, 1); lt.needsUpdate = true;
+  const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
+    uniforms: { vol: { value: null }, lut: { value: lt }, eye: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, steps: { value: 200 }, lo: { value: 0 }, density: { value: 0 } },
+    vertexShader: 'out vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `precision highp float; precision highp sampler3D;
+      in vec3 p; out highp vec4 color; uniform sampler3D vol; uniform sampler2D lut; uniform vec3 eye, size; uniform float steps, lo, density;
+      float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec3 d = normalize(p - eye), inv = 1.0 / d, a = (-0.5 - eye) * inv, b = (0.5 - eye) * inv, n = min(a, b), f = max(a, b);
+        float t0 = max(max(n.x, n.y), max(n.z, 0.0)), t1 = min(min(f.x, f.y), f.z); if (t1 <= t0) discard;
+        float dt = (t1 - t0) / steps, len = length(d * size) * dt, j = hash(gl_FragCoord.xy); vec4 acc = vec4(0.0);   // true distance, not stretched
+        for (float i = 0.0; i < steps; i += 1.0) {
+          vec3 q = eye + d * (t0 + (i + j) * dt); float v = texture(vol, vec3(q.x + 0.5, q.z + 0.5, q.y + 0.5)).r * 255.0 / 80.0;
+          if (v < lo) continue;
+          float k = 1.0 - exp(-smoothstep(0.0, 0.04, v - lo) * (0.06 + pow(clamp((v - lo) / (1.0 - lo), 0.0, 1.0), 1.4)) * density * len);
+          acc.rgb += (1.0 - acc.a) * k * texture(lut, vec2(v, 0.5)).rgb; acc.a += (1.0 - acc.a) * k; if (acc.a > 0.97) break;
+        }
+        if (acc.a < 0.004) discard; color = vec4(acc.rgb / acc.a, acc.a);
+      }` });
+  US.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); US.mesh.frustumCulled = false; US.mesh.visible = false; US.mesh.renderOrder = 4; US.scene.add(US.mesh);
+  usHome();
+}
+function usHome() {
+  const w = 4700, a = US.fit, d = Math.max(w * (a < 1 ? 0.55 : 0.62) / Math.tan(US.camera.fov * Math.PI / 360) / Math.min(a, 1.7), w * 0.8);
+  US.controls.target.set(0, 0, 0); US.camera.position.set(0, d * 0.72, d * 0.7); US.controls.update(); requestRender();
+}
+function usResize(w, h, panelOpen) {
+  US.camera.aspect = w / h; US.fit = (panelOpen ? w - 340 : w) / h;   // fit: the shape of what the panel leaves free
+  if (panelOpen) US.camera.setViewOffset(w, h, -165, 0, w, h); else US.camera.clearViewOffset(); US.camera.updateProjectionMatrix();
+  if (US.labels) { const k = 2 * Math.tan(US.camera.fov * Math.PI / 360) / h * 16; for (const l of US.labels.children) l.scale.set(l.userData.aspect * k, k, 1); }
+}
+function usFrame() {
+  US.controls.update(); const moving = performance.now() - US.moved < 260; if (!moving && !US.settled) dirty = true; US.settled = !moving;   // one sharp frame after moving
+  if (!dirty) return; dirty = false;
+  const m = US.mesh, h = US.head; m.visible = !!h;
+  if (h) {
+    const H = h.nz * h.dz, u = m.material.uniforms, small = smallScreen();
+    m.scale.set(US_W, H * US.ex, US_D); m.position.set(0, (h.z0 - h.dz / 2 + H / 2) * US.ex, 0); m.updateMatrixWorld();
+    u.size.value.set(US_W, H, US_D); u.eye.value.copy(m.worldToLocal(US.camera.position.clone())); u.lo.value = US.lo / 80; u.density.value = US.den / 5;
+    u.steps.value = moving ? (small ? 90 : 140) : (small ? 220 : 340);
+  }
+  renderer.render(US.scene, US.camera);
+}
+function usPlace(head, d) {   // latitude/longitude cells -> a flat grid in this projection
+  const n = 440, m = 290, { nx, ny, nz } = head, out = new Uint8Array(n * m * nz);
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const [lat, lon] = usInverse(((i + 0.5) / n - 0.5) * US_W, ((j + 0.5) / m - 0.5) * US_D), u = (lon - head.west) / head.step, v = (head.north - lat) / head.step, a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b;
+    if (a < 0 || b < 0 || a >= nx - 1 || b >= ny - 1) continue;
+    for (let k = 0; k < nz; k++) { const o = (k * ny + b) * nx + a; out[(k * m + j) * n + i] = (d[o] * (1 - fu) + d[o + 1] * fu) * (1 - fv) + (d[o + nx] * (1 - fu) + d[o + nx + 1] * fu) * fv; }
+  }
+  const u = US.mesh.material.uniforms.vol; u.value?.dispose();
+  const t = new THREE.Data3DTexture(out, n, m, nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  u.value = t; US.head = head; US.cells = { d: out, n, m }; requestRender();
+}
+// The spot on the map under a tap: the storm it touches (storms are drawn tall, so the ground behind one can be far away), or else the ground.
+function usTapped(px, py) {
+  const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(px / window.innerWidth * 2 - 1, 1 - py / window.innerHeight * 2), US.camera);
+  const q = new THREE.Vector3(), ground = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+  if (US.head && US.mesh.visible) {
+    const { d, n, m } = US.cells, nz = US.head.nz, end = ground ? ground.distanceTo(US.camera.position) : US.camera.far; let weak = null;
+    for (let t = 0; t < end; t += 5) {
+      US.mesh.worldToLocal(ray.ray.at(t, q)); if (Math.abs(q.x) >= 0.5 || Math.abs(q.y) >= 0.5 || Math.abs(q.z) >= 0.5) continue;
+      const v = d[(Math.floor((q.y + 0.5) * nz) * m + Math.floor((q.z + 0.5) * m)) * n + Math.floor((q.x + 0.5) * n)], at = [q.x * US_W, q.z * US_D];
+      if (v >= US.lo + 10) return at; if (v >= US.lo && !weak) weak = at;
+    }
+    if (weak) return weak;
+  }
+  return ground && [ground.x, ground.z];
+}
+// Fetches the newest picture now and every few minutes while this view is showing. Resolves to false if there's nothing to show.
+async function usLoad() {
+  const my = ++US.seq; clearTimeout(US.timer);
+  const again = (ms) => { US.timer = setTimeout(usLoad, ms); };
+  if (!US.on || document.hidden) return true;
+  if (!US.head) status('Loading the national radar…', null);
+  try {
+    for (let tries = 0; ; tries++) {
+      const r = await fetch(US_FEED, { signal: AbortSignal.timeout(30000) }); if (my !== US.seq) return true;
+      if (r.ok) {
+        const b = await r.arrayBuffer(); if (my !== US.seq) return true;
+        const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Uint8Array(b, 4 + n);
+        if (d.length !== head.nx * head.ny * head.nz) throw new Error('unexpected size');
+        const first = !US.head; usPlace(head, d); if (first) status(null); usReadout(); again(US_REFRESH_MS); return true;
+      }
+      if (!(await r.json().catch(() => ({}))).loading || tries > 15) throw new Error('HTTP ' + r.status);
+      if (!US.head) status('Getting the latest national scan. This takes about 10 seconds…', null);
+      await new Promise((f) => setTimeout(f, 3000)); if (my !== US.seq) return true;
+    }
+  } catch (e) {
+    if (my !== US.seq) return true;
+    again(60000); if (US.head && Date.now() - Date.parse(US.head.time) > US_OLD_MIN * 60000) US.head = null;   // never leave old weather up as if it were current
+    usReadout(); requestRender(); if (US.head) return true;
+    flash('The national radar isn’t available right now. Single radars still work.', true); return false;
+  }
+}
+document.addEventListener('visibilitychange', () => { if (US.on && !document.hidden) usLoad(); });
+function usReadout() {
+  $('r-site').textContent = 'USA'; $('r-place').textContent = 'Every radar, merged'; $('r-tag').hidden = true; $('r-utc').textContent = $('r-stats').textContent = '';
+  const el = $('r-yours'); el.hidden = !US.head; el.classList.remove('stale'); if (!US.head) { $('r-time').textContent = ''; return; }
+  const t = new Date(US.head.time), age = Math.max(0, (Date.now() - t) / 60000);
+  $('r-time').textContent = yourDay.format(t) + ' · ' + yourFmt.format(t); el.textContent = fmtAge(age) + ' · strongest ' + US.head.max_dbz + ' dBZ'; el.classList.toggle('stale', age > 15);
+}
+function syncUS() {
+  for (const [id, v, t] of [['uslo', US.lo, US.lo + ' dBZ'], ['usden', US.den, Math.round(US.den * 100) + '%'], ['usex', US.ex, US.ex + '×']]) { $(id).value = v; $(id + '-out').textContent = t; }
+  document.body.classList.toggle('us', US.on); $('g-us').hidden = !US.on; $('btn-us').textContent = US.on ? 'One radar' : 'Whole US';
+}
+function showUS() {
+  if (US.on) return Promise.resolve(true);
+  US.on = true; US.gen++; resize(); buildUS(); controls.enabled = false; US.controls.enabled = true; syncUS(); resize(); usReadout(); drawLegend(); savePrefs(); return usLoad();
+}
+function hideUS() {
+  if (!US.on) return;
+  US.on = false; US.seq++; clearTimeout(US.timer); controls.enabled = true; US.controls.enabled = false; syncUS(); resize(); updateReadout(); syncPanel(); drawLegend(); savePrefs();
+}
+
 // ------------------------------------------------------------ render loop
 let dirty = true, interacting = false, idleTimer = 0;
 function requestRender() { dirty = true; }
@@ -1933,10 +2097,11 @@ controls.addEventListener('end', () => { idleTimer = setTimeout(() => { interact
 controls.addEventListener('change', () => { requestRender(); savePrefs(); });
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, !US.on ? 1.75 : smallScreen() ? 1.25 : 1.5));
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const panelOpen = w > 760 && !$('panel').classList.contains('collapsed');
   if (panelOpen) camera.setViewOffset(w, h, -165, 0, w, h); else camera.clearViewOffset();
-  camera.updateProjectionMatrix();
+  camera.updateProjectionMatrix(); usResize(w, h, panelOpen);
   if (typeof sizeScreenSprites === 'function') sizeScreenSprites();
   pointsMat.uniforms.pxScale.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
   requestRender();
@@ -1944,6 +2109,7 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 function frame() {
   requestAnimationFrame(frame);
+  if (US.on) { usFrame(); return; }
   controls.autoRotate = S.spin;
   if (controls.update()) dirty = true;
   if (!dirty) return;
@@ -2081,12 +2247,13 @@ async function doList(pickLatest) {
   } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); return false; }
 }
 async function loadKey(key) {
+  const gen = US.gen;
   S.key = key; $('scan-select').value = key; updateNav();
   status('Downloading ' + key.split('/').pop() + '…', 0);
   try {
     const buf = await fetchBytes(`${BUCKET}/${key}`, (f) => status('Downloading ' + key.split('/').pop() + '…', f * 0.5));
     $('net-note').hidden = true;
-    const ok = await loadBuffer(buf, null);
+    const ok = await loadBuffer(buf, null, gen);
     if (ok) { S.source = { type: 'key', key }; savePrefs(); }
     return ok;
   } catch (e) { status(null); netError(e); if (!(e instanceof TypeError)) flash(e.message, true); return false; }
@@ -2102,6 +2269,7 @@ async function restoreKey(key) {
   return loadKey(key);
 }
 async function loadSample() {
+  const gen = US.gen;
   status('Loading the Moore, OK sample…', 0);
   let buf = null;
   try {
@@ -2115,13 +2283,13 @@ async function loadSample() {
     catch (e2) { status(null); netError(e2); return false; }
   }
   S.key = null;
-  const ok = await loadBuffer(buf, SAMPLE.label);
+  const ok = await loadBuffer(buf, SAMPLE.label, gen);
   if (ok) { S.source = { type: 'sample' }; savePrefs(); }
   return ok;
 }
 
 let loadSeq = 0;
-async function loadBuffer(buf, label) {
+async function loadBuffer(buf, label, gen = US.gen) {
   const my = ++loadSeq; S.loading = true;
   status('Decoding volume scan…', 0.5);
   try {
@@ -2141,7 +2309,7 @@ async function loadBuffer(buf, label) {
     if (userCenter && userCenter.site === meta.icao && meta.site && meta.site.lat != null) {
       uc = projectFrom(meta.site, userCenter.lat, userCenter.lon);
       const d = Math.hypot(uc.x, uc.z), lim = 400; if (d > lim) { uc.x *= lim / d; uc.z *= lim / d; }
-      placeYouMarker(meta.icao, uc.x, uc.z);
+      if (userCenter.tap) youMarker.visible = false; else placeYouMarker(meta.icao, uc.x, uc.z);
     } else if (youMarker.userData.site !== meta.icao) youMarker.visible = false;
     userCenter = null;
     if (uc) S.gridCenter = { x: uc.x, z: uc.z };
@@ -2152,7 +2320,7 @@ async function loadBuffer(buf, label) {
     if (uc) viewStorm();
     else if (rv && rv.cam.every(isNum) && rv.target.every(isNum)) { camera.position.fromArray(rv.cam); controls.target.fromArray(rv.target); controls.update(); requestRender(); }
     else if (firstLoad || !sameSite || label) viewStorm();
-    status(null);
+    status(null); if (gen === US.gen) hideUS();
     return my === loadSeq;
   } catch (e) { status(e.message, null, true); setTimeout(() => status(null), 7000); return false; }
   finally { if (my === loadSeq) S.loading = false; }
@@ -2308,6 +2476,7 @@ function fmtAge(min) {
 function scanAgeMin() { return S.meta ? (Date.now() - S.meta.time) / 60000 : null; }
 const isNewestListed = () => !!S.key && S.scans.length > 0 && S.scans[S.scans.length - 1].key === S.key;
 function updateAge() {
+  if (US.on) { usReadout(); return; }
   const m = S.meta, el = $('r-yours'); if (!m) { el.textContent = ''; return; }
   const t = new Date(m.time), z = tzFor(m.icao), parts = [];
   // your time, when the radar keeps a different clock (date added when it falls on a different day)
@@ -2322,7 +2491,7 @@ function updateAge() {
 }
 setInterval(updateAge, 30000);
 function updateReadout() {
-  const m = S.meta; if (!m) return;
+  const m = S.meta; if (!m || US.on) return;
   const s = NEXRAD_SITES.find(x => x.id === m.icao);
   $('r-site').textContent = m.icao;
   $('r-place').textContent = s ? s.name : '';
@@ -2396,7 +2565,7 @@ function buildIsoRows() {
     : 'Shells wrap everything at or above each level. Outer shells are see-through.';
 }
 function drawLegend() {
-  const p = S.product, m = META[p], f = S.filt[p];
+  const p = US.on ? 'REF' : S.product, m = META[p], f = US.on ? { lo: US.lo, hi: m.max } : S.filt[p], iso = S.mode === 'iso' && !US.on;
   $('lg-name').textContent = m.label; $('lg-unit').textContent = unitOf(p) || 'ratio';
   const cv = $('lg-canvas'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.clearRect(0, 0, W, H);
@@ -2406,7 +2575,7 @@ function drawLegend() {
     const c = colorAt(p, v);
     const tv = m.signed && f.abs ? Math.abs(v) : v;
     const shown = tv >= f.lo && tv <= f.hi;
-    g.fillStyle = `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${S.mode === 'iso' ? 1 : shown ? 1 : 0.18})`;
+    g.fillStyle = `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${iso ? 1 : shown ? 1 : 0.18})`;
     g.fillRect(x, 0, 1, barH);
   }
   g.fillStyle = '#7f93a8'; g.font = '500 22px "JetBrains Mono", monospace'; g.textBaseline = 'top';
@@ -2443,7 +2612,7 @@ function startAuto(on) {
   if (!on) return Promise.resolve(false);
   const first = doList(true);
   autoTimer = setInterval(async () => {
-    if (S.loading) return;
+    if (S.loading || US.on) return;
     try {
       const scans = await listScansLocal(siteVal(), localDate(new Date(), tzFor(siteVal()).tz));
       const last = scans[scans.length - 1];
@@ -2554,6 +2723,21 @@ $('btn-near').onclick = () => {
       : 'Couldn’t get your location. Try again, or type a site code.', true);
   }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
 };
+// the whole-country view: its button, sliders, and tapping a spot to open the nearest radar there
+for (const [id, k] of [['uslo', 'lo'], ['usden', 'den'], ['usex', 'ex']]) $(id).addEventListener('input', (e) => { US[k] = +e.target.value; syncUS(); drawLegend(); requestRender(); savePrefs(); });
+$('us-home').onclick = usHome;
+$('btn-us').onclick = () => { if (!US.on) showUS(); else if (S.meta) hideUS(); else openRadar(); };
+let usDown = null;
+canvas.addEventListener('pointerdown', (e) => { usDown = US.on && e.isPrimary && !e.button ? [e.clientX, e.clientY, performance.now()] : null; });
+canvas.addEventListener('pointerup', async (e) => {
+  if (!usDown || !US.on || Math.hypot(e.clientX - usDown[0], e.clientY - usDown[1]) > 8 || performance.now() - usDown[2] > 500) return;   // a drag, not a tap
+  const hit = usTapped(e.clientX, e.clientY); if (!hit) return;
+  const [lat, lon] = usInverse(...hit), n = nearestSite(lat, lon);
+  if (!n || n.km > 400) { flash('No radar reaches that spot. Tap closer to land.', true); return; }
+  $('site').value = n.site.id; showSiteName();
+  const uc = userCenter = { site: n.site.id, lat, lon, tap: true };
+  await doList(true); if (userCenter === uc) userCenter = null;
+});
 // installable app: Chrome/Edge/Android offer an install prompt; iOS Safari needs Share > Add to Home Screen
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let installEvt = null;
@@ -2564,7 +2748,7 @@ if (!standalone && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Introduction: shown on the first visit (and again when it gains something new), reopened from About & app.
 {
-  const INTRO_KEY = 'nexrad-viewer:intro', INTRO_V = '1';
+  const INTRO_KEY = 'nexrad-viewer:intro', INTRO_V = '2';
   let from = null;
   const open = () => { from = document.activeElement; $('intro').hidden = false; $('intro-go').focus({ preventScroll: true }); };
   const close = () => { $('intro').hidden = true; try { localStorage.setItem(INTRO_KEY, INTRO_V); } catch (e) {} if (from && from.focus) from.focus({ preventScroll: true }); };
@@ -2604,13 +2788,16 @@ applyPrefsToControls(PREFS);
 buildProductButtons(); syncPanel(); drawLegend(); applyExag(); showSiteName();
 camera.position.set(-90, 70, 110); controls.target.set(0, 5, 0); controls.update();
 if (window.innerWidth <= 760) { $('panel').classList.add('collapsed'); $('toggle-panel').textContent = 'Show'; }
-// reopen what was on screen last visit; the Moore sample is only the first-visit default (or the fallback if the archive can't be reached)
-(async () => {
+// Reopen what was on screen last visit. First visits start on the whole country, live; the Moore sample is the fallback.
+async function openRadar() {
   let ok = false;
   if (PREFS && PREFS.auto) { $('auto').checked = true; ok = await startAuto(true); }
   else if (S.source && S.source.type === 'key') ok = await restoreKey(S.source.key);
   if (!ok && !S.meta) await loadSample();
-})();
+}
+syncUS();
+if (location.hash === '#us' || !PREFS || (PREFS.us && PREFS.us.on)) showUS().then((ok) => { if (!ok && !S.meta && US.on) openRadar(); });
+else openRadar();
 </script>
 </body>
 </html>
