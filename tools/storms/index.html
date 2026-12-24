@@ -18,6 +18,11 @@ const NAMES = [
 ];
 const TITLE = NAMES.join(' ');
 const PIRATE = 'Beelzebub’s Rain Lantern';   // the one exception: what the Pirate calls it. Five quick taps on the title show it, one more puts the real name back.
+// His map names the neighbors too. Each has a spot for the whole-country view, then spots along the border for close-ups: [lat, lon].
+const PIRATE_LANDS = [
+  ['Maple Leaf Icelanders', [51.6, -101], [[49.9, -121.5], [49.9, -114], [49.9, -105], [49.9, -98], [49.4, -88.5], [42.5, -81.9], [43.3, -80], [45.3, -77], [46.4, -72.3], [46.6, -66.8]]],
+  ['Spicy Landlubbers', [26.2, -107], [[32.2, -116.3], [31.9, -114.9], [31, -111.3], [30.8, -107.3], [28.3, -102.3], [27.2, -100.4], [26.1, -99.6], [25.2, -98.4]]],
+];
 document.title = TITLE;
 </script>
 <meta name="description" content="Live 3D weather radar for the lower 48 states: every NEXRAD radar merged into one picture. Tap a storm to fly into it.">
@@ -67,7 +72,7 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
 <script>
 {
   const h = document.getElementById('r-name'); let taps = [];
-  const show = (t) => { h.textContent = document.title = t; h.style.fontSize = Math.max(12, Math.min(22, 26 - t.length / 9)) + 'px'; };   // the longer it gets, the smaller it's drawn
+  const show = (t) => { h.textContent = document.title = t; window.pirate = t === PIRATE; dispatchEvent(new Event('pirate')); h.style.fontSize = Math.max(12, Math.min(22, 26 - t.length / 9)) + 'px'; };   // the longer it gets, the smaller it's drawn
   show(TITLE);
   h.addEventListener('click', (e) => {
     if (h.textContent === PIRATE) { taps = []; return show(TITLE); }
@@ -123,6 +128,7 @@ controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.49; controls
 let dirty = true, moving = 0; const draw = () => { dirty = true; };
 controls.addEventListener('change', () => { moving = performance.now(); draw(); });
 
+const CITIES = [...US_CITIES, ['Marthasville', 38.6284, -91.0576, Infinity]];   // [name, lat, lon, population]: the biggest are labeled first, and none is bigger than Marthasville
 // Azimuthal equidistant projection around the middle of the view
 let P;
 function projection(lat0, lon0) {
@@ -154,6 +160,7 @@ function label(text, x, z, px) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false })); s.position.set(x, 0, z); s.center.set(0.5, -0.1); s.userData = { px, ar: c.width / c.height }; s.renderOrder = 6; sprites.add(s);
 }
 function sizeSprites() { const k = 2 * Math.tan(camera.fov * D2R / 2) / innerHeight; for (const s of sprites.children) s.scale.set(s.userData.px * s.userData.ar * k, s.userData.px * k, 1); }
+addEventListener('pirate', () => { if (P) { buildMap(); draw(); } });
 function buildMap() {
   clear(map); clear(sprites);
   const far = S.view ? S.r * KM_NM * 1.6 : 4000, add = (lines, color, opacity) => {
@@ -163,7 +170,11 @@ function buildMap() {
   roadLines = add(LINES.roads, 0x8a6a3c, 0.8); roadLines.visible = S.roads;
   add(LINES.states, 0xc4d8ec, 0.85);
   const kept = [], gap = far / (phone ? 7 : 11);
-  for (const [name, lat, lon] of [...US_CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
+  if (window.pirate) for (const [name, all, border] of PIRATE_LANDS) {
+    const near = (S.view ? border : [all]).map(([lat, lon]) => P.fwd(lat, lon)).sort((a, b) => a[2] - b[2])[0];
+    if (!S.view || near[2] < S.r * KM_NM * 1.4) { kept.push(near); label(name, near[0], near[1], phone && !S.view ? 17 : 24); }
+  }
+  for (const [name, lat, lon] of [...CITIES].sort((a, b) => b[3] - a[3])) { const [x, z, d] = P.fwd(lat, lon); if (d < far * 0.8 && kept.length < 40 && kept.every(([u, w]) => Math.hypot(x - u, z - w) > gap)) { kept.push([x, z]); label(name, x, z, 15); } }
   sizeSprites();
 }
 
@@ -257,7 +268,7 @@ function home() {
   controls.target.set(0, 0, 0); camera.position.set(0, d * 0.72, d * 0.7); controls.minDistance = w * 0.03; controls.maxDistance = d * 2; camera.near = w / 2000; camera.far = d * 6; camera.updateProjectionMatrix(); controls.update(); draw();
 }
 function nearest(lat, lon) {
-  let best = null; for (const [n, a, o] of US_CITIES) { const d = Math.hypot(a - lat, (o - lon) * Math.cos(lat * D2R)) * 60; if (!best || d < best[1]) best = [n, d]; }
+  let best = null; for (const [n, a, o] of CITIES) { const d = Math.hypot(a - lat, (o - lon) * Math.cos(lat * D2R)) * 60; if (!best || d < best[1]) best = [n, d]; }
   return best[1] < 8 ? best[0] : best[1] < 200 ? 'Near ' + best[0] : `${lat.toFixed(1)}, ${lon.toFixed(1)}`;
 }
 const at = (lat, lon, name) => { lat = Math.round(lat * 10) / 10; lon = Math.round(lon * 10) / 10; go({ lat, lon, name: name || nearest(lat, lon) }); };
@@ -300,12 +311,12 @@ $('b-panel').addEventListener('click', () => panel($('panel').hidden));
 $('find').addEventListener('submit', (e) => {
   e.preventDefault(); const q = $('where').value.trim(), m = q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/); if (!q) return;
   if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) at(+m[1], +m[2]);
-  else { const s = q.toLowerCase(), c = US_CITIES.find((x) => x[0].toLowerCase() === s) || US_CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
+  else { const s = q.toLowerCase(), c = CITIES.find((x) => x[0].toLowerCase() === s) || CITIES.find((x) => x[0].toLowerCase().startsWith(s)); if (!c) { say('No city by that name here. Try a bigger city nearby, or latitude and longitude.'); return; } at(c[1], c[2], c[0]); }
   if (phone) panel(false);
 });
 $('b-me').addEventListener('click', () => { if (!navigator.geolocation) { say('This browser can’t share a location.'); return; } say('Finding your area…');
   navigator.geolocation.getCurrentPosition((p) => { at(p.coords.latitude, p.coords.longitude); if (phone) panel(false); }, () => say('Your location isn’t available. Type a city instead.'), { maximumAge: 600000, timeout: 15000 }); });
-$('cities').append(...US_CITIES.map(([n]) => new Option(n)));
+$('cities').append(...CITIES.map(([n]) => new Option(n)));
 
 function legend() {
   const g = $('legend').getContext('2d'), X = (v) => (v - 10) / 65 * 560; g.clearRect(0, 0, 560, 64);
