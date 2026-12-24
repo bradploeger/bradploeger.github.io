@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>US Storms 3D</title>
+<title>Arkturis 24/7 Weather Radar</title>
+<script>
+// The title. To add a name, add a line. They show in this order in the browser tab and at the top of the map.
+// The whole thing always shows, never shortened: that's the joke.
+const NAMES = [
+  'Arkturis 24/7 Weather Radar',
+];
+const TITLE = NAMES.join(' · ');
+document.title = TITLE;
+</script>
 <meta name="description" content="Live 3D weather radar for the lower 48 states: every NEXRAD radar merged into one picture. Tap a storm to fly into it.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070c13">
@@ -25,8 +34,9 @@ a { color: var(--accent); }
 .btn { min-height: 40px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600; cursor: pointer; }
 .btn:hover { border-color: var(--accent); }
 .btn[aria-pressed="true"], .btn[aria-expanded="true"] { background: var(--accent); color: var(--ink); border-color: var(--accent); }
-#read { position: fixed; top: calc(12px + var(--t)); right: calc(14px + var(--r)); text-align: right; pointer-events: none; text-shadow: 0 1px 4px var(--bg), 0 0 10px var(--bg); max-width: 48vw; }
-#read h1 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 700; }
+#read { position: fixed; top: calc(12px + var(--t)); right: calc(14px + var(--r)); text-align: right; pointer-events: none; text-shadow: 0 1px 4px var(--bg), 0 0 10px var(--bg); max-width: min(48vw, 100vw - 226px); }
+#read h1 { margin: 0; font-size: 22px; line-height: 1.1; font-weight: 700; text-wrap: balance; }
+#read h2 { margin: 4px 0 0; font-size: 17px; line-height: 1.15; font-weight: 600; color: var(--accent); }
 #read p { margin: 4px 0 0; font: 12px/1.5 var(--f-mono); color: var(--muted); }
 #read p.old { color: var(--warn); }
 #panel { position: fixed; z-index: 2; top: calc(62px + var(--t)); left: calc(12px + var(--l)); width: 290px; max-height: calc(100% - 150px - var(--t) - var(--b)); overflow-y: auto; box-sizing: border-box;
@@ -46,7 +56,8 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
 <body>
 <canvas id="scene" aria-label="3D weather radar map"></canvas>
 <div id="bar"><button class="btn" id="b-us" hidden>← Whole US</button><button class="btn" id="b-panel" aria-expanded="false" aria-controls="panel">Options</button></div>
-<div id="read"><h1 id="r-name">US Storms 3D</h1><p id="r-info"></p></div>
+<div id="read"><h1 id="r-name">Arkturis 24/7 Weather Radar</h1><h2 id="r-place" hidden></h2><p id="r-info"></p></div>
+<script>{ const h = document.getElementById('r-name'); h.textContent = TITLE; h.style.fontSize = Math.max(12, Math.min(22, 26 - TITLE.length / 9)) + 'px'; }   // the longer it gets, the smaller it's drawn</script>
 <div id="panel" hidden>
   <form id="find"><input id="where" list="cities" placeholder="City, or lat, lon" aria-label="City, or latitude and longitude" autocomplete="off"><button class="btn">Go</button></form>
   <datalist id="cities"></datalist>
@@ -212,7 +223,7 @@ async function load() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 function info() {
-  $('r-name').textContent = S.view ? S.view.name : 'US Storms 3D'; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
+  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? S.view.name : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
   const t = new Date(V.head.time), age = Math.max(0, Math.round((Date.now() - t) / 60000)); e.className = age > OLD_MIN ? 'old' : ''; e.style.whiteSpace = 'pre-line';
   e.textContent = `${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${age} min ago` + (V.max ? `\nstrongest ${V.max} dBZ` + (V.top ? `\ntops ${Math.round(V.top * 3.28084)},000 ft` : '') : '');
 }
