@@ -955,14 +955,24 @@ function outerR() {
   }
   return r;
 }
-// Height of the sun above the horizon in degrees (good to a fraction of a degree).
-function sunElevation(lat, lon, ms) {
-  const d = ms / 86400000 - 10957.5, g = (357.529 + 0.98560028 * d) * D2R, L = 280.459 + 0.98564736 * d;
-  const q = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * D2R, e = 23.439 * D2R;
-  const ra = Math.atan2(Math.cos(e) * Math.sin(q), Math.cos(q)), dec = Math.asin(Math.sin(e) * Math.sin(q));
-  const ha = (280.46062 + 360.98564737 * d + lon) * D2R - ra;
-  return Math.asin(Math.sin(lat * D2R) * Math.sin(dec) + Math.cos(lat * D2R) * Math.cos(dec) * Math.cos(ha)) / D2R;
+// Where the sun is: height above the horizon (with standard refraction) and compass bearing clockwise from north, in degrees.
+// The same method as SkyTag's Astro.kt (Meeus, Astronomical Algorithms, ch. 25, about 0.01 degree; Bennett's refraction), so the
+// app and this page agree.
+function sunPosition(lat, lon, ms) {
+  const n360 = (d) => ((d % 360) + 360) % 360, jdUT = ms / 86400000 + 2440587.5, t = (jdUT + 69 / 86400 - 2451545) / 36525;   // 69 s: TT - UT
+  const l0 = 280.46646 + 36000.76983 * t + 0.0003032 * t * t, m = (357.52911 + 35999.05029 * t - 0.0001537 * t * t) * D2R;
+  const c = (1.914602 - 0.004817 * t - 0.000014 * t * t) * Math.sin(m) + (0.019993 - 0.000101 * t) * Math.sin(2 * m) + 0.000289 * Math.sin(3 * m);
+  const om = (125.04 - 1934.136 * t) * D2R, L = (l0 + c - 0.00569 - 0.00478 * Math.sin(om)) * D2R;
+  const eps = (23 + 26 / 60 + (21.448 - 46.815 * t - 0.00059 * t * t + 0.001813 * t * t * t) / 3600 + 0.00256 * Math.cos(om)) * D2R;
+  const ra = Math.atan2(Math.cos(eps) * Math.sin(L), Math.cos(L)), dec = Math.asin(Math.sin(eps) * Math.sin(L));
+  const tu = (jdUT - 2451545) / 36525, gmst = n360(280.46061837 + 360.98564736629 * (jdUT - 2451545) + 0.000387933 * tu * tu - tu * tu * tu / 38710000);
+  const ha = (gmst + lon) * D2R - ra, la = lat * D2R;
+  let el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) / D2R;
+  const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha)) / D2R;
+  if (el >= -1) el += 1 / Math.tan((el + 7.31 / (el + 4.4)) * D2R) / 60;
+  return { el, az: n360(az) };
 }
+const sunElevation = (lat, lon, ms) => sunPosition(lat, lon, ms).el;
 // Automatic ground brightness: full by day, dim at night, easing through twilight (sun from 8 degrees up to 10 below).
 const DAY_B = { sec: 0.9, tac: 0.9, osm: 0.8, sat: 1 }, NIGHT_B = { sec: 0.36, tac: 0.36, osm: 0.32, sat: 0.45 };
 function groundBright() {
@@ -970,7 +980,7 @@ function groundBright() {
   const t = Math.max(0, Math.min(1, (sunElevation(S.center.lat, S.center.lon, Date.now()) + 10) / 18)), k = t * t * (3 - 2 * t);
   return NIGHT_B[S.chart] + (DAY_B[S.chart] - NIGHT_B[S.chart]) * k;
 }
-function refreshAutoBright() { if (S.autoB) { $('chartb').value = groundBright(); syncOutputs(); applyChartBrightness(); } }
+function refreshAutoBright() { if (S.autoB) { $('chartb').value = groundBright(); syncOutputs(); applyChartBrightness(); if (CLOUD.mesh?.visible) requestRender(); } }
 setInterval(refreshAutoBright, 60000);
 const groundShade = () => Math.pow(groundBright(), 2.2);   // slider is perceptual; the material color is linear
 const smallDevice = () => window.innerWidth < 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
@@ -1390,13 +1400,21 @@ const CLOUD = { seq: 0, timer: 0, src: null, grid: null, feed: 0, n: window.inne
   CLOUD.mat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
     uniforms: { cld: { value: null }, rain: { value: null }, lut: { value: lutTex }, camLocal: { value: new THREE.Vector3() }, boxSize: { value: new THREE.Vector3(1, 1, 1) }, steps: { value: 160 },
-      density: { value: 0 }, stretch: { value: 1 }, rainOn: { value: 0 }, rainLo: { value: 0.25 }, rainD: { value: 0.35 }, topKm: { value: 14 } },
+      density: { value: 0 }, stretch: { value: 1 }, rainOn: { value: 0 }, rainLo: { value: 0.25 }, rainD: { value: 0.35 }, topKm: { value: 14 },
+      sunOn: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 1 }, warm: { value: 0 }, gridKm: { value: new THREE.Vector3(1, 1, 1) }, shadowK: { value: 0.8 } },
     vertexShader: 'out vec3 vLocal; void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       precision highp float; precision highp sampler3D;
       in vec3 vLocal; out highp vec4 outColor;
       uniform sampler3D cld, rain; uniform sampler2D lut; uniform vec3 camLocal, boxSize; uniform float steps, density, stretch, rainOn, rainLo, rainD, topKm;
+      uniform float sunOn, day, warm, shadowK; uniform vec3 sunDir, gridKm;   // sunDir: x east, y up, z south. gridKm: the box in km (width, width, height)
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      // How much sunlight reaches a cell: cloud between it and the sun, sampled a few km at a time on the way to it
+      float sunlight(vec3 q) {
+        vec3 dq = vec3(sunDir.x, sunDir.z, sunDir.y) / gridKm; float sum = 0.0;
+        for (int i = 1; i <= 4; i++) { vec3 s = q + dq * (float(i) * 1.2); if (any(lessThan(s, vec3(0.0))) || any(greaterThan(s, vec3(1.0)))) break; float c = texture(cld, s).r * 2.55; sum += c * c; }
+        return exp(-sum * shadowK);
+      }
       void main() {
         vec3 ro = camLocal, rd = normalize(vLocal - camLocal), inv = 1.0 / rd, t0 = (-0.5 - ro) * inv, t1 = (0.5 - ro) * inv;
         vec3 a0 = min(t0, t1), a1 = max(t0, t1);
@@ -1415,6 +1433,11 @@ const CLOUD = { seq: 0, timer: 0, src: null, grid: null, feed: 0, n: window.inne
             if (c > 0.02) {
               float a = 1.0 - exp(-c * c * density * km);
               vec3 white = vec3(0.86, 0.9, 0.96) * mix(0.62, 1.0, clamp(q.z * topKm / 9.0, 0.0, 1.0));   // greyer underneath
+              if (sunOn > 0.5) {      // matching day and night: lit from where the sun really is, bright on its side, grey in its shadow
+                vec3 lit = mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.72, 0.5), warm);           // low sun: golden
+                vec3 dayCol = mix(vec3(0.47, 0.5, 0.6), lit, sunlight(q)) * mix(0.82, 1.0, clamp(q.z * topKm / 8.0, 0.0, 1.0));
+                white = mix(vec3(0.17, 0.19, 0.25), dayCol, day);                            // night: dim grey shapes
+              }
               acc.rgb += (1.0 - acc.a) * a * white; acc.a += (1.0 - acc.a) * a;
             }
           }
@@ -1525,10 +1548,21 @@ function placeClouds() {
   CLOUD.grid = { W, z0, H: m.nz * m.dz };
   requestRender();
 }
+// The clouds' light, with "Match day and night": the sun's real direction (it stays at least a few degrees up, so twilight still
+// lights the tops from the horizon), golden when it's low, and dim grey at night. Otherwise flat, as before.
+function cloudSun(u, g) {
+  const on = S.autoB && !!BASEMAPS[S.chart]; u.sunOn.value = on ? 1 : 0; if (!on) return;      // the option only shows with a map under it
+  const { el, az } = sunPosition(S.center.lat, S.center.lon, Date.now()), e = Math.max(el, 4) * D2R, a = az * D2R;
+  u.sunDir.value.set(Math.cos(e) * Math.sin(a), Math.sin(e), -Math.cos(e) * Math.cos(a));
+  const t = Math.max(0, Math.min(1, (el + 8) / 14)); u.day.value = t * t * (3 - 2 * t);     // night below 8 degrees under the horizon, full day above 6 up
+  u.warm.value = Math.max(0, Math.min(1, 1 - (el - 1) / 14));                              // golden under about 15 degrees
+  u.gridKm.value.set(g.W, g.W, g.H); u.shadowK.value = 0.4 + S.cloudD * 1.6;
+}
 function layoutClouds() {   // each frame, so it follows the vertical stretch
   const g = CLOUD.grid, u = CLOUD.mat.uniforms; CLOUD.mesh.visible = !!g && S.cloud; if (!CLOUD.mesh.visible) return;
   CLOUD.mesh.scale.set(g.W, g.H * S.exag, g.W); CLOUD.mesh.position.set(0, (g.z0 + g.H / 2) * S.exag, 0); CLOUD.mesh.updateMatrixWorld();
   u.boxSize.value.copy(CLOUD.mesh.scale); u.stretch.value = S.exag; u.camLocal.value.copy(CLOUD.mesh.worldToLocal(camera.position.clone())); u.topKm.value = g.z0 + g.H;
+  cloudSun(u, g);
   u.steps.value = interacting || S.spin ? 80 : window.innerWidth < 760 ? 120 : 180; u.density.value = S.cloudD * 0.25;
   u.rainOn.value = APP ? 1 : 0; u.rainLo.value = S.stormLo / DBZ_MAX; u.rainD.value = S.stormD;
 }
