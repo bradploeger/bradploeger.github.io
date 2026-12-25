@@ -17,6 +17,7 @@ Not covered by this license:
 - Project names, the Arkturis name and logos.
 - The paid apps and games described here (SkyTag, BP-83, The Long Roll) and Arkturis products,
   which are distributed separately under their own terms.
+- The novel *Pond Mountain* and any excerpt from it: all rights reserved.
 - Trademarks of others, including STAR TREK® (CBS Studios Inc.) and TI-83 (Texas Instruments).
 
 See https://bradploeger.com/terms/ for the full terms of use.

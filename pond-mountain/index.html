@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pond Mountain · Brad's Projects</title>
+<meta name="description" content="A novel by Brad Ploeger about one creek in east Tennessee, and everybody who ever came down it hungry. Get on the list to hear when it's done.">
+<meta property="og:title" content="Pond Mountain, a novel by Brad Ploeger">
+<meta property="og:description" content="A novel by Brad Ploeger about one creek in east Tennessee, and everybody who ever came down it hungry. Get on the list to hear when it's done.">
+<meta property="og:image" content="https://bradploeger.com/assets/brad.webp">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / Book</p>
+      <h1>Pond Mountain</h1>
+      <p class="lede">A novel about one creek in east Tennessee, and everybody who ever came down it hungry.</p>
+      <p class="status">Being written now</p>
+    </div>
+  </header>
+
+  <main class="wrap detail legal">
+    <section>
+      <h2>What it's about</h2>
+      <p>The Appalachian Trail goes over Pond Mountain and down into Laurel Fork Gorge. I've walked it. People were coming through there for a long time before there was a trail, and most of them were lost, or broke, or running from something, and somebody usually fed them.</p>
+      <p>There's a town at the bottom of the lake. There are hogs. There are three churches that don't get along.</p>
+    </section>
+    <div class="promise" id="list" style="margin: 32px 0 72px">
+      <h2>Get on the list</h2>
+      <p>I'll email you when it's done.</p>
+      <p>Before that you might get a chapter now and then, if I think it's a good one. That's all it's for.</p>
+      <p class="cta"><a class="btn" id="join" href="#list" data-u="hello" data-d="bradploeger.com">Put me on the list</a></p>
+      <p class="fine">The button opens an email to me. Just hit send. If nothing opens, write to <span class="mail-text">hello at bradploeger dot com</span> and put “Pond Mountain” in the subject. I only use your address for this, I don't share it with anybody, and you can get off any time by telling me to. <a href="/privacy/">My privacy promise</a>.</p>
+    </div>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+<script>
+/* Build the address in the browser so simple scrapers don't find it in the page source. */
+(() => {
+  const a = document.getElementById('join'), e = a.dataset.u + '@' + a.dataset.d;
+  a.href = 'mailto:' + e + '?subject=' + encodeURIComponent('Pond Mountain') + '&body=' + encodeURIComponent('Put me on the list for the book.');
+  document.querySelector('.mail-text').textContent = e;
+})();
+</script>
+</body>
+</html>
