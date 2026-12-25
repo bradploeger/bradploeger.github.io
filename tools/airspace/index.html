@@ -1433,8 +1433,38 @@ function parseClouds(buf) {
   const size = h && h.nx * h.ny * h.nz; if (!(size > 0) || h.planes?.[0] !== 'cloud' || u8.length !== 4 + n + 2 * size) return null;
   return { ...h, cloud: u8.subarray(4 + n, 4 + n + size), dbz: u8.subarray(4 + n + size) };
 }
+// MSCLO publishes its national picture to object storage, so the area is cut from that here and the server isn't asked.
+// The server answers if the bucket can't (an area's answer is only this same piece of the national picture).
+const CLOUD_BUCKET = CLOUD_TEST ? null : 'https://arkturis-msclo.us-east-1.linodeobjects.com/msclo/clouds-us.bin.gz';
+async function nationalClouds() {
+  if (!CLOUD_BUCKET || CLOUD.noBucket) return null;
+  if (CLOUD.us && Date.now() - CLOUD.us.at < 120000) return CLOUD.us.m;      // moving around: the copy from a moment ago
+  try {
+    const r = await fetch(CLOUD_BUCKET, { cache: 'no-cache', signal: AbortSignal.timeout(20000) }); if (!r.ok) return null;
+    let u8 = new Uint8Array(await r.arrayBuffer());
+    if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const m = parseClouds(u8); if (!m || Date.now() - Date.parse(m.time) > CLOUD_OLD_MS) return null;
+    CLOUD.us = { m, at: Date.now() }; return m;
+  } catch (e) { if (e.name === 'TypeError') CLOUD.noBucket = true; return null; }      // CORS or no bucket: stop trying
+}
+// The same square cloud3d.py's Volume.area cuts: a circle of nm around the point, or false outside the picture
+function cutClouds(m, lat, lon, nm) {
+  const half = nm * 1.15 / 60, halfLon = half / Math.cos(lat * Math.PI / 180);
+  let j0 = Math.trunc((m.north - lat - half) / m.step), j1 = Math.ceil((m.north - lat + half) / m.step), i0 = Math.trunc((lon - halfLon - m.west) / m.step), i1 = Math.ceil((lon + halfLon - m.west) / m.step);
+  j0 = Math.max(0, j0); i0 = Math.max(0, i0); j1 = Math.min(m.ny, j1 + 1); i1 = Math.min(m.nx, i1 + 1);
+  if (j1 - j0 < 2 || i1 - i0 < 2) return false;
+  const nx = i1 - i0, ny = j1 - j0, cloud = new Uint8Array(m.nz * ny * nx), dbz = new Uint8Array(cloud.length);
+  for (let k = 0; k < m.nz; k++) for (let j = 0; j < ny; j++) {
+    const from = (k * m.ny + j0 + j) * m.nx + i0, to = (k * ny + j) * nx;
+    cloud.set(m.cloud.subarray(from, from + nx), to); dbz.set(m.dbz.subarray(from, from + nx), to);
+  }
+  let max = 0; for (const v of dbz) if (v > max) max = v;
+  return { ...m, nx, ny, north: +(m.north - j0 * m.step).toFixed(4), west: +(m.west + i0 * m.step).toFixed(4), max_dbz: max, cloud, dbz };
+}
 // null while the server is still building its first picture, false outside it
 async function loadLiveClouds() {
+  const us = await nationalClouds();
+  if (us) return cutClouds(us, +S.center.lat.toFixed(1), +S.center.lon.toFixed(1), Math.min(S.radius, 150));
   const path = `/v2/clouds/3d/${S.center.lat.toFixed(1)}/${S.center.lon.toFixed(1)}/${S.radius}`;
   let r;
   for (;;) {
