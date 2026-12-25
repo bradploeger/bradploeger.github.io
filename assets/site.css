@@ -120,6 +120,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .ark-list li { padding: 26px 28px; border: 1.5px solid rgba(255,255,255,.18); border-radius: 18px; background: rgba(255,255,255,.035); }
 .ark-list h3 { margin: 0 0 8px; font: 800 30px/1.05 var(--font-display); font-stretch: 120%; letter-spacing: -.02em; color: #fff; }
 .ark-list p { margin: 0; color: #b7bfdb; }
+.ark-list a { color: #fff; }
 .ark-list .stage { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #9fb1ff; }
 
 /* About */
