@@ -11,6 +11,7 @@ const NAMES = [
   'Quantum',
   'Advanced',
   'Storm',
+  'Cloud',
   'Arkturis 24/7',
   'Weather Radar',
   'Tracker',
@@ -26,7 +27,7 @@ const PIRATE_LANDS = [
 ];
 document.title = TITLE;
 </script>
-<meta name="description" content="Live 3D weather radar for the lower 48 states: every NEXRAD radar merged into one picture. Tap a storm to fly into it.">
+<meta name="description" content="Live 3D weather radar and clouds for the lower 48 states: every NEXRAD radar merged into one picture, under the cloud deck seen by the GOES satellites. Tap a storm to fly into it.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#070c13">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -88,13 +89,16 @@ form input { flex: 1; min-width: 0; height: 40px; box-sizing: border-box; paddin
   <div class="row" id="radius" role="group" aria-label="Area radius"><button class="btn" data-r="60">60 nm</button><button class="btn" data-r="100">100 nm</button><button class="btn" data-r="150">150 nm</button></div>
   <div class="slider"><label for="lo">Hide weaker than</label><output id="lo-o"></output><input type="range" id="lo" min="5" max="50" step="5"></div>
   <div class="slider"><label for="den">Density</label><output id="den-o"></output><input type="range" id="den" min="0.05" max="1" step="0.05"></div>
+  <label class="check"><input type="checkbox" id="clouds">Clouds</label>
+  <div class="slider" id="cden-row"><label for="cden">Cloud thickness</label><output id="cden-o"></output><input type="range" id="cden" min="0.05" max="1" step="0.05"></div>
   <div class="slider"><label for="ex">Vertical stretch</label><output id="ex-o"></output><input type="range" id="ex" min="1" max="12" step="1"></div>
   <label class="check"><input type="checkbox" id="roads">Interstates</label>
   <label class="check"><input type="checkbox" id="spin">Slow spin</label>
   <p class="note">Tap the map to fly into a storm. Radar refreshes on its own. Clear areas can also mean no radar coverage, especially in the mountains and offshore.</p>
   <p class="note">Not for navigation or safety decisions: check <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a> for warnings.</p>
   <p class="note">This page sends the area you view to its radar server, rounded to 0.1°. “Near me” rounds your position before it leaves your device. No accounts, cookies or analytics; your settings stay in this browser.</p>
-  <p class="note">Radar: NOAA/NWS MRMS. Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth. For one radar in full detail, or past storms, see <a href="/tools/nexrad/">NEXRAD 3D Weather Radar</a>.</p>
+  <p class="note" id="cloud-note">Clouds: <i>Have you consulted MSCLO?</i> Mesoscale Satellite Cloud Layer Observations: how cloudy each 10 km of sky is in five height bands, seen by the GOES-East and GOES-West satellites day and night, with the cloud bases reported by airports. Satellites see cloud tops, so treat the clouds as a sketch.</p>
+  <p class="note">Radar: NOAA/NWS MRMS. Clouds: NOAA GOES-East and GOES-West, NOAA/NWS Aviation Weather Center. Boundaries: US Census via us-atlas. Cities and interstates: Natural Earth. For one radar in full detail, or past storms, see <a href="/tools/nexrad/">NEXRAD 3D Weather Radar</a>.</p>
 </div>
 <div id="foot"><canvas id="legend" width="560" height="64" aria-label="Color scale, 10 to 75 dBZ"></canvas></div>
 <div id="status" role="status">Loading…</div>
@@ -107,17 +111,25 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { US_BOUNDARIES, US_INTERSTATES, US_CITIES, US_RIVERS, US_1803 } from './map-data.js';
 
 const $ = (id) => document.getElementById(id);
-// The radar feed (storms.py in bradploeger/aircraft-position-forecaster). ?feed= points a test copy at another server.
+// The radar and cloud feeds (storms.py and cloud3d.py in bradploeger/aircraft-position-forecaster): the server's own name first,
+// then its older one, which the page sticks with once the first can't be reached. ?feed= points a test copy at another server.
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-const FEED = (local && new URLSearchParams(location.search).get('feed')) || 'https://ads-b.arkturis.com';
-const REFRESH_MS = 240000, OLD_MIN = 15, DBZ_MAX = 80, D2R = Math.PI / 180, KM_NM = 1.852, FONT = '"Barlow Semi Condensed", Arial, sans-serif';
+const FEEDS = local && new URLSearchParams(location.search).get('feed') ? [new URLSearchParams(location.search).get('feed')] : ['https://msclo.arkturis.com', 'https://ads-b.arkturis.com'];
+let feedAt = 0;
+async function feed(path) {
+  for (;;) {
+    try { return await fetch(FEEDS[feedAt] + path, { signal: AbortSignal.timeout(30000) }); }
+    catch (e) { if (e.name === 'TimeoutError' || feedAt >= FEEDS.length - 1) throw e; feedAt++; }   // the name doesn't answer yet: use the next one
+  }
+}
+const REFRESH_MS = 240000, CLOUD_MS = 300000, OLD_MIN = 15, DBZ_MAX = 80, D2R = Math.PI / 180, KM_NM = 1.852, FONT = '"Barlow Semi Condensed", Arial, sans-serif';
 const phone = Math.min(innerWidth, innerHeight) < 760;
 
 // ---- settings. view: null = the whole country, or { lat, lon, name }
-const KEY = 'us-storms-3d:v1', S = { lo: 20, den: 0.35, ex: 4, r: 100, roads: false, spin: false, view: null };
+const KEY = 'us-storms-3d:v1', S = { lo: 20, den: 0.35, ex: 4, r: 100, roads: false, spin: false, clouds: true, cden: 0.35, view: null };
 try { const p = JSON.parse(localStorage.getItem(KEY)) || {}, num = (k, a, b) => { if (Number.isFinite(p[k])) S[k] = Math.min(b, Math.max(a, p[k])); };
-  num('lo', 5, 50); num('den', 0.05, 1); num('ex', 1, 12); if ([60, 100, 150].includes(p.r)) S.r = p.r; S.roads = p.roads === true; } catch (e) { /* no saved settings */ }
-const save = () => { try { const { lo, den, ex, r, roads } = S; localStorage.setItem(KEY, JSON.stringify({ lo, den, ex, r, roads })); } catch (e) { /* storage blocked */ } };
+  num('lo', 5, 50); num('den', 0.05, 1); num('ex', 1, 12); num('cden', 0.05, 1); if ([60, 100, 150].includes(p.r)) S.r = p.r; S.roads = p.roads === true; S.clouds = p.clouds !== false; } catch (e) { /* no saved settings */ }
+const save = () => { try { const { lo, den, ex, r, roads, clouds, cden } = S; localStorage.setItem(KEY, JSON.stringify({ lo, den, ex, r, roads, clouds, cden })); } catch (e) { /* storage blocked */ } };
 const stretch = () => S.view ? S.ex : S.ex * 5;      // from this far out, storms need more height to show at all
 
 // ---- scene: x east, z south, y up, in km
@@ -179,51 +191,84 @@ function buildMap() {
   sizeSprites();
 }
 
-// ---- storms: a ray march through the radar cells, with the usual reflectivity colors
+// ---- storms and clouds: one ray march through the radar cells, with the usual reflectivity colors, and the cloud cells, in white.
+// The box spans both; each volume has its own heights (bottom and height in km, in rz and cz), so neither is stretched to fit the other.
 const COLORS = [[0, '#019ff4'], [15, '#0300f4'], [20, '#02fd02'], [25, '#01c501'], [30, '#008e00'], [35, '#fdf802'], [40, '#e5bc00'], [45, '#fd9500'], [50, '#fd0000'], [55, '#d40000'], [60, '#bc0000'], [65, '#f800fd'], [70, '#9854c6'], [75, '#fdfdfd']];
 const colorOf = (v) => COLORS.findLast(([at]) => v >= at)[1];
 const lutData = new Uint8Array(1024); for (let i = 0; i < 256; i++) { const c = parseInt(colorOf(i / 255 * DBZ_MAX).slice(1), 16); lutData.set([c >> 16, c >> 8 & 255, c & 255, 255], i * 4); }
 const lut = new THREE.DataTexture(lutData, 256, 1); lut.needsUpdate = true;
 const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
-  uniforms: { vol: { value: null }, lut: { value: lut }, eye: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, steps: { value: 200 }, lo: { value: 0 }, density: { value: 0 } },
+  uniforms: { vol: { value: null }, cld: { value: null }, lut: { value: lut }, eye: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, steps: { value: 200 }, lo: { value: 0 }, density: { value: 0 },
+    bz: { value: new THREE.Vector2(0, 1) }, rz: { value: new THREE.Vector2(0, 0) }, cz: { value: new THREE.Vector2(0, 0) }, cden: { value: 0 } },
   vertexShader: 'out vec3 p; void main() { p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `precision highp float; precision highp sampler3D;
-    in vec3 p; out highp vec4 color; uniform sampler3D vol; uniform sampler2D lut; uniform vec3 eye, size; uniform float steps, lo, density;
+    in vec3 p; out highp vec4 color; uniform sampler3D vol, cld; uniform sampler2D lut; uniform vec3 eye, size; uniform vec2 bz, rz, cz; uniform float steps, lo, density, cden;
     float hash(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec3 d = normalize(p - eye), inv = 1.0 / d, a = (-0.5 - eye) * inv, b = (0.5 - eye) * inv, n = min(a, b), f = max(a, b);
       float t0 = max(max(n.x, n.y), max(n.z, 0.0)), t1 = min(min(f.x, f.y), f.z); if (t1 <= t0) discard;
       float dt = (t1 - t0) / steps, len = length(d * size) * dt, j = hash(gl_FragCoord.xy); vec4 acc = vec4(0.0);
       for (float i = 0.0; i < steps; i += 1.0) {
-        vec3 q = eye + d * (t0 + (i + j) * dt); float v = texture(vol, vec3(q.x + 0.5, q.z + 0.5, q.y + 0.5)).r * 255.0 / ${DBZ_MAX.toFixed(1)};
-        if (v < lo) continue;
-        float k = 1.0 - exp(-smoothstep(0.0, 0.04, v - lo) * (0.06 + pow(clamp((v - lo) / (1.0 - lo), 0.0, 1.0), 1.4)) * density * len);
-        acc.rgb += (1.0 - acc.a) * k * texture(lut, vec2(v, 0.5)).rgb; acc.a += (1.0 - acc.a) * k; if (acc.a > 0.97) break;
+        vec3 q = eye + d * (t0 + (i + j) * dt); float alt = bz.x + (q.y + 0.5) * bz.y, v = 0.0, c = 0.0;
+        float rv = (alt - rz.x) / max(rz.y, 1e-6), cv = (alt - cz.x) / max(cz.y, 1e-6);
+        if (rz.y > 0.0 && rv >= 0.0 && rv <= 1.0) v = texture(vol, vec3(q.x + 0.5, q.z + 0.5, rv)).r * 255.0 / ${DBZ_MAX.toFixed(1)};
+        if (v >= lo) {
+          float k = 1.0 - exp(-smoothstep(0.0, 0.04, v - lo) * (0.06 + pow(clamp((v - lo) / (1.0 - lo), 0.0, 1.0), 1.4)) * density * len);
+          acc.rgb += (1.0 - acc.a) * k * texture(lut, vec2(v, 0.5)).rgb; acc.a += (1.0 - acc.a) * k;
+        } else if (cz.y > 0.0 && alt >= 0.0 && cv <= 1.0) {
+          c = texture(cld, vec3(q.x + 0.5, q.z + 0.5, max(cv, 0.0))).r * 2.55;      // cloud fraction, 0 to 1; the lowest cell reaches sea level
+          if (c > 0.02) {
+            float k = 1.0 - exp(-c * c * cden * len);
+            vec3 white = vec3(0.86, 0.9, 0.96) * mix(0.62, 1.0, clamp(alt / 9.0, 0.0, 1.0));   // greyer underneath, brighter up high
+            acc.rgb += (1.0 - acc.a) * k * white; acc.a += (1.0 - acc.a) * k;
+          }
+        }
+        if (acc.a > 0.97) break;
       }
       if (acc.a < 0.004) discard; color = vec4(acc.rgb / acc.a, acc.a);
     }` });
 const box = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); box.frustumCulled = false; box.visible = false; box.renderOrder = 4; scene.add(box);
-let cells = null, V = null;      // the loaded block: { head, W, D (km), z0, H }
-// Moves the latitude/longitude cells onto a flat grid in this view's projection
-function place(head, d) {
-  const us = !S.view, half = S.r * KM_NM, W = us ? 5000 : half * 2, D = us ? 3300 : half * 2, n = us ? 440 : phone ? 208 : 288, m = Math.round(n * D / W), { nx, ny, nz } = head, out = new Uint8Array(n * m * nz);
+let cells = null, V = null, C = null;      // the loaded radar block: { head, W, D (km), z0, H }; the clouds: { head, z0, H }
+// The flat grid in this view's projection that both are moved onto
+function flat() { const us = !S.view, half = S.r * KM_NM, W = us ? 5000 : half * 2, D = us ? 3300 : half * 2, n = us ? 440 : phone ? 208 : 288; return { us, half, W, D, n, m: Math.round(n * D / W) }; }
+function texture3d(out, n, m, nz) { const t = new THREE.Data3DTexture(out, n, m, nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; }
+// Moves the latitude/longitude cells onto the flat grid
+function resample(head, d) {
+  const { us, half, W, D, n, m } = flat(), { nx, ny, nz } = head, out = new Uint8Array(n * m * nz);
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     const x = ((i + 0.5) / n - 0.5) * W, z = ((j + 0.5) / m - 0.5) * D; if (!us && Math.hypot(x, z) > half) continue;
     const [lat, lon] = P.inv(x, z), u = (lon - head.west) / head.step, v = (head.north - lat) / head.step, a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b; if (a < 0 || b < 0 || a >= nx - 1 || b >= ny - 1) continue;
     for (let k = 0; k < nz; k++) { const o = (k * ny + b) * nx + a; out[(k * m + j) * n + i] = (d[o] * (1 - fu) + d[o + 1] * fu) * (1 - fv) + (d[o + nx] * (1 - fu) + d[o + nx + 1] * fu) * fv; }
   }
-  mat.uniforms.vol.value?.dispose();
-  const t = new THREE.Data3DTexture(out, n, m, nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; mat.uniforms.vol.value = t;
+  return out;
+}
+function place(head, d) {
+  const { us, W, D, n, m } = flat(), { nz } = head, out = resample(head, d);
+  mat.uniforms.vol.value?.dispose(); mat.uniforms.vol.value = texture3d(out, n, m, nz);
   cells = { d: out, n, m };
   let top = 0; for (let k = nz - 1; k >= 0 && !top && !us; k--) { let c = 0; for (let o = k * n * m, e = o + n * m; o < e; o++) if (out[o] >= 18) c++; if (c >= 25) top = head.z0 + k * head.dz; }   // 25: not a few stray specks
   let max = 0; for (const v of out) if (v > max) max = v;
   V = { head, W, D, z0: head.z0 - head.dz / 2, H: nz * head.dz, top, max }; draw();
 }
+// The cloud plane comes first in cloud3d.py's answer; 255 (no satellite data) is drawn as clear
+function placeClouds(head, d) {
+  const { n, m } = flat(), size = head.nx * head.ny * head.nz, c = new Uint8Array(size);
+  for (let o = 0; o < size; o++) c[o] = d[o] > 100 ? 0 : d[o];
+  mat.uniforms.cld.value?.dispose(); mat.uniforms.cld.value = texture3d(resample(head, c), n, m, head.nz);
+  C = { head, z0: head.z0 - head.dz / 2, H: head.nz * head.dz }; draw();
+}
+// The box both are drawn in: from the lowest bottom to the highest top. The lowest cloud cell reaches down to sea level.
+function span() {
+  const c = C && S.clouds, lo = Math.min(V ? V.z0 : Infinity, c ? 0 : Infinity), hi = Math.max(V ? V.z0 + V.H : -Infinity, c ? C.z0 + C.H : -Infinity);
+  return { z0: lo, H: hi - lo };
+}
 function layout() {
-  box.visible = !!V; if (!V) return; const e = stretch(), u = mat.uniforms, still = performance.now() - moving > 250 && !S.spin;
-  box.scale.set(V.W, V.H * e, V.D); box.position.set(0, (V.z0 + V.H / 2) * e, 0); box.updateMatrixWorld();
-  u.size.value.set(V.W, V.H, V.D); u.eye.value.copy(box.worldToLocal(camera.position.clone()));
-  u.steps.value = still ? (phone ? 220 : 340) : (phone ? 90 : 140); u.lo.value = S.lo / DBZ_MAX; u.density.value = S.den / (S.view ? 1 : 5);
+  box.visible = !!V || !!(C && S.clouds); if (!box.visible) return; const e = stretch(), u = mat.uniforms, still = performance.now() - moving > 250 && !S.spin, { W, D } = flat(), b = span();
+  box.scale.set(W, b.H * e, D); box.position.set(0, (b.z0 + b.H / 2) * e, 0); box.updateMatrixWorld();
+  u.size.value.set(W, b.H, D); u.eye.value.copy(box.worldToLocal(camera.position.clone())); u.bz.value.set(b.z0, b.H);
+  u.rz.value.set(V ? V.z0 : 0, V ? V.H : 0); u.cz.value.set(C && S.clouds ? C.z0 : 0, C && S.clouds ? C.H : 0);
+  u.steps.value = still ? (phone ? 220 : 340) : (phone ? 90 : 140); u.lo.value = V ? S.lo / DBZ_MAX : 2; u.density.value = S.den / (S.view ? 1 : 5);
+  u.cden.value = S.cden * (S.view ? 0.25 : 0.07);      // from far out every ray crosses a lot of sky: thinner, or the map disappears
 }
 
 // ---- loading
@@ -234,7 +279,7 @@ async function load() {
   const path = S.view ? `${S.view.lat.toFixed(1)}/${S.view.lon.toFixed(1)}/${S.r}` : 'us'; let wait = REFRESH_MS;
   try {
     if (!V) say('Loading radar…');
-    const r = await fetch(`${FEED}/v2/storms/${path}`, { signal: AbortSignal.timeout(30000) });
+    const r = await feed(`/v2/storms/${path}`);
     if (me !== seq) return;
     if (!r.ok) {
       const j = await r.json().catch(() => ({})); if (me !== seq) return;
@@ -250,19 +295,37 @@ async function load() {
   } catch (e) { if (me !== seq) return; wait = 30000; say(V ? 'Couldn’t refresh the radar. Trying again…' : 'Radar isn’t available right now. Trying again…'); }
   info(); draw(); if (wait) timer = setTimeout(load, wait);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// The clouds load on their own: if their server is down or older than cloud3d.py, the radar still shows
+let cseq = 0, ctimer = 0;
+async function loadClouds() {
+  const me = ++cseq; clearTimeout(ctimer); if (document.hidden || !S.clouds) return;
+  const path = S.view ? `3d/${S.view.lat.toFixed(1)}/${S.view.lon.toFixed(1)}/${S.r}` : 'us'; let wait = CLOUD_MS;
+  try {
+    const r = await feed(`/v2/clouds/${path}`); if (me !== cseq) return;
+    if (!r.ok) { const j = await r.json().catch(() => ({})); if (me !== cseq) return; if (j.loading) wait = 4000; else if (r.status === 404 && /outside/.test(j.msg)) C = null; }
+    else {
+      const b = await r.arrayBuffer(); if (me !== cseq) return;
+      const n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), d = new Uint8Array(b, 4 + n);
+      if (d.length !== 2 * head.nx * head.ny * head.nz || head.planes?.[0] !== 'cloud') throw new Error('unexpected size');
+      placeClouds(head, d);
+    }
+  } catch (e) { if (me !== cseq) return; wait = 60000; }
+  info(); draw(); if (wait) ctimer = setTimeout(loadClouds, wait);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { load(); loadClouds(); } });
 function info() {
-  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? pirateSays(S.view.name) : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = ''; return; }
+  $('r-place').hidden = !S.view; $('r-place').textContent = S.view ? pirateSays(S.view.name) : ''; const e = $('r-info'); e.className = ''; if (!V) { e.textContent = C && S.clouds ? `clouds ${new Date(C.head.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''; return; }
   const t = new Date(V.head.time), age = Math.max(0, Math.round((Date.now() - t) / 60000)); e.className = age > OLD_MIN ? 'old' : ''; e.style.whiteSpace = 'pre-line';
-  e.textContent = `${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${age} min ago` + (V.max ? `\nstrongest ${V.max} dBZ` + (V.top ? `\ntops ${Math.round(V.top * 3.28084)},000 ft` : '') : '');
+  e.textContent = `${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${age} min ago` + (V.max ? `\nstrongest ${V.max} dBZ` + (V.top ? `\ntops ${Math.round(V.top * 3.28084)},000 ft` : '') : '')
+    + (C && S.clouds ? `\nclouds ${new Date(C.head.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '');
 }
 setInterval(info, 20000);
 
 // ---- views
 function go(view, push = true) {
-  S.view = view; V = null; P = view ? projection(view.lat, view.lon) : projection(38.5, -96.5); buildMap(); home();
+  S.view = view; V = C = null; P = view ? projection(view.lat, view.lon) : projection(38.5, -96.5); buildMap(); home();
   if (push) history.replaceState(null, '', view ? `#${view.lat.toFixed(1)},${view.lon.toFixed(1)}` : location.pathname + location.search);
-  $('b-us').hidden = !view; sync(); info(); load();
+  $('b-us').hidden = !view; sync(); info(); load(); loadClouds();
 }
 function home() {
   const w = S.view ? S.r * KM_NM * 2 : 4700, d = Math.max(w * (camera.aspect < 1 ? 0.5 : 0.62) / Math.tan(camera.fov * D2R / 2) / Math.min(camera.aspect, 1.7), w * 0.8);
@@ -276,11 +339,12 @@ const at = (lat, lon, name) => { lat = Math.round(lat * 10) / 10; lon = Math.rou
 // What a tap lands on: the storm it touches (storms are drawn tall, so the ground behind one can be far away), or else the ground
 function touched(ray) {
   const q = new THREE.Vector3(), g = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
-  if (V && box.visible) {
-    const { d, n, m } = cells, nz = V.head.nz, end = g ? g.distanceTo(camera.position) : camera.far; let weak = null;
+  if (V && cells && box.visible) {
+    const { d, n, m } = cells, nz = V.head.nz, end = g ? g.distanceTo(camera.position) : camera.far, b = span(); let weak = null;
     for (let t = 0, dt = V.W / 1000; t < end; t += dt) {
       box.worldToLocal(ray.at(t, q)); if (Math.abs(q.x) >= 0.5 || Math.abs(q.y) >= 0.5 || Math.abs(q.z) >= 0.5) continue;
-      const v = d[(Math.floor((q.y + 0.5) * nz) * m + Math.floor((q.z + 0.5) * m)) * n + Math.floor((q.x + 0.5) * n)], at = [q.x * V.W, q.z * V.D];
+      const k = Math.floor((b.z0 + (q.y + 0.5) * b.H - V.z0) / V.H * nz); if (k < 0 || k >= nz) continue;
+      const v = d[(k * m + Math.floor((q.z + 0.5) * m)) * n + Math.floor((q.x + 0.5) * n)], at = [q.x * V.W, q.z * V.D];
       if (v >= S.lo + 10) return at; if (v >= S.lo && !weak) weak = at;
     }
     if (weak) return weak;
@@ -299,10 +363,12 @@ el.addEventListener('pointerup', (e) => {
 
 // ---- controls
 function sync() {
-  for (const k of ['lo', 'den', 'ex']) $(k).value = S[k]; $('lo-o').textContent = S.lo + ' dBZ'; $('den-o').textContent = Math.round(S.den * 100) + '%'; $('ex-o').textContent = stretch() + '×';
+  for (const k of ['lo', 'den', 'ex', 'cden']) $(k).value = S[k]; $('lo-o').textContent = S.lo + ' dBZ'; $('den-o').textContent = Math.round(S.den * 100) + '%'; $('ex-o').textContent = stretch() + '×';
+  $('cden-o').textContent = Math.round(S.cden * 100) + '%'; $('clouds').checked = S.clouds; $('cden-row').hidden = !S.clouds;
   $('roads').checked = S.roads; $('spin').checked = controls.autoRotate = S.spin; for (const b of $('radius').children) b.setAttribute('aria-pressed', +b.dataset.r === S.r); draw();
 }
-for (const k of ['lo', 'den', 'ex']) $(k).addEventListener('input', (e) => { S[k] = +e.target.value; sync(); save(); });
+$('clouds').addEventListener('change', (e) => { S.clouds = e.target.checked; save(); sync(); info(); if (S.clouds && !C) loadClouds(); });
+for (const k of ['lo', 'den', 'ex', 'cden']) $(k).addEventListener('input', (e) => { S[k] = +e.target.value; sync(); save(); });
 $('roads').addEventListener('change', (e) => { S.roads = roadLines.visible = e.target.checked; save(); draw(); });
 $('spin').addEventListener('change', (e) => { S.spin = e.target.checked; sync(); });
 $('radius').addEventListener('click', (e) => { const r = +e.target.dataset.r; if (!r) return; S.r = r; save(); if (S.view) go(S.view); else sync(); });

@@ -348,6 +348,14 @@ if (document.documentElement.hasAttribute('data-app') || new URLSearchParams(loc
         <p class="note" id="storm-note"></p>
       </div>
     </details>
+    <details class="sec" id="g-cloud">
+      <summary><h2>Clouds</h2></summary>
+      <div class="body">
+        <label class="check"><input type="checkbox" id="cloud" checked>Show 3D clouds</label>
+        <div class="slider"><span>Thickness</span><output id="cloudd-out"></output><input type="range" id="cloudd" min="0.05" max="1" step="0.05" value="0.35"></div>
+        <p class="note" id="cloud-note"></p>
+      </div>
+    </details>
     <details class="sec" id="g-tfr">
       <summary><h2>TFRs <span class="count" id="tfr-count"></span></h2></summary>
       <div class="body">
@@ -531,6 +539,10 @@ const DEMO_URL = STORM_DEMO ? 'data/sample-storm-traffic.json' : 'data/sample-tr
 // A relay address typed in the panel overrides it (proxy/ has a Cloudflare Worker relay you can run yourself).
 const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
 const STORM_FEED = DEFAULT_RELAY + '/v2/storms/';   // 3D radar around a point: storms.py in the same repo
+// 3D clouds around a point: cloud3d.py in the same repo (MSCLO). Its own name first, then the older one, kept once the first can't be reached.
+// ?cloudfeed= points a local test copy (localhost only) at another server.
+const CLOUD_TEST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('cloudfeed');
+const CLOUD_FEEDS = CLOUD_TEST ? [CLOUD_TEST] : ['https://msclo.arkturis.com', DEFAULT_RELAY];
 const KM_PER_FT = 0.0003048, KM_PER_NMI = 1.852, KM_PER_MI = 1.609344;
 const CLASS_A_FT = 18000, TOP_FT = 60000;
 
@@ -565,7 +577,7 @@ const S = {
   traffic: true, src: 'live', relay: '', every: 10, labels: 'cs', trails: true, drops: true, gnd: false, acsize: 1,
   units: { dist: 'nmi', alt: 'ft', spd: 'kt', temp: 'C', press: 'inHg' },
   map: { airports: true, states: true, counties: false, roads: false, cities: false }, classA: false, spin: false,
-  terrain: true, autoB: true, follow: true, declutter: true, storm: true, stormD: 0.35, stormLo: 20, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
+  terrain: true, autoB: true, follow: true, declutter: true, storm: true, stormD: 0.35, stormLo: 20, cloud: true, cloudD: 0.35, chart: 'sec', groundB: { sec: 0.6, tac: 0.6, osm: 0.5, sat: 0.85 },
 };
 
 // ------------------------------------------------------------ units
@@ -609,8 +621,8 @@ function applyPrefs(p) {
   if (p.style === 'glass' || p.style === 'wire') S.style = p.style;
   S.opacity = clampNum(p.opacity, 0.05, 1, S.opacity);
   if (Array.isArray(p.band)) { const lo = clampNum(p.band[0], 0, 45000, 0), hi = clampNum(p.band[1], 1000, 60000, 60000); if (lo < hi) S.band = [lo, hi]; }
-  S.exag = clampNum(p.exag, 1, 12, S.exag); S.stormD = clampNum(p.stormD, 0.05, 1, S.stormD); S.stormLo = clampNum(p.stormLo, 10, 50, S.stormLo);
-  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB', 'follow', 'declutter', 'storm']) if (typeof p[k] === 'boolean') S[k] = p[k];
+  S.exag = clampNum(p.exag, 1, 12, S.exag); S.stormD = clampNum(p.stormD, 0.05, 1, S.stormD); S.stormLo = clampNum(p.stormLo, 10, 50, S.stormLo); S.cloudD = clampNum(p.cloudD, 0.05, 1, S.cloudD);
+  for (const k of ['traffic', 'trails', 'drops', 'gnd', 'classA', 'spin', 'terrain', 'autoB', 'follow', 'declutter', 'storm', 'cloud']) if (typeof p[k] === 'boolean') S[k] = p[k];
   if (p.src === 'live' || p.src === 'demo') S.src = p.src;
   if (!p.relayDefault && p.src === 'demo' && !p.relay) S.src = 'live';
   if (typeof p.relay === 'string') S.relay = p.relay.slice(0, 300);
@@ -639,8 +651,8 @@ const viewKey = () => S.center.lat.toFixed(3) + ',' + S.center.lon.toFixed(3);
 function savePrefsNow() {
   if (prefsOff) return;
   clearTimeout(saveTimer);
-  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, storm, stormD, stormLo, chart, groundB } = S;
-  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, storm, stormD, stormLo, chart, groundB, relayDefault: true, sizeV: 2,
+  const { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, storm, stormD, stormLo, cloud, cloudD, chart, groundB } = S;
+  const p = { center, radius, layers, tags, style, opacity, band, exag, traffic, src, relay, every, labels, trails, drops, gnd, acsize, units, map, classA, spin, terrain, autoB, follow, declutter, storm, stormD, stormLo, cloud, cloudD, chart, groundB, relayDefault: true, sizeV: 2,
     view: { key: viewKey(), cam: camera.position.toArray().map((v) => +v.toFixed(2)), target: controls.target.toArray().map((v) => +v.toFixed(2)) } };
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) { /* storage full or blocked */ }
 }
@@ -1190,7 +1202,7 @@ async function loadTerrain() {
   note('Ground from ' + fmtAlt(inner.min, false) + ' to ' + fmtAlt(inner.max, false) + ' MSL, at the same vertical stretch as the airspace.');
   terrainChanged();
 }
-function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); drawAirports(); rebuildVolumes(); applyExag(); FC.at = 0; if (SEL.type) updateInfo(); }
+function terrainChanged() { buildGroundMesh(); buildGround(); buildMap(); drawAirports(); rebuildVolumes(); applyExag(); placeClouds(); FC.at = 0; if (SEL.type) updateInfo(); }
 
 // ---- altitude mast at the area center
 const mast = new THREE.Group(); scene.add(mast);
@@ -1364,6 +1376,138 @@ function bindStorm() {
   for (let x = 0; x < 560; x++) { g.fillStyle = dbzColor(10 + x / 560 * 65); g.fillRect(x, 0, 1, 24); }
   g.fillStyle = '#9fb2c4'; g.font = `500 21px ${FONT}`; g.textBaseline = 'top'; g.textAlign = 'center'; for (const v of [20, 30, 40, 50, 60]) g.fillText(v + (v === 20 ? ' dBZ' : ''), X(v), 31);
   sync(); syncWhite();
+}
+// ------------------------------------------------------------ clouds (website and app)
+// MSCLO, the 3D clouds from cloud3d.py: cloud fraction from the GOES satellites shaped by airport cloud bases, in 0.1-degree cells
+// and 0.5 km layers, drawn as white haze at true height. The answer also carries the radar (dBZ) in the same cells; in the app,
+// which has no radar layer of its own, that is drawn too, in the radar's colors. Cloud under the ground is left out.
+// The website fetches it; the app is sent it with airspace.setClouds().
+const CLOUD = { seq: 0, timer: 0, src: null, grid: null, feed: 0, n: window.innerWidth < 760 ? 128 : 192 };
+{
+  const lut = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) { const c = parseInt(dbzColor(i / 255 * DBZ_MAX).slice(1), 16); lut.set([c >> 16, c >> 8 & 255, c & 255, 255], i * 4); }
+  const lutTex = new THREE.DataTexture(lut, 256, 1, THREE.RGBAFormat); lutTex.needsUpdate = true;
+  CLOUD.mat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, depthTest: false, side: THREE.BackSide,
+    uniforms: { cld: { value: null }, rain: { value: null }, lut: { value: lutTex }, camLocal: { value: new THREE.Vector3() }, boxSize: { value: new THREE.Vector3(1, 1, 1) }, steps: { value: 160 },
+      density: { value: 0 }, stretch: { value: 1 }, rainOn: { value: 0 }, rainLo: { value: 0.25 }, rainD: { value: 0.35 }, topKm: { value: 14 } },
+    vertexShader: 'out vec3 vLocal; void main() { vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+      precision highp float; precision highp sampler3D;
+      in vec3 vLocal; out highp vec4 outColor;
+      uniform sampler3D cld, rain; uniform sampler2D lut; uniform vec3 camLocal, boxSize; uniform float steps, density, stretch, rainOn, rainLo, rainD, topKm;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        vec3 ro = camLocal, rd = normalize(vLocal - camLocal), inv = 1.0 / rd, t0 = (-0.5 - ro) * inv, t1 = (0.5 - ro) * inv;
+        vec3 a0 = min(t0, t1), a1 = max(t0, t1);
+        float tn = max(max(a0.x, a0.y), max(a0.z, 0.0)), tf = min(min(a1.x, a1.y), a1.z);
+        if (tf <= tn) discard;
+        float dt = (tf - tn) / steps, km = length(rd * boxSize / vec3(1.0, stretch, 1.0)) * dt, jitter = hash(gl_FragCoord.xy);
+        vec4 acc = vec4(0.0);
+        for (float i = 0.0; i < steps; i += 1.0) {
+          vec3 p = ro + rd * (tn + (i + jitter) * dt), q = vec3(p.x + 0.5, p.z + 0.5, p.y + 0.5);
+          float r = rainOn > 0.5 ? texture(rain, q).r * 255.0 / ${DBZ_MAX.toFixed(1)} : 0.0;
+          if (r >= rainLo) {
+            float a = 1.0 - exp(-smoothstep(0.0, 0.04, r - rainLo) * (0.06 + pow(clamp((r - rainLo) / (1.0 - rainLo), 0.0, 1.0), 1.4)) * rainD * km);
+            acc.rgb += (1.0 - acc.a) * a * texture(lut, vec2(r, 0.5)).rgb; acc.a += (1.0 - acc.a) * a;
+          } else {
+            float c = texture(cld, q).r * 2.55;           // cloud fraction, 0 to 1
+            if (c > 0.02) {
+              float a = 1.0 - exp(-c * c * density * km);
+              vec3 white = vec3(0.86, 0.9, 0.96) * mix(0.62, 1.0, clamp(q.z * topKm / 9.0, 0.0, 1.0));   // greyer underneath
+              acc.rgb += (1.0 - acc.a) * a * white; acc.a += (1.0 - acc.a) * a;
+            }
+          }
+          if (acc.a > 0.97) break;
+        }
+        if (acc.a < 0.004) discard;
+        outColor = vec4(acc.rgb / acc.a, acc.a);
+      }` });
+  CLOUD.mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), CLOUD.mat); CLOUD.mesh.frustumCulled = false; CLOUD.mesh.visible = false; CLOUD.mesh.renderOrder = 4.4; scene.add(CLOUD.mesh);
+}
+// An answer from cloud3d.py (header length, JSON header, cloud plane, dBZ plane) -> { ...header, cloud, dbz }, or null if it isn't one
+function parseClouds(buf) {
+  const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf); if (u8.length < 8) return null;
+  const n = new DataView(u8.buffer, u8.byteOffset).getUint32(0, true); if (n > 4096 || 4 + n > u8.length) return null;
+  let h; try { h = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + n))); } catch (e) { return null; }
+  const size = h && h.nx * h.ny * h.nz; if (!(size > 0) || h.planes?.[0] !== 'cloud' || u8.length !== 4 + n + 2 * size) return null;
+  return { ...h, cloud: u8.subarray(4 + n, 4 + n + size), dbz: u8.subarray(4 + n + size) };
+}
+// null while the server is still building its first picture, false outside it
+async function loadLiveClouds() {
+  const path = `/v2/clouds/3d/${S.center.lat.toFixed(1)}/${S.center.lon.toFixed(1)}/${S.radius}`;
+  let r;
+  for (;;) {
+    try { r = await fetch(CLOUD_FEEDS[CLOUD.feed] + path, { signal: AbortSignal.timeout(30000) }); break; }
+    catch (e) { if (e.name === 'TimeoutError' || CLOUD.feed >= CLOUD_FEEDS.length - 1) throw e; CLOUD.feed++; }
+  }
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({})); if (j.loading) return null;
+    if (r.status === 404 && /outside/.test(j.msg)) return false;
+    throw new Error('HTTP ' + r.status);
+  }
+  const m = parseClouds(await r.arrayBuffer()); if (!m) throw new Error('unexpected answer');
+  return m;
+}
+const CLOUD_OLD_MS = 25 * 60000, CLOUD_SRC = 'MSCLO (Mesoscale Satellite Cloud Layer Observations): NOAA GOES-East and GOES-West, airport reports from NOAA/NWS. Satellites see cloud tops, so treat this as a sketch. Not for navigation.';
+const cloudNote = (t) => { $('cloud-note').textContent = t; };
+function dropClouds() { CLOUD.src = CLOUD.grid = null; requestRender(); }
+// Loads the clouds for this area and keeps them fresh (website). Nothing is fetched while clouds are off or the page is hidden.
+async function loadClouds(newPlace) {
+  const seq = ++CLOUD.seq; clearTimeout(CLOUD.timer);
+  if (APP) { if (newPlace) dropClouds(); return; }     // the host app sends them for the new area
+  if (newPlace) dropClouds();
+  if (!S.cloud) return cloudNote('');
+  if (document.hidden || STORM_DEMO) return;
+  let wait = 300000;
+  if (!CLOUD.src) cloudNote('Loading…');
+  try {
+    const m = await loadLiveClouds(); if (seq !== CLOUD.seq) return;
+    if (m === null) { wait = 4000; cloudNote('Building the latest cloud picture…'); }
+    else if (m === false) { wait = 0; dropClouds(); cloudNote('No clouds here: they cover the lower 48 states.'); }
+    else { CLOUD.src = m; placeClouds(); cloudNote('Clouds from ' + m.time.slice(11, 16) + ' UTC. ' + CLOUD_SRC); }
+  } catch (e) {
+    if (seq !== CLOUD.seq) return;
+    wait = 60000; if (CLOUD.src && Date.now() - Date.parse(CLOUD.src.time) > CLOUD_OLD_MS) dropClouds();
+    cloudNote(CLOUD.src ? 'Couldn’t refresh the clouds; showing ' + CLOUD.src.time.slice(11, 16) + ' UTC. ' + CLOUD_SRC : 'Clouds aren’t available right now.');
+  }
+  if (wait) CLOUD.timer = setTimeout(loadClouds, wait);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !APP) loadClouds(); });
+setInterval(() => { if (CLOUD.src && Date.now() - Date.parse(CLOUD.src.time) > CLOUD_OLD_MS) { dropClouds(); cloudNote(''); } }, 60000);   // never leave old clouds up as if they were current
+// Resamples both planes onto a square grid in the scene's projection; cloud under the ground (terrain, or the airport's elevation) is dropped
+function placeClouds() {
+  const m = CLOUD.src; if (!m) return;
+  const n = CLOUD.n, W = radiusKm() * 2.3, size = n * n * m.nz, cl = new Uint8Array(size), rn = new Uint8Array(size), z0 = m.z0 - m.dz / 2;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * W, z = ((j + 0.5) / n - 0.5) * W, ll = P.inv(x, z), u = (ll.lon - m.west) / m.step, v = (m.north - ll.lat) / m.step;
+    const a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b; if (a < 0 || b < 0 || a >= m.nx - 1 || b >= m.ny - 1) continue;
+    const ground = ftToY(S.terrain && TERR.h ? groundFt(x, z) : (S.center.elev || 0));
+    for (let k = 0; k < m.nz; k++) {
+      const o = (k * m.ny + b) * m.nx + a, at = (k * n + j) * n + i, mix = (d, bad) => { const g = (w) => (d[w] > bad ? 0 : d[w]); return (g(o) * (1 - fu) + g(o + 1) * fu) * (1 - fv) + (g(o + m.nx) * (1 - fu) + g(o + m.nx + 1) * fu) * fv; };
+      rn[at] = mix(m.dbz, 255);
+      if (z0 + (k + 1) * m.dz > ground) cl[at] = mix(m.cloud, 100);     // 255 = no satellite data: drawn as clear
+    }
+  }
+  const tex = (d) => { const t = new THREE.Data3DTexture(d, n, n, m.nz); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+  CLOUD.mat.uniforms.cld.value?.dispose(); CLOUD.mat.uniforms.rain.value?.dispose();
+  CLOUD.mat.uniforms.cld.value = tex(cl); CLOUD.mat.uniforms.rain.value = tex(rn);
+  CLOUD.grid = { W, z0, H: m.nz * m.dz };
+  requestRender();
+}
+function layoutClouds() {   // each frame, so it follows the vertical stretch
+  const g = CLOUD.grid, u = CLOUD.mat.uniforms; CLOUD.mesh.visible = !!g && S.cloud; if (!CLOUD.mesh.visible) return;
+  CLOUD.mesh.scale.set(g.W, g.H * S.exag, g.W); CLOUD.mesh.position.set(0, (g.z0 + g.H / 2) * S.exag, 0); CLOUD.mesh.updateMatrixWorld();
+  u.boxSize.value.copy(CLOUD.mesh.scale); u.stretch.value = S.exag; u.camLocal.value.copy(CLOUD.mesh.worldToLocal(camera.position.clone())); u.topKm.value = g.z0 + g.H;
+  u.steps.value = interacting || S.spin ? 80 : window.innerWidth < 760 ? 120 : 180; u.density.value = S.cloudD * 0.25;
+  u.rainOn.value = APP ? 1 : 0; u.rainLo.value = S.stormLo / DBZ_MAX; u.rainD.value = S.stormD;
+}
+function bindClouds() {
+  $('cloud').checked = S.cloud; $('cloudd').value = S.cloudD;
+  const sync = () => { $('cloudd-out').textContent = Math.round(S.cloudD * 100) + '%'; requestRender(); };
+  $('cloud').addEventListener('change', (e) => { S.cloud = e.target.checked; sync(); savePrefs(); if (APP) requestRender(); else loadClouds(); });
+  $('cloudd').addEventListener('input', (e) => { S.cloudD = +e.target.value; sync(); savePrefs(); });
+  sync();
 }
 function layoutClassA() { classAGroup.position.y = ftToY(CLASS_A_FT) * S.exag; classAGroup.visible = S.classA; }
 
@@ -3565,7 +3709,7 @@ async function newArea({ keepView, after } = {}) {
   const R = radiusKm();
   scene.fog.near = R * 2.2; scene.fog.far = R * 7;
   controls.maxDistance = Math.min(1800, Math.max(300, R * 8));
-  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain(); loadStorm(true);
+  buildGround(); buildMap(); buildMast(); buildClassA(); buildChart(); applyExag(); loadTerrain(); loadStorm(true); loadClouds(true);
   if (!keepView) viewOverview();
   rebuildVolumes(); renderTfrList(); updateReadout();
   if (APP) appEmit('area', appArea());
@@ -3658,6 +3802,7 @@ function frame(now) {
   updateAircraft(Date.now());
   if (S.labels === 'full' && AC.live && now - lastLabelRefresh > 15000) { lastLabelRefresh = now; rebuildLabels(false); }
   if (STORM) layoutStorm();
+  layoutClouds();
   renderer.render(scene, camera);
 }
 
@@ -3808,6 +3953,7 @@ const APP_OPTS = {
   radius: ['radius', 'seg', 'r'], traffic: ['traffic', 'check'], labels: ['labels', 'seg', 'l'], trails: ['trails', 'check'], dropLines: ['drops', 'check'], groundTraffic: ['gnd', 'check'],
   declutter: ['declutter', 'check'], aircraftSize: ['acsize', 'range'], airspaceTags: ['tags', 'check'], airspaceStyle: ['style', 'seg', 's'], airspaceOpacity: ['op', 'range'],
   verticalStretch: ['exag', 'range'], spin: ['spin', 'check'], recenterOnDrag: ['follow', 'check'], map: ['chart', 'select'], mapBrightness: ['chartb', 'range'], autoBrightness: ['autob', 'check'],
+  clouds: ['cloud', 'check'], cloudDensity: ['cloudd', 'range'],
   terrain: ['terrain', 'check'], airports: ['map-airports', 'check'], states: ['map-states', 'check'], counties: ['map-counties', 'check'], roads: ['map-roads', 'check'], cities: ['map-cities', 'check'], classAFloor: ['classa', 'check'],
   distance: ['u-dist', 'seg', 'u'], altitude: ['u-alt', 'seg', 'u'], speed: ['u-spd', 'seg', 'u'], temperature: ['u-temp', 'seg', 'u'], pressure: ['u-press', 'seg', 'u'],
 };
@@ -3868,6 +4014,15 @@ if (APP) {
       if (APP.want) { if (Date.now() > APP.want.until) APP.want = null; else appPickAircraft(APP.want.hex, APP.want.look); }
       return true;
     },
+    // An answer from the forecaster's /v2/clouds/3d/{lat}/{lon}/{nm}, as base64 text (gzip removed), or null to clear. False if it was ignored.
+    setClouds(data) {
+      if (data == null) { dropClouds(); cloudNote(''); return true; }
+      if (typeof data !== 'string') return false;
+      let bin; try { bin = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0)); } catch (e) { return false; }
+      const m = parseClouds(bin); if (!m) return false;
+      CLOUD.src = m; placeClouds(); cloudNote('Clouds from ' + m.time.slice(11, 16) + ' UTC. ' + CLOUD_SRC);
+      return true;
+    },
     // { hex, look } | { airport } | { airspace } | null. An aircraft that isn't there yet is selected if it shows up within a minute.
     select(what) {
       APP.want = null;
@@ -3905,7 +4060,7 @@ if (APP) {
 
 // ------------------------------------------------------------ start
 window.addEventListener('resize', resize);
-bindUI(); bindStorm(); syncPanel(); resize(); drawLegend(); updateTrafficNote();
+bindUI(); bindStorm(); bindClouds(); syncPanel(); resize(); drawLegend(); updateTrafficNote();
 requestAnimationFrame(frame);
 (async () => {
   // labels are drawn into canvases, so give the web font a moment to arrive first

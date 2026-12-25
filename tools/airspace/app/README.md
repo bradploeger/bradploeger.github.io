@@ -13,6 +13,7 @@ Android) draws the controls, sends in the traffic and gets events back. The webs
 | --- | --- |
 | `goTo(where, { radius })` | `'KDEN'`, `'Denver'` or `{ lat, lon }`; radius 30, 60, 100 or 150 nm. A promise: `false` if not found |
 | `setTraffic(feed)` | The forecaster's JSON for the area, as text or an object. `false` if it was ignored |
+| `setClouds(base64)` | The forecaster's 3D clouds and rain for the area (`/v2/clouds/3d/{lat}/{lon}/{nm}`, gzip removed), as base64 text; `null` clears them. `false` if it wasn't a whole answer. Send it again for each new area and every 5 minutes; clouds older than 25 minutes are taken down |
 | `select({ hex, look })` | Selects an aircraft; `look: true` aims the camera at it. `false` means it isn't there yet: it is selected if it shows up within a minute |
 | `select({ airport })`, `select({ airspace })`, `select(null)` | An airport by identifier, a volume by the `id` from its event, or nothing |
 | `set({ ... })` | Changes settings and returns the names it didn't accept |
@@ -23,7 +24,7 @@ Android) draws the controls, sends in the traffic and gets events back. The webs
 | `state()` | The area, selection, aircraft count and every setting |
 
 Settings for `set()`: `radius`, `traffic`, `labels` (`off` `cs` `full`), `trails`, `dropLines`, `groundTraffic`, `declutter`,
-`aircraftSize`, `layers` (`{ B, C, D, E, E5, VEIL, PR, MOA, WA, TFR }`), `airspaceTags`, `airspaceStyle` (`glass` `wire`),
+`aircraftSize`, `clouds`, `cloudDensity` (0.05 to 1), `layers` (`{ B, C, D, E, E5, VEIL, PR, MOA, WA, TFR }`), `airspaceTags`, `airspaceStyle` (`glass` `wire`),
 `airspaceOpacity`, `altitudeBand` (`[low, high]` in ft), `verticalStretch`, `spin`, `recenterOnDrag`, `map` (`sec` `tac` `sat` `none`),
 `mapBrightness`, `autoBrightness`, `terrain`, `airports`, `states`, `counties`, `roads`, `cities`, `classAFloor`, units (`distance`,
 `altitude`, `speed`, `temperature`, `pressure`), and for app mode only `card` (the website's details card), `legend`,
@@ -50,6 +51,7 @@ Each is an object with a `type`:
 - **Serve the files, don't open them as `file://`**, which blocks JavaScript modules. Use a `WKURLSchemeHandler` on iOS
   (with `text/javascript` for `.js`) and `WebViewAssetLoader` on Android.
 - **Fetch traffic natively.** It keeps the request secret out of the page and avoids browser origin rules. Ask for `?path=1` to get forecast paths.
+  Fetch the clouds natively too: in app mode the page never asks for them. In the app they come with the radar in the same answer, and the page draws both.
 - **Privacy.** `goTo({ lat, lon })` sends that point to the FAA's servers, and the map and terrain tiles show the rough area.
   Round the user's own position to the 0.1° grid first, as SkyTag does.
   `setViewer` is the exception: it takes the exact position, which is only drawn, never saved, sent or included in `state()`.
