@@ -40,6 +40,7 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 
 | Page | Path | What it is |
 | --- | --- | --- |
+| Pond Mountain | [`/pond-mountain/`](https://bradploeger.com/pond-mountain/) | Page for Brad's novel, with a button that emails him to join the list. No form and no list service: he keeps the addresses himself |
 | A Personal Manifesto | [`/manifesto/`](https://bradploeger.com/manifesto/) | Brad's manifesto on privacy, freedom, transparency and authenticity. Linked from the About section and the home page footer |
 
 ## Unlisted
