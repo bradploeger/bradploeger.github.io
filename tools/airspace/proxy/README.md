@@ -1,7 +1,7 @@
 # Live-traffic relay for Airspace 3D
 
-The viewer's default live-traffic source, `https://ads-b.arkturis.com`, is the feed server of the
-ADS-B position forecaster ([bradploeger/aircraft-position-forecaster](https://github.com/bradploeger/aircraft-position-forecaster)),
+The viewer's default live-traffic source, `https://msclo.arkturis.com`, is the feed server of the
+aircraft position forecaster, MSCLO ([bradploeger/aircraft-position-forecaster](https://github.com/bradploeger/aircraft-position-forecaster)),
 which answers the same `/v2/point/{lat}/{lon}/{radius_nm}` requests. The Cloudflare Worker here is a
 simpler relay you can run yourself, for example for a copy of the viewer hosted elsewhere.
 
