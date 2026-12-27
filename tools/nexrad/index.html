@@ -1940,7 +1940,7 @@ function layoutVolume() {
 // ------------------------------------------------------------ whole-country view
 // The National Weather Service's 3D mosaic of every radar (MRMS), from this site's radar feed (storms.py in
 // bradploeger/aircraft-position-forecaster). It has its own scene and camera, so the single-radar view is left as it was.
-const US_FEED = 'https://ads-b.arkturis.com/v2/storms/us', US_W = 5000, US_D = 3300, US_REFRESH_MS = 240000, US_OLD_MIN = 20;   // km; the feed gets a new scan about every 4 minutes
+const US_FEED = 'https://msclo.arkturis.com/v2/storms/us', US_W = 5000, US_D = 3300, US_REFRESH_MS = 240000, US_OLD_MIN = 20;   // km; the feed gets a new scan about every 4 minutes
 const smallScreen = () => Math.min(window.innerWidth, window.innerHeight) < 760;
 const US = { on: false, lo: 20, den: 0.35, ex: 20, head: null, max: 0, seq: 0, gen: 0, timer: 0, moved: 0, settled: true, built: false, fit: 1, cells: null,
   scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(45, 1, 2, 30000), controls: null, mesh: null };

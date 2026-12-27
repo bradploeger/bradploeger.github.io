@@ -2,7 +2,7 @@
 import { isNum } from './geo.js';
 import { getJSON } from './net.js';
 
-export const DEFAULT_RELAY = 'https://ads-b.arkturis.com';
+export const DEFAULT_RELAY = 'https://msclo.arkturis.com';
 export function relayUrl(lat, lon, rNm, relay = '') {
   const u = (relay || '').trim() || DEFAULT_RELAY;
   if (/\{lat\}/.test(u)) return u.replace(/\{lat\}/g, lat.toFixed(4)).replace(/\{lon\}/g, lon.toFixed(4)).replace(/\{r\}/g, String(rNm));
