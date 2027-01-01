@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The kamikaze kid · BNCHMRK</title>
+<meta name="description" content="A kid on a scooter took out my test rig. The data survived, a satellite slipped behind a building while I watched, and I may have cleared my own name. Then I tried to find my height with a sphere and a ray.">
+<meta property="og:title" content="The kamikaze kid">
+<meta property="og:description" content="A kid on a scooter took out my test rig. The data survived, a satellite slipped behind a building while I watched, and I may have cleared my own name. Then I tried to find my height with a sphere and a ray.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a> / <a href="/research/bnchmrk/log/">Field log</a></p>
+      <h1>The kamikaze kid</h1>
+      <p class="lede">A kid on a scooter took out my test rig. The data survived, a satellite slipped behind a building while I watched, and I may have cleared my own name. Then I tried to find my height with a sphere and a ray.</p>
+      <p class="status"><time datetime="2027-01-01">January 1, 2027</time></p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <h2>What happened</h2>
+    <dl class="features">
+      <div><dt>The crash</dt><dd>A kamikaze kid hit the setup with his scooter. The phone's own sensors recorded it: about 10 g, spinning at 960 degrees a second. I stood the phone back up within 2 degrees of where it had pointed. The app threw out the spoiled reading and took it again.</dd></div>
+      <div><dt>The question</dt><dd>On New Year's Eve, one GPS satellite's distance kept wobbling while I stood near the phone. Did I cause it? This time I wrote down my predictions before I went, then used a satellite that crossed almost the same patch of sky.</dd></div>
+      <div><dt>The test</dt><dd>I sat back for six minutes, stood over the phone for six, then sat back for six more. The app called out each step and showed a countdown I could read from a bench.</dd></div>
+      <div><dt>The verdict</dt><dd>Not guilty, this time. The satellite wobbled by 0.55 m, 0.53 m and 0.64 m, well under my 1 m limit for calm. The signs, racks and lamp posts around the mark stood there the whole time, so this mostly clears them too.</dd></div>
+      <div><dt>The crowd</dt><dd>I logged 21 passes by walkers, runners and bikes, six of them close. None changed the signals by any amount I could measure.</dd></div>
+      <div><dt>The catch</dt><dd>At 2:45, a satellite slipped behind a building. Its signal had been on time to within about a meter. It faded, then started to arrive 10 to 30 meters late, because the phone could hear only the echo.</dd></div>
+      <div><dt>What I got wrong</dt><dd>I expected to watch a different satellite turn late during the run, but it was late from the start. I also turned the phone through 16 positions to find the direction of each signal. It couldn't reliably place even the honest satellites.</dd></div>
+      <div><dt>The height check</dt><dd>I carried the phone to a surveyed benchmark nearby. The barometer put it 0.7 m above my monument, give or take 0.4. The satellites said about 2 m. I don't know yet which one is wrong.</dd></div>
+      <div><dt>The fine print</dt><dd>I had to fix a bug in my analysis after the run. The verdict came out the same before and after. In the first six minutes, the other satellites also wobbled a hair more than my rules allowed: 1.02 m against a limit of 1.</dd></div>
+      <div><dt>Next</dt><dd>Repeat the test with the original satellite, back in the original spot in the sky.</dd></div>
+    </dl>
+    <h2>The sphere and the ray</h2>
+    <p>Height is where my phone struggles most, so I talked through an idea when I got home. I know where the monument sits on the map. That gives me a ray, straight up from the mark. One strong satellite overhead gives me a sphere, every point at the same distance from it. The ray should hit the sphere at one clean point, and that point is my height.</p>
+    <figure style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:14px;margin:0 0 20px">
+      <svg viewBox="0 0 400 270" role="img" aria-label="A ray rises from the mark and meets the satellite's sphere at one point. A dashed copy of the sphere, moved by the phone's clock error, meets the ray at a different height." style="display:block;width:100%;max-width:460px;margin:0 auto;font:600 15px 'Instrument Sans',system-ui,sans-serif;fill:var(--ink)">
+        <path d="M20 232H380" stroke="var(--ink)" stroke-width="3"/>
+        <path d="M200 232V52" stroke="var(--c1)" stroke-width="4"/>
+        <path d="M30 108Q200 172 370 108" fill="none" stroke="var(--c2)" stroke-width="4"/>
+        <path d="M30 158Q200 222 370 158" fill="none" stroke="var(--c2)" stroke-width="3" stroke-dasharray="7 6"/>
+        <circle cx="200" cy="140" r="8"/><circle cx="200" cy="190" r="7" fill="none" stroke="var(--ink)" stroke-width="3"/>
+        <circle cx="200" cy="30" r="9"/><path d="M168 30h20M212 30h20" stroke="var(--ink)" stroke-width="7"/>
+        <text x="244" y="35">Satellite</text><text x="212" y="80">The ray</text><text x="36" y="98">The sphere</text><text x="214" y="116">My height?</text><text x="214" y="219">Same sphere, clock off</text><text x="200" y="256" text-anchor="middle">The mark</text>
+      </svg>
+    </figure>
+    <p>The geometry works. The phone's clock spoils it. I never measure a true distance, only a distance plus the clock's error, and every billionth of a second moves the sphere by about a foot. With one satellite, a low phone and a fast clock look the same.</p>
+    <p>A sextant has the same problem, called index error. It shifts every sight by the same amount, so a navigator shoots stars on opposite sides of the sky to cancel it. For height, the opposite side lies straight down, and the Earth blocks the view.</p>
+    <p>So I split the work. The low satellites barely feel my height, so they set the clock. The highest one sets the height. Each satellite gets one job.</p>
+    <dl class="features">
+      <div><dt>In a simple solver, it shined</dt><dd>Next to the building, the height jumped by 41 m from one minute to the next with the ordinary method, and by 2.9 m with mine.</dd></div>
+      <div><dt>In the real app, it barely helped</dt><dd>The jumps fell from 1.90 m to 1.63 m, and the height at the surveyed benchmark got slightly worse. The app already lets satellites vote out the liars, which does much of the same work.</dd></div>
+      <div><dt>What I learned</dt><dd>I wanted only satellites near the top of the sky. That would have been the worst choice: with two above 80 degrees and nothing else, the error grows about a hundredfold. I need the low ones too, as long as they tell the truth.</dd></div>
+    </dl>
+    <p style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:36px"><a href="/research/bnchmrk/log/2027-01-01-back-at-midnight/">← Earlier: Back at midnight</a><a href="/research/bnchmrk/log/">All entries</a></p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+</body>
+</html>
