@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Echo hunt · BNCHMRK</title>
+<meta name="description" content="I turned a phone 16 times and drew a paraboloid to find out which satellites were lying.">
+<meta property="og:title" content="Echo hunt">
+<meta property="og:description" content="I turned a phone 16 times and drew a paraboloid to find out which satellites were lying.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.fig{background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:14px;min-width:0;margin:0}
+.fig svg{display:block;width:100%;max-width:460px;margin:0 auto}.fig text{fill:var(--ink);font:600 15px "Instrument Sans",system-ui,sans-serif}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px;align-items:start}
+.keys{display:flex;flex-wrap:wrap;gap:6px 20px;margin:12px 0 0;font-size:15px}
+.key{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;box-sizing:border-box}
+.ctl label{display:flex;justify-content:space-between;gap:12px;font-weight:600}.ctl input{width:100%;height:44px;accent-color:var(--c1)}.ctl input:focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.ctl output{display:block;min-height:3em}
+.bars{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:8px 12px;align-items:center;margin:0 0 14px}
+.bars div{display:flex;align-items:center;gap:8px}.bars i{display:block;height:22px;border-radius:0 4px 4px 0;background:var(--c2)}.bars b{flex:none;white-space:nowrap}.bars i.m{background:var(--c1)}
+.tbl{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.tbl th,.tbl td{text-align:left;padding:10px 12px 10px 0;border-bottom:1.5px solid var(--rule);vertical-align:top}
+</style>
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a></p>
+      <h1>Echo hunt</h1>
+      <p class="lede">A satellite signal that bounces off a building arrives late and makes my phone think it stands somewhere else. I tried two ways to catch the liars: turn the phone, and draw a paraboloid.</p>
+      <p class="status">Two monuments, December 31, 2026 and January 1, 2027</p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <h2>An honest message with a bad timestamp</h2>
+    <p>Every GPS message carries a checksum, and an echo passes it. The bits are right. They just took the long way. So I can't ask whether a message is damaged. I have to ask two other questions: did it come from the right direction, and did it arrive on time?</p>
+
+    <h2>Test one: turn the phone</h2>
+    <div class="pair">
+      <div>
+        <p>A Pixel 9 holds two GPS antennas, one for each frequency it hears, called L1 and L5. When I turn the phone, each antenna moves a few centimeters. That makes it a little closer to some satellites and a little farther from others, and the phone can measure the difference to the millimeter.</p>
+        <p>I stood the phone on a monument and took 16 readings, one minute each. For the first eight, I spun it like a steering wheel. For the other eight, I turned it like a revolving door.</p>
+        <p>Then I asked the computer where the antennas had to be, without showing it the diagram. It found L5 within about a centimeter of the spot in the phone's FCC filing. It found the correct side for L1, but couldn't settle how high it sits.</p>
+      </div>
+      <figure class="fig"><svg viewBox="0 0 340 360" role="img" aria-label="Front view of the phone. The turns put the L5 antenna 28 mm left and 25 mm above the middle; the diagram says 35 left and 16 up. They put L1 28 mm right and 29 mm up; the diagram says 28 right and 76 up.">
+<rect x="94" y="20" width="151" height="321" rx="22" fill="none" stroke="var(--ink)" stroke-width="3"/>
+<path d="M163 187h14M170 180v14" stroke="var(--muted)" stroke-width="2"/><text x="170" y="213" text-anchor="middle">Turning center</text>
+<path d="M229 237V21" stroke="var(--c2)" stroke-width="2" stroke-opacity=".5"/>
+<ellipse cx="111" cy="134" rx="21" ry="32" fill="var(--c1)" fill-opacity=".15"/>
+<circle cx="96" cy="153" r="9" fill="none" stroke="var(--c1)" stroke-width="3"/><circle cx="111" cy="134" r="9" fill="var(--c1)" stroke="var(--c1)" stroke-width="3"/><circle cx="229" cy="27" r="9" fill="none" stroke="var(--c2)" stroke-width="3"/><circle cx="229" cy="126" r="9" fill="var(--c2)" stroke="var(--c2)" stroke-width="3"/>
+<text x="86" y="134" text-anchor="end">L5</text><text x="254" y="78">L1</text></svg><p class="keys"><span><span class="key" style="background:var(--ink)"></span>Found by turning</span><span><span class="key" style="border:3px solid var(--ink)"></span>FCC diagram</span></p><p>Shading and the line show the uncertainty.</p></figure>
+    </div>
+    <p>To check for luck, I shuffled the turn angles 16 times and solved it again. On L5, no shuffle matched the signals as well as the real angles: 0.77 at best, against 0.84. On L1, the real angles barely won, 0.69 to 0.68.</p>
+    <p>Next, I hid each satellite and asked the turns to find it. They typically missed by about 30°. That's too coarse to search the whole sky, but good enough for a lineup. When I offered the true direction and a false one 44° away, the two antennas together picked the true one 16 times out of 18.</p>
+
+    <h2>Test two: draw a paraboloid</h2>
+    <div class="pair">
+      <figure class="fig"><svg id="pb" viewBox="0 0 400 340" role="img" aria-label="Flat slice of the paraboloid with the phone at its focus, a wall 8.4 m to the left and the satellite up and to the right"></svg>
+        <div class="ctl"><label for="L"><span>How late the signal arrives</span><span id="Lv"></span></label><input id="L" type="range" min="2" max="20" step="0.1" value="5"><output id="Lo" for="L"></output></div>
+      </figure>
+      <div>
+        <p>Suppose a signal arrives 9 m late. Where could it have bounced? Every possible spot lies on one surface: a paraboloid with my phone at the focus and its open end toward the satellite.</p>
+        <p>If a wall just touches that surface, the wall is a suspect. If nothing touches it, a single bounce probably isn't the answer.</p>
+        <p>Loran-C worked in a similar way. A navigator timed signals from fixed stations to find the ship. I know where the satellite and the phone are, so I can find the wall instead. Slide the delay until the curve touches it. This is a flat slice with a made-up satellite. The real surface is a bowl.</p>
+      </div>
+    </div>
+
+    <h2>What I found at the monument</h2>
+    <p>I went back to the New Year's Eve recordings from my first monument, 15 one-minute stops in all. Because I know where the mark is, I could work out when each signal should have arrived. I counted each satellite once per visit, for 33 sightings.</p>
+    <div class="pair">
+      <figure class="fig"><svg viewBox="0 0 400 400" role="img" aria-label="Sky plot at the monument. Of 33 satellite sightings, 25 are on time and 8 are late. Most of the late ones sit low in the southwest, where the building stands."><circle cx="200" cy="200" r="170" fill="none" stroke="var(--muted)" stroke-opacity=".5"/><circle cx="200" cy="200" r="113" fill="none" stroke="var(--muted)" stroke-opacity=".5"/><circle cx="200" cy="200" r="57" fill="none" stroke="var(--muted)" stroke-opacity=".5"/><path d="M147.5 361.7A170 170 0 0 1 62.5 299.9" fill="none" stroke="var(--ink)" stroke-width="9"/><circle cx="141" cy="144" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="92" cy="123" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="185" cy="166" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="230" cy="231" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="198" cy="281" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="277" cy="140" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="279" cy="223" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="164" cy="317" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="320" cy="284" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="183" cy="231" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="137" cy="144" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="238" cy="187" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="325" cy="157" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="71" cy="193" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="235" cy="344" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="138" cy="261" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="306" cy="102" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="264" cy="158" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="310" cy="177" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="287" cy="239" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="109" cy="262" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="208" cy="161" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="298" cy="127" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="260" cy="182" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="117" cy="319" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="95" cy="304" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="159" cy="343" r="8" fill="var(--c2)" stroke="var(--panel)" stroke-width="2"/><circle cx="220" cy="310" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="221" cy="172" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="70" cy="229" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="124" cy="137" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="161" cy="206" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="325" cy="205" r="6" fill="var(--ink)" fill-opacity=".38"/><circle cx="219" cy="310" r="11" fill="none" stroke="var(--c1)" stroke-width="3"/><text x="234" y="315">G20</text><text x="200" y="22" text-anchor="middle" font-weight="700">N</text><text x="386" y="205" text-anchor="middle" font-weight="700">E</text><text x="200" y="392" text-anchor="middle" font-weight="700">S</text><text x="14" y="205" text-anchor="middle" font-weight="700">W</text><text x="96" y="291" text-anchor="middle">G13</text><text x="151" y="266" text-anchor="start">G29</text><text x="129" y="327" text-anchor="start">G12</text><text x="96" y="267" text-anchor="end">E31</text><text x="248" y="348" text-anchor="start">G24</text><text x="310" y="131" text-anchor="start">E7</text><text x="306" y="89" text-anchor="middle">G30</text><text x="171" y="348" text-anchor="start">G15</text></svg><p class="keys"><span><span class="key" style="background:var(--ink);opacity:.38"></span>On time (25)</span><span><span class="key" style="background:var(--c2)"></span>More than 5 m late (8)</span><span><span class="key" style="border:3px solid var(--c1)"></span>My prime suspect</span></p><p>North is up, and the center is straight overhead. The thick arc marks the building. G means GPS, and E means Galileo, the European system.</p></figure>
+      <div>
+        <p><strong>The honest ones are very honest.</strong> On L5, the on-time satellites typically landed within 0.3 m of where they belonged, and the worst missed by 1.6 m.</p>
+        <p><strong>The building casts a shadow.</strong> G12, G13 and G29 all stood behind it, and all three arrived late: G13 by about 15 m, G29 by about 65 m, and G12 by 18 m to more than 400 m. My phone was probably hearing only their bounces. E31, right at the building's corner, ran 7 m to 126 m late.</p>
+        <p><strong>One bounce nearly fit the wall.</strong> G24 arrived 9.2 m late on L5. The paraboloid puts that wall 9.5 m away. I measured about 8.4 m. I have only two stops for it, and L1 disagreed.</p>
+        <p>E7 and G30 also ran late, low in the northeast. Something blocks them there. I don't know what yet.</p>
+      </div>
+    </div>
+
+    <h2>The suspect I couldn't convict</h2>
+    <p>I expected to catch G20. It looked about 5 m off in my first analysis, and a bounce off that wall should have run 6.3 m late. A direct check says otherwise.</p>
+    <table class="tbl"><thead><tr><th>G20 on L5</th><th>9:46 PM, bounce should hit the wall</th><th>Midnight, bounce should miss</th></tr></thead><tbody><tr><td>Measured</td><td>0.5 m early</td><td>0.3 m early</td></tr><tr><td>Wobble between stops</td><td>2.6 m</td><td>0.9 m</td></tr></tbody></table>
+    <p>On average, it told the truth. But it wobbled, while four other GPS satellites in the same minutes wobbled by 0.1 to 0.6 m. That fits a real signal with a fainter echo mixed in, and it calmed down once the wall was out of play. I call that suspicious, not proven.</p>
+
+    <h2>Does it help the fix?</h2>
+    <p>I solved all 15 stops again without the accused. A smaller spread means the fixes land closer together:</p>
+    <div class="bars"><span>Keep everyone</span><div><i style="width:49%"></i><b>1.42 m</b></div><span>Drop the late ones</span><div><i class="m" style="width:46%"></i><b>1.32 m</b></div><span>Drop the late ones and G20</span><div><i class="m" style="width:36%"></i><b>1.05 m</b></div><span>Drop a random few, best of five</span><div><i style="width:48%"></i><b>1.39 m</b></div><span>Drop a random few, worst of five</span><div><i style="width:68%"></i><b>1.96 m</b></div></div>
+    <p>Dropping the late ones helped a little. Dropping G20 as well helped far more, but I already suspected G20 from this same data. It needs a fresh night before it counts.</p>
+
+    <h2>How far to trust this</h2>
+    <dl class="features">
+      <div><dt>I used the answer key</dt><dd>I checked each arrival against the mark's known position, read from a map. In the field, the app would have to use its own fix. That should still expose a signal 15 m late, but not one 2 m late.</dd></div>
+      <div><dt>The antennas needed a hint</dt><dd>I told the solver that both antennas lie flat in the phone. Left free, it put them about 4 cm in front of or behind it, which can't be right.</dd></div>
+      <div><dt>A blend can hide</dt><dd>When I added fake echoes to the real turning data, the turns caught 83% of pure echoes, but only 20% of echoes half as strong as the real signal.</dd></div>
+      <div><dt>The turns and the wall haven't met</dt><dd>I turned the phone at one monument and tested the wall at another. I haven't yet run both tests on the same satellite.</dd></div>
+    </dl>
+
+    <h2>What comes next</h2>
+    <p>I'll turn the phone 16 times at the first monument, with G20 back in the same part of the sky. If both tests point to the wall, BNCHMRK gets a new rule: one failed test is a strike, and two send the witness home.</p>
+    <p><a href="/research/bnchmrk/">Back to BNCHMRK</a>, or <a href="/research/bnchmrk/multipath-walk/">replay the walk</a> that started the hunt.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+<script>{
+const $=i=>document.getElementById(i),S=11,X=x=>215+x*S,Y=y=>215-y*S,d=8.4,a=50*Math.PI/180,u=[Math.cos(a),Math.sin(a)],hit=2*d*u[0];
+function draw(){const L=+$('L').value;let p='';
+ for(let t=12;t<=348;t+=2){const th=a+t*Math.PI/180,r=L/(1-Math.cos(t*Math.PI/180));p+=(p?'L':'M')+X(r*Math.cos(th)).toFixed(1)+' '+Y(r*Math.sin(th)).toFixed(1)}
+ const near=Math.abs(L-hit)<.35,ty=d*u[1]/u[0],col=near?'var(--c2)':'var(--c1)';
+ $('pb').innerHTML=`<defs><clipPath id="cp"><rect width="400" height="340"/></clipPath></defs><g clip-path="url(#cp)"><rect x="${X(-d)-26}" y="0" width="26" height="340" fill="var(--ink)" fill-opacity=".25"/><path d="M${X(-d)} 0V340" stroke="var(--ink)" stroke-width="3"/><path d="${p}" fill="none" stroke="${col}" stroke-width="4"/>${near?`<path d="M${X(-d+u[0]*40)} ${Y(ty+u[1]*40)}L${X(-d)} ${Y(ty)}L${X(0)} ${Y(0)}" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="6 5"/>`:''}<path d="M${X(u[0]*40)} ${Y(u[1]*40)}L${X(0)} ${Y(0)}" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 5"/><circle cx="${X(0)}" cy="${Y(0)}" r="8" fill="var(--ink)"/></g><text x="${X(0)+14}" y="${Y(0)+18}">Phone</text><text x="${X(-d)-34}" y="330" text-anchor="end">Wall</text><text x="392" y="${Y(u[1]*16)+40}" text-anchor="end">To satellite</text>`;
+ $('Lv').textContent=L.toFixed(1)+' m';$('Lo').textContent=near?'It touches. This wall could have thrown the echo.':L<hit?'Too early. The curve never reaches the wall.':'Too late. The curve cuts through the wall, so this wall would have thrown an earlier echo.'}
+$('L').oninput=draw;draw();
+}</script>
+</body>
+</html>
