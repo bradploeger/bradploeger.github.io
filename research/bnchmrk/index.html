@@ -55,6 +55,21 @@
       <div><dt>Height is harder</dt><dd>Heights still spread by about 2 m.</dd></div>
     </dl>
     <p>Please don't use it for legal surveys, construction or navigation. BNCHMRK takes its corrections from NYSNet, the New York State DOT network, which neither runs nor endorses this project.</p>
+    <h2 id="log">Field log</h2>
+    <!-- Newest entry first. Each entry: what I tried, what happened, what comes next. -->
+    <article>
+      <h3 style="margin:0 0 10px;font-size:20px"><time datetime="2026-12-31">December 31, 2026</time>: New Year's Eve at the monument</h3>
+      <dl class="features">
+        <div><dt>First try</dt><dd>At 8:29 PM, three 30-second fixes with the original solver landed up to 11 m apart.</dd></div>
+        <div><dt>What was wrong</dt><dd>The phone times its two kinds of range measurement with clocks that drift apart by about 770 m every second. The solver didn't know that, so it threw out most of its best data.</dd></div>
+        <div><dt>What changed</dt><dd>The solver now measures that drift and removes it, and the satellites vote.</dd></div>
+        <div><dt>Second try</dt><dd>I went back at 9:46 PM and took six one-minute fixes. Five agreed to 0.28 m. The sixth missed by almost 4 m while the phone faced Jupiter.</dd></div>
+        <div><dt>The surprise</dt><dd>A second site with a much clearer view of the sky should have done better. It didn't: five fixes spread by 0.76 m. The original solver managed 7.91 m there.</dd></div>
+        <div><dt>The bonus</dt><dd>At 9:54 PM, I photographed Jupiter beside the building. It gave me a true bearing that owes nothing to GPS.</dd></div>
+        <div><dt>Next</dt><dd>Get the monument's official coordinates. Then find out whether turning the phone causes the miss: several fixes facing the building, several facing east, all on the same mark.</dd></div>
+      </dl>
+    </article>
+
     <h2>Try it yourself</h2>
     <p>BNCHMRK needs live corrections over the internet, from a service called NTRIP. In New York, NYSNet provides them:</p>
     <ol>
