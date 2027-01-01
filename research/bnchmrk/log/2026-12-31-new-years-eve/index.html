@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New Year's Eve at the monument · BNCHMRK</title>
+<meta name="description" content="Two trips to the monument on New Year's Eve: 11 meters apart on the first, 0.28 on the second, and one fix that missed by almost 4.">
+<meta property="og:title" content="New Year's Eve at the monument">
+<meta property="og:description" content="Two trips to the monument on New Year's Eve: 11 meters apart on the first, 0.28 on the second, and one fix that missed by almost 4.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a> / <a href="/research/bnchmrk/log/">Field log</a></p>
+      <h1>New Year's Eve at the monument</h1>
+      <p class="lede">Two trips to the monument on New Year's Eve: 11 meters apart on the first, 0.28 on the second, and one fix that missed by almost 4.</p>
+      <p class="status"><time datetime="2026-12-31">December 31, 2026</time></p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <h2>What happened</h2>
+    <dl class="features">
+      <div><dt>First try</dt><dd>At 8:29 PM, three 30-second fixes with the original solver landed up to 11 m apart.</dd></div>
+      <div><dt>What was wrong</dt><dd>The phone times its two kinds of range measurement with clocks that drift apart by about 770 m every second. The solver didn't know that, so it threw out most of its best data.</dd></div>
+      <div><dt>What changed</dt><dd>The solver now measures that drift and removes it, and the satellites vote.</dd></div>
+      <div><dt>Second try</dt><dd>I went back at 9:46 PM and took six one-minute fixes. Five agreed to 0.28 m. The sixth missed by almost 4 m while the phone faced Jupiter.</dd></div>
+      <div><dt>The surprise</dt><dd>A second site with a much clearer view of the sky should have done better. It didn't: five fixes spread by 0.76 m. The original solver managed 7.91 m there.</dd></div>
+      <div><dt>The bonus</dt><dd>At 9:54 PM, I photographed Jupiter beside the building. It gave me a true bearing that owes nothing to GPS.</dd></div>
+      <div><dt>The suspect</dt><dd>Me. Just before the sixth fix, I turned and tilted the phone, then hunched over it to frame Jupiter. Signals from behind the phone dropped by about 5 dB, which is what a body in the way does. One satellite in the south started reading about 5 m too far at the same moment, and it caused most of the miss. My body is too close to add 5 m of echo by itself, so I can't convict myself yet.</dd></div>
+      <div><dt>Next</dt><dd>Get the monument's official coordinates. Then test one change at a time on the same mark: turn the phone, tilt the phone, hunch over the phone, and stand back.</dd></div>
+    </dl>
+    <p style="display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:36px"><a href="/research/bnchmrk/log/2027-01-01-back-at-midnight/">Later: Back at midnight →</a><a href="/research/bnchmrk/log/">All entries</a></p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+</body>
+</html>
