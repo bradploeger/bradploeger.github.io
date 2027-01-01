@@ -17,7 +17,7 @@
     <div class="wrap">
       <p class="eyebrow"><a href="/">← Brad's Projects</a> / Research</p>
       <h1>BNCHMRK</h1>
-      <p class="lede">Building, Navsat and Celestial Hybrid for Multipath-Resistant Kinematics. Can an ordinary phone find its place on Earth to within a foot, in the middle of a city?</p>
+      <p class="lede">Byzantine Navigation Consensus for High-accuracy Mobile Real-time Kinematics. Can an ordinary phone find its place on Earth to within a foot, in the middle of a city?</p>
       <p class="status">Research in progress</p>
     </div>
   </header>
@@ -29,11 +29,12 @@
       <h2>The problem</h2>
       <p>Survey-grade GPS receivers cost thousands of dollars. A modern phone hears the same satellites, and Android hands over the raw measurements. In a city, though, the signals bounce off buildings, and each bounce makes a satellite look farther away than it is.</p>
       <h2>The idea</h2>
-      <p>I make the satellites vote. Small juries of satellites each work out a position, and the one that the trusted satellites agree on wins. High, strong satellites carry more weight, and the losers count for less. Hence its other name: Byzantine Navigation Consensus for High-accuracy Mobile Real-time Kinematics.</p>
+      <p>I make the satellites vote. Small juries of satellites each work out a position, and the one that the trusted satellites agree on wins. High, strong satellites carry more weight, and the losers count for less. Computer scientists call this Byzantine fault tolerance: reaching the right answer even when some of the voices are wrong. Hence the name.</p>
       </div>
     </div>
 
     <h2>Three ways to know where you are</h2>
+    <p>The name has a second reading, and it describes the goal: Building, Navsat and Celestial Hybrid for Multipath-Resistant Kinematics.</p>
     <dl class="features">
       <div><dt>Navsat</dt><dd>A Pixel 9 and live corrections from a reference network, with no extra hardware. This part runs on the phone today.</dd></div>
       <div><dt>Building</dt><dd>Photos matched to a 3D model placed the phone to about 20 cm relative to a building, at night. I run this on a computer for now.</dd></div>
