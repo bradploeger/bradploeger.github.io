@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Findings · BNCHMRK</title>
+<meta name="description" content="What the tests have shown so far, written up like lab reports, with how sure I am of each one.">
+<meta property="og:title" content="Findings">
+<meta property="og:description" content="What the tests have shown so far, written up like lab reports, with how sure I am of each one.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a></p>
+      <h1>Findings</h1>
+      <p class="lede">What the tests have shown so far, written up like lab reports, with how sure I am of each one.</p>
+      <p class="status">Updated January 1, 2027</p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Promising</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">Can satellites vote each other out?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>I took 15 one-minute fixes at one monument over three visits and solved each one twice: once with the original solver, once with the vote.</dd></div>
+        <div><dt>What I found</dt><dd>The vote cut the spread from 2.65 m to <b>1.39 m</b>.</dd></div>
+        <div><dt>How sure I am</dt><dd>The vote won on both nights, but at a single monument.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/log/2027-01-01-back-at-midnight/">Back at midnight</a></p>
+    </article>
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Needs more data</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">How long does the phone need to sit still?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>I solved each of the three visits as one stretch of 4 to 6 minutes, then compared them with the one-minute fixes.</dd></div>
+        <div><dt>What I found</dt><dd>The three long stretches landed within <b>0.7 m</b> of each other, and their heights within 0.5 m. One-minute fixes spread by 1.39 m, and their heights by about 2.6 m.</dd></div>
+        <div><dt>How sure I am</dt><dd>Three stretches are too few to settle it.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/">BNCHMRK</a></p>
+    </article>
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Promising</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">Can a moving phone hear an echo?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>I walked between buildings for 339 seconds while photos recorded my true path. Then I compared that path with the change in pitch of each signal.</dd></div>
+        <div><dt>What I found</dt><dd>Strong satellites in the west matched my walking speed to about 0.05 m/s. Four in the east ran <b>1.2 to 2.6 m/s</b> off, as a bounce off a wall would.</dd></div>
+        <div><dt>How sure I am</dt><dd>It is one walk, and I found the pattern after I had seen the data.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/multipath-walk/">Multipath walk replay</a></p>
+    </article>
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Promising</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">Can a phone learn which signals to trust?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>On the same walk, I taught a model how far off a signal tends to run from its strength and its height in the sky.</dd></div>
+        <div><dt>What I found</dt><dd>The typical error fell from 8.1 m to <b>3.3 m</b>. The worst moments did not improve.</dd></div>
+        <div><dt>How sure I am</dt><dd>The lesson did not carry over to a phone that stands still.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/multipath-walk/">Multipath walk replay</a></p>
+    </article>
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Not yet</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">Can the app catch its own bad fixes?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>The app warns me when one satellite holds too much sway over the answer. I checked its warnings against nine fixes.</dd></div>
+        <div><dt>What I found</dt><dd>It flagged three of the nine and <b>missed the worst one</b>.</dd></div>
+        <div><dt>How sure I am</dt><dd>The warning does not work well enough to rely on it.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/">BNCHMRK</a></p>
+    </article>
+    <article style="background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px;margin:0 0 20px">
+      <p style="margin:0;color:var(--muted);font-weight:600">Worked once</p>
+      <h2 style="margin:4px 0 14px;font-size:24px">Can a phone find itself by the stars?</h2>
+      <dl class="features">
+        <div><dt>What I did</dt><dd>I photographed Jupiter, Castor and Pollux in the east and Sirius, Procyon and Orion in the south, and used the tilt sensor as a horizon.</dd></div>
+        <div><dt>What I found</dt><dd>Each view alone missed by more than 35 nautical miles. Together, they missed by <b>3.8</b>, because the two views canceled the sensor's tilt error.</dd></div>
+        <div><dt>How sure I am</dt><dd>I have done it once.</dd></div>
+      </dl>
+      <p style="margin:14px 0 0">Read more: <a href="/research/bnchmrk/log/2027-01-01-back-at-midnight/">Back at midnight</a></p>
+    </article>
+    <h2>How to read these</h2>
+    <p>"Spread" measures how tightly repeated fixes land together. It says nothing about whether they land in the correct place, and I haven't checked any of these fixes against a monument's official coordinates yet.</p>
+    <p><a href="/research/bnchmrk/log/">Read the field log</a>, or go <a href="/research/bnchmrk/">back to BNCHMRK</a>.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+</body>
+</html>
