@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multipath walk replay · BNCHMRK</title>
+<meta name="description" content="Replay a walk between buildings and watch which satellites a phone heard by echo.">
+<meta property="og:title" content="Multipath walk replay">
+<meta property="og:description" content="Replay a walk between buildings and watch which satellites a phone heard by echo.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start}
+.pair>div{background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:14px;min-width:0}
+.pair h3{margin:0 0 6px;font-size:18px}
+.pair svg{display:block;width:100%}.pair text{fill:var(--ink);font:600 14px "Instrument Sans",system-ui,sans-serif}
+.play{display:flex;gap:14px;align-items:center;margin:16px 0 8px}
+.play button{min-height:44px;min-width:92px;border:0;border-radius:8px;background:var(--ink);color:var(--panel);font:600 16px "Instrument Sans",system-ui,sans-serif;cursor:pointer}
+.play input{flex:1;min-width:0;height:44px;accent-color:var(--c1)}
+.play :focus-visible{outline:3px solid var(--c1);outline-offset:2px}
+.now{display:flex;flex-wrap:wrap;gap:4px 24px;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.key{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+.bars{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:8px 12px;align-items:center;margin:0 0 14px}
+.bars div{display:flex;align-items:center;gap:8px}.bars i{display:block;height:22px;border-radius:0 4px 4px 0;background:var(--c2)}.bars b{flex:none;white-space:nowrap}.bars i.m{background:var(--c1)}
+</style>
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a></p>
+      <h1>Multipath walk replay</h1>
+      <p class="lede">I walked between buildings for 339 seconds and recorded every satellite my phone heard. Then I asked which ones it heard by echo.</p>
+      <p class="status">One walk, December 31, 2026</p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <h2>Replay the walk</h2>
+    <div class="pair">
+      <div><h3>The walk, seen from above</h3><svg id="map" role="img" aria-label="Map of three tracks of the same walk: the photo track, the app's path and the learned model's path"></svg></div>
+      <div><h3>The sky at this second</h3><svg id="sky" role="img" aria-label="Sky plot of the satellites the phone heard, with suspected echoes highlighted"></svg></div>
+    </div>
+    <div class="play"><button id="play" type="button">Play</button><input id="t" type="range" min="0" max="338" value="275" aria-label="Second of the walk"></div>
+    <p class="now" id="now"></p>
+    <p>Each dot in the sky is a satellite, and a bigger dot is a stronger signal. North is up, and the center is straight overhead.</p>
+
+    <h2>What I did</h2>
+    <p>My phone took photos as I walked, and software rebuilt my path from them. That photo track served as the answer key. I then solved the walk again from the raw satellite data, this time with a model that learned how far off each signal tends to run from its strength and its height in the sky. Doppler, the change in pitch as I moved, gave it a second way to catch a bad signal.</p>
+
+    <h2>What happened</h2>
+    <p>The typical error fell from 8.1 m to 3.3 m. Two thirds of the walk landed within these distances:</p>
+    <div class="bars" id="bars"></div>
+    <p>The worst moments did not improve. For the worst 5% of the walk, the error reached 11.7 m with the learned model and 10.5 m in the app. The app's own path also used the phone's motion sensors and barometer. The other rows share one test filter without them.</p>
+
+    <h2>Weak signals miss by far more</h2>
+    <p>Typical range error by signal strength, in dB-Hz:</p>
+    <div class="bars" id="cn"></div>
+    <p>Height in the sky explained 28% of the variation in error size. Signal strength raised that to 50%, and the Doppler checks raised it to 54%.</p>
+
+    <h2>Doppler caught the echoes</h2>
+    <p>Look at second 275. From second 262 to second 294, the strong satellites in the west agreed with my true walking speed to about 0.05 m/s. Four in the east did not. G8, G27 and E15 ran 1.2 to 2.6 m/s off, and E13 ran about 2 m/s off the other way. Three of them show in color at second 275.</p>
+    <p>G8 stood 46° up, so a rule based on height alone would have trusted it. This fits signals that bounced off a wall, because I was moving relative to the reflection.</p>
+    <p>Spotting an echo did not always fix the position. At that same second, the learned model sat 8.1 m off while the app sat 4.4 m off.</p>
+
+    <h2>How far to trust this</h2>
+    <dl class="features">
+      <div><dt>It is one walk</dt><dd>I scored the model on stretches it had not trained on, but the Doppler check came after I had seen this walk. A second walk is the real test.</dd></div>
+      <div><dt>It shows drift, not accuracy</dt><dd>The photo track has no surveyed position, so I removed one constant offset from each path before I compared them.</dd></div>
+      <div><dt>The answer key has limits</dt><dd>The photo track's size agrees with the satellites' carrier signal to 0.3%. Its heading was 5.4° off, and I corrected it.</dd></div>
+      <div><dt>Walking is not standing</dt><dd>The learned weights did not carry over to a tripod, where the phone no longer moves through the echoes. BNCHMRK now uses them only when I walk. When the phone stands still, the satellites vote.</dd></div>
+    </dl>
+    <p><a href="/research/bnchmrk/">Back to BNCHMRK</a>, or read the <a href="https://github.com/bradploeger/bnchmrk">source code on GitHub</a>.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+<script>{
+const $=i=>document.getElementById(i);
+const bar=(id,rows,max)=>$(id).innerHTML=rows.map(([n,v,m])=>`<span>${n}</span><div><i class="${m?'m':''}" style="width:${v/max*68}%"></i><b>${v} m</b></div>`).join('');
+bar('bars',[['App, as recorded',8.6],['Equal weights',15.8],['Height in the sky',9.1],['App weights',8.0],['Learned: height and strength',5.9,1],['Learned, with Doppler',4.5,1]],15.8);
+bar('cn',[['18 to 24',68.9],['24 to 28',48.6],['28 to 32',7.2],['32 to 36',3.0],['36 to 40',1.9],['40 and up',1.6]],68.9);
+let D,i=275,tm=0;
+const line=(a,col,w,dash,f)=>{let d='',on=0;a.forEach(p=>{if(!p){on=0;return}const[x,y]=f(p);d+=(on?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);on=1});return `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" ${dash?'stroke-dasharray="'+dash+'"':''}/>`};
+function draw(){if(!D)return;
+ const W=$('map').clientWidth,all=[...D.truth,...D.app,...D.learn].filter(Boolean),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]),x0=Math.min(...xs)-6,x1=Math.max(...xs)+6,y0=Math.min(...ys)-6,y1=Math.max(...ys)+6,s=W/(x1-x0),H=(y1-y0)*s+10,f=p=>[(p[0]-x0)*s,(y1-p[1])*s];
+ $('map').setAttribute('viewBox',`0 0 ${W} ${H}`);$('map').style.height=H+'px';
+ const dot=(p,c,r)=>{if(!p)return'';const[x,y]=f(p);return`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="var(--panel)" stroke-width="2"/>`};
+ $('map').innerHTML=line(D.truth,'var(--ink)',5,'',f)+line(D.app,'var(--c2)',2,'5 4',f)+line(D.learn,'var(--c1)',2.5,'',f)+dot(D.truth[i],'var(--ink)',8)+dot(D.app[i],'var(--c2)',7)+dot(D.learn[i],'var(--c1)',7)+`<path d="M8 ${H-8}h${20*s}" stroke="var(--ink)" stroke-width="3"/><text x="8" y="${H-16}">20 m</text>`;
+ const w=$('sky').clientWidth,R=w/2-22,c=w/2,ro=e=>(90-e)/90*R;$('sky').setAttribute('viewBox',`0 0 ${w} ${w}`);$('sky').style.height=w+'px';
+ let h=[0,30,60].map(e=>`<circle cx="${c}" cy="${c}" r="${ro(e)}" fill="none" stroke="var(--muted)" stroke-opacity=".5"/>`).join('')+[['N',0,-1],['E',1,0],['S',0,1],['W',-1,0]].map(([t,x,y])=>`<text x="${c+x*(R+12)}" y="${c+y*(R+12)+5}" text-anchor="middle">${t}</text>`).join('');
+ let bad=0;D.sky[i].forEach(([k,az,el,cn,q])=>{const a=az*Math.PI/180,x=c+ro(el)*Math.sin(a),y=c-ro(el)*Math.cos(a),b=q!==null&&Math.abs(q)>.8,r=Math.max(4,(cn-12)/2.6);bad+=b;h+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${b?'var(--c2)':'var(--ink)'}" fill-opacity="${b?1:.35}"/><text x="${x}" y="${y-r-3}" text-anchor="middle">${k}</text>`});
+ $('sky').innerHTML=h;
+ const er=a=>a[i]&&D.truth[i]?Math.hypot(a[i][0]-D.truth[i][0],a[i][1]-D.truth[i][1]).toFixed(1)+' m':'no fix',k=c=>`<span class="key" style="background:var(--${c})"></span>`;
+ $('now').innerHTML=`<span>Second <b>${i}</b></span><span>${k('ink')}Photo track</span><span>${k('c2')}App off by <b>${er(D.app)}</b></span><span>${k('c1')}Learned model off by <b>${er(D.learn)}</b></span><span><b>${bad}</b> ${bad==1?'satellite':'satellites'} with Doppler off by more than 0.8 m/s, in color on the sky plot</span>`;$('t').value=i}
+const stop=()=>{clearInterval(tm);tm=0;$('play').textContent='Play'};
+$('t').oninput=e=>{i=+e.target.value;draw()};
+$('play').onclick=()=>{if(tm)return stop();if(i>=338)i=0;$('play').textContent='Pause';tm=setInterval(()=>{if(i>=338)return stop();i++;draw()},120)};
+new ResizeObserver(draw).observe($('map'));
+fetch('walk.json').then(r=>r.json()).then(a=>{D=a[0];draw()}).catch(()=>{$('now').textContent='The walk data did not load. Reload the page to try again.'});
+}</script>
+</body>
+</html>
