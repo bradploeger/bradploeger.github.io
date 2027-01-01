@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BNCHMRK · Brad's Projects</title>
+<meta name="description" content="Can an ordinary phone find its place on Earth to within a foot, in a city? An experiment in satellites that vote, buildings and stars.">
+<meta property="og:title" content="BNCHMRK">
+<meta property="og:description" content="Can an ordinary phone find its place on Earth to within a foot, in a city? An experiment in satellites that vote, buildings and stars.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / Research</p>
+      <h1>BNCHMRK</h1>
+      <p class="lede">Building, Navsat and Celestial Hybrid for Multipath-Resistant Kinematics. Can an ordinary phone find its place on Earth to within a foot, in the middle of a city?</p>
+      <p class="status">Research in progress</p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <div class="split" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">
+      <figure><svg viewBox="0 0 520 316" role="img" aria-label="Six fixes from each solver at the same survey monument. The original solver scatters them over almost 4 meters. With the vote, five land within 0.6 meters of each other and the sixth lands 3.7 meters north." style="display:block;width:100%;height:auto;font-family:inherit"><rect x="2" y="48" width="239.2" height="260.0" rx="8" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/><path d="M28.0 48V308.0M80.0 48V308.0M132.0 48V308.0M184.0 48V308.0M236.0 48V308.0M2 266.4H241.2M2 214.4H241.2M2 162.4H241.2M2 110.4H241.2M2 58.4H241.2" stroke="var(--grid)"/><text x="2" y="20" font-weight="600" font-size="19" fill="var(--ink)">Original solver</text><text x="2" y="38" font-size="15.5" fill="var(--muted)">Six fixes</text><path d="M114.3 167.4l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M38.9 193.4l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M158.5 279.7l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M226.6 118.0l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M79.0 251.1l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M76.9 160.1l7 7-7 7-7-7Z" fill="var(--c2)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><path d="M175.2 294.0h52" stroke="var(--ink)" stroke-width="2"/><text x="201.2" y="287.0" font-size="15" text-anchor="middle" fill="var(--ink)">1 meter</text><rect x="278" y="48" width="239.2" height="260.0" rx="8" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.5"/><path d="M304.0 48V308.0M356.0 48V308.0M408.0 48V308.0M460.0 48V308.0M512.0 48V308.0M278 266.4H517.2M278 214.4H517.2M278 162.4H517.2M278 110.4H517.2M278 58.4H517.2" stroke="var(--grid)"/><text x="278" y="20" font-weight="600" font-size="19" fill="var(--ink)">With the vote</text><text x="278" y="38" font-size="15.5" fill="var(--muted)">Same six minutes of data</text><circle cx="369.5" cy="263.8" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><circle cx="361.7" cy="263.3" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><circle cx="346.1" cy="272.6" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><circle cx="355.0" cy="250.8" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><circle cx="348.7" cy="280.4" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><circle cx="369.5" cy="71.9" r="6" fill="var(--c1)" fill-opacity=".8" stroke="var(--panel)" stroke-width="1.5"/><text x="381.5" y="76.9" font-size="15.5" fill="var(--ink)">The miss</text><path d="M451.2 294.0h52" stroke="var(--ink)" stroke-width="2"/><text x="477.2" y="287.0" font-size="15" text-anchor="middle" fill="var(--ink)">1 meter</text></svg><figcaption>One-minute fixes over a survey monument in Queens, New York, on December 31, 2026, seen from above. North is up. Both solvers ran on the same data.</figcaption></figure>
+      <div>
+      <h2>The problem</h2>
+      <p>Survey-grade GPS receivers cost thousands of dollars. A modern phone hears the same satellites, and Android hands over the raw measurements. In a city, though, the signals bounce off buildings, and each bounce makes a satellite look farther away than it is.</p>
+      <h2>The idea</h2>
+      <p>I make the satellites vote. Small juries of satellites each work out a position, and the one that the trusted satellites agree on wins. High, strong satellites carry more weight, and the losers count for less. Hence its other name: Byzantine Navigation Consensus for High-accuracy Mobile Real-time Kinematics.</p>
+      </div>
+    </div>
+
+    <h2>Three ways to know where you are</h2>
+    <dl class="features">
+      <div><dt>Navsat</dt><dd>A Pixel 9 and live corrections from a reference network, with no extra hardware. This part runs on the phone today.</dd></div>
+      <div><dt>Building</dt><dd>Photos matched to a 3D model placed the phone to about 20 cm relative to a building, at night. I run this on a computer for now.</dd></div>
+      <div><dt>Celestial</dt><dd>One photo caught Jupiter, Castor and Pollux over the same building. A planet's bearing at a known time gives true direction, like a sextant run backward. I've shown this once.</dd></div>
+    </dl>
+
+    <h2>What I know so far</h2>
+    <dl class="features">
+      <div><dt>It can repeat itself</dt><dd>Five fixes in a row agreed to 0.28 m. The original solver managed 1.87 m on the same data.</dd></div>
+      <div><dt>It still misses</dt><dd>The sixth fix landed almost 4 m north, and I don't know why yet. Count it, and the spread grows to 1.55 m.</dd></div>
+      <div><dt>Repeatable isn't accurate</dt><dd>I haven't checked these fixes against the monument's official coordinates. That comes next.</dd></div>
+      <div><dt>Height is harder</dt><dd>Heights still spread by about 2 m.</dd></div>
+    </dl>
+    <p>Please don't use it for legal surveys, construction or navigation. BNCHMRK takes its corrections from NYSNet, the New York State DOT network, which neither runs nor endorses this project.</p>
+    <!-- Add the link to github.com/bradploeger/bnchmrk here once that repository is public. -->
+    <p>I plan to publish the source code on GitHub.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+</body>
+</html>
