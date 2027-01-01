@@ -34,7 +34,7 @@ Description pages only. Both are listed as coming soon to the App Store and Goog
 
 | Project | Path | What it is |
 | --- | --- | --- |
-| BNCHMRK | [`/research/bnchmrk/`](https://bradploeger.com/research/bnchmrk/) | Description page for the phone-only float-RTK rover: satellite voting, photo matching and star sights, with the field results so far |
+| BNCHMRK | [`/research/bnchmrk/`](https://bradploeger.com/research/bnchmrk/) | Description page for the phone-only float-RTK rover: satellite voting, photo matching and star sights, with the field results so far. Source: [github.com/bradploeger/bnchmrk](https://github.com/bradploeger/bnchmrk) |
 
 ## IoT
 
