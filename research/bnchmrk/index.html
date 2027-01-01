@@ -44,21 +44,34 @@
     <dl class="features">
       <div><dt>Navsat</dt><dd>A Pixel 9 and live corrections from a reference network, with no extra hardware. This part runs on the phone today.</dd></div>
       <div><dt>Building</dt><dd>Photos matched to a 3D model placed the phone to about 20 cm relative to a building, at night. I run this on a computer for now.</dd></div>
-      <div><dt>Celestial</dt><dd>One photo caught Jupiter, Castor and Pollux over the same building. A planet's bearing at a known time gives true direction, like a sextant run backward. I've shown this once.</dd></div>
+      <div><dt>Celestial</dt><dd>One photo caught Jupiter, Castor and Pollux over the same building. A second caught Sirius, Procyon and Orion. Together, with the phone's tilt sensor for a horizon, they put me within about 4 nautical miles. I've done this once.</dd></div>
     </dl>
 
     <h2>What I know so far</h2>
     <dl class="features">
-      <div><dt>It can repeat itself</dt><dd>Five fixes in a row agreed to 0.28 m. The original solver managed 1.87 m on the same data.</dd></div>
-      <div><dt>It still misses</dt><dd>The sixth fix landed almost 4 m north, and I don't know why yet. Count it, and the spread grows to 1.55 m.</dd></div>
+      <div><dt>One minute isn't enough</dt><dd>Fifteen one-minute fixes at the monument spread by 1.39 m. The original solver managed 2.65 m. My first five agreed to 0.28 m, and that was partly luck.</dd></div>
+      <div><dt>Five minutes looks better</dt><dd>I solved each of three visits as one stretch of 4 to 6 minutes, all before I moved the phone. All three landed within 0.7 m of each other. Three is a small number, so I need more.</dd></div>
+      <div><dt>It can't spot its own misses yet</dt><dd>The app now warns me when one satellite holds too much sway. It flagged three of the nine latest fixes and missed the worst one.</dd></div>
       <div><dt>Repeatable isn't accurate</dt><dd>I haven't checked these fixes against the monument's official coordinates. That comes next.</dd></div>
-      <div><dt>Height is harder</dt><dd>Heights still spread by about 2 m.</dd></div>
+      <div><dt>Height is harder</dt><dd>One-minute heights spread by about 2.6 m. The three longer stretches agreed within 0.5 m.</dd></div>
     </dl>
     <p>Please don't use it for legal surveys, construction or navigation. BNCHMRK takes its corrections from NYSNet, the New York State DOT network, which neither runs nor endorses this project.</p>
     <h2>The walk that started it</h2>
     <p>Before the monument, I walked between buildings and compared each satellite's signal with a track rebuilt from my photos. Some strong satellites turned out to be echoes. <a href="/research/bnchmrk/multipath-walk/">Replay the walk</a> and watch them show up.</p>
     <h2 id="log">Field log</h2>
     <!-- Newest entry first. Each entry: what I tried, what happened, what comes next. -->
+    <article style="margin-bottom:36px">
+      <h3 style="margin:0 0 10px;font-size:20px"><time datetime="2027-01-01">January 1, 2027</time>: Back at midnight</h3>
+      <dl class="features">
+        <div><dt>What I changed</dt><dd>I stood about 20 feet back from the phone. The app now counts down while I step away and beeps when it finishes.</dd></div>
+        <div><dt>The test</dt><dd>Four one-minute fixes with the phone 10 cm above the mark, then five on a tripod at 1 m.</dd></div>
+        <div><dt>The letdown</dt><dd>The nine fixes spread by 1.36 m, far worse than the 0.28 m from my first five. The original solver managed 3.05 m on the same data.</dd></div>
+        <div><dt>The suspect, revisited</dt><dd>When I stepped back, the signals grew no stronger. That doesn't clear me for the sixth fix, but my body doesn't look like the main problem.</dd></div>
+        <div><dt>The lesson</dt><dd>Within a single minute, the answer holds steady. From one minute to the next, it wanders by a meter or more. Longer stretches average that out.</dd></div>
+        <div><dt>The stars</dt><dd>I photographed Sirius, Procyon and Orion to the south and paired them with Jupiter, Castor and Pollux to the east. Alone, each view missed by more than 35 nautical miles, because the phone's tilt sensor reads about 0.6° off. Together, they canceled that error and missed by 3.8.</dd></div>
+        <div><dt>Next</dt><dd>Sit still for five minutes at a time, on several nights, and get the monument's official coordinates.</dd></div>
+      </dl>
+    </article>
     <article>
       <h3 style="margin:0 0 10px;font-size:20px"><time datetime="2026-12-31">December 31, 2026</time>: New Year's Eve at the monument</h3>
       <dl class="features">
