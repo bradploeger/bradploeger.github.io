@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Look Up · Brad's Projects</title>
+<meta name="description" content="I keep building tools that point a phone or a computer at the world. This is what they have in common, and where I think they lead.">
+<meta property="og:title" content="Look Up">
+<meta property="og:description" content="I keep building tools that point a phone or a computer at the world. This is what they have in common, and where I think they lead.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / Look Up</p>
+      <h1>Look Up</h1>
+      <p class="lede">I keep building tools that point a phone or a computer at the world. This is what they have in common, and where I think they lead.</p>
+      <p class="updated">January 2027</p>
+    </div>
+  </header>
+
+  <main class="wrap detail legal manifesto">
+    <section>
+      <h2>I did not plan this</h2>
+      <p>I built a thunderstorm you can spin because I wanted to see inside one. I built an app that names airplanes because one flew over and I wanted to know which. I put a phone on a brass survey disk in Queens because I wondered how well it knew where it was.</p>
+      <p>None of it followed a plan. I still cannot tell you exactly what I am building. But the pieces have started to fit together, and I can finally see the shape.</p>
+      <p>The phone in your pocket can hear satellites. It can feel a turn, a tilt and a change in the weather. It has a camera, a microphone and more computing power than the ships that went to the Moon. We mostly use all of that to look at the phone.</p>
+      <p>I want to turn it around.</p>
+    </section>
+
+    <section>
+      <h2>The questions</h2>
+      <p>Each project answers a question that people asked long before anyone had a screen.</p>
+      <p><strong>What is that?</strong> <a href="/apps/skytag/">SkyTag</a> names the airplane overhead. The <a href="/tools/planetarium/">planetarium</a> names the star behind it.</p>
+      <p><strong>What is coming?</strong> <a href="/tools/nexrad/">NEXRAD 3D</a> opens up a storm so you can look around inside. My <a href="https://github.com/bradploeger/aircraft-position-forecaster">aircraft forecaster</a> works out where thousands of flights will be in half an hour.</p>
+      <p><strong>Where am I?</strong> <a href="/research/bnchmrk/">BNCHMRK</a> asks whether an ordinary phone can find its place on Earth to within a foot, in a city full of reflections. It cannot yet. I publish the misses too.</p>
+      <p><strong>What is around me?</strong> <a href="https://github.com/bradploeger/sensors-android">SENSORS</a> reads every instrument in the phone and points out whatever is changing most. It even measures a room with sound.</p>
+      <p><strong>What do I need next?</strong> <a href="https://github.com/bradploeger/LCARS-Launcher-Android">LCARS Launcher</a> and <a href="https://github.com/bradploeger/lcars-helm">LCARS Helm</a> learn your habits so the right thing is ready when you reach for it.</p>
+    </section>
+
+    <section>
+      <h2>How I build them</h2>
+      <p>A river guide learns to read water. You study the surface to work out what lies underneath, you decide how much to trust what you see, and then you commit. I build the same way.</p>
+      <ul>
+        <li><strong>Start with the measurement.</strong> I want the radar sweep, the satellite signal and the sensor reading, not somebody's summary.</li>
+        <li><strong>Say how sure you are.</strong> A number without its doubt is a guess in a nice suit.</li>
+        <li><strong>Study the world, not the person.</strong> A tool can learn your habits without reporting them. Launcher has no internet permission at all. Helm keeps what it learns in one file that you can read and erase.</li>
+        <li><strong>Get out of the way.</strong> The best screen answers the question and sends your eyes back outside.</li>
+      </ul>
+      <p>That last one comes from <a href="/manifesto/">my manifesto</a>. I ask it of every tool I make: does it point me at the world, or hold me in front of a screen?</p>
+    </section>
+
+    <section>
+      <h2>Where it might lead</h2>
+      <p>If you grew up on <em>Star Trek</em>, you already know the object I have in mind. Somebody steps onto a strange planet, holds up a small device, and it tells them what is there. Nobody scrolls. Nobody signs in. They look at the device for a second, and then they look at the planet.</p>
+      <p>I think most of that device already sits in our pockets. It needs software that shares one sense of where it is and where it points, so that you can aim it at anything and ask. An airplane. A planet. A wall. A storm on the horizon.</p>
+      <p>I do not know whether I will finish it. I do know which way to paddle.</p>
+    </section>
+
+    <section>
+      <h2>And the rest</h2>
+      <p>Not everything fits, and I like it that way. The Appalachian Trail game, the Civil War game and the novel come from places I love and stories I cannot leave alone. They send you outside by a different road.</p>
+      <p>If you work on any of this, or you want to, I would like to hear from you: <a href="#" data-u="hello" data-d="bradploeger.com">hello at bradploeger dot com</a>.</p>
+      <p class="sig">Brad Ploeger</p>
+    </section>
+
+    <p style="font-size:14px;color:var(--muted)">STAR TREK® and related marks are trademarks of CBS Studios Inc. All rights reserved. These projects are in no way affiliated with CBS Studios Inc. Graphic artist Michael Okuda designed LCARS.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/manifesto/">Manifesto</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+<script>
+document.querySelectorAll('[data-u]').forEach(a => { const e = a.dataset.u + '@' + a.dataset.d; a.href = 'mailto:' + e; a.textContent = e; });
+</script>
+</body>
+</html>
