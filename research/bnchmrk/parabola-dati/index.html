@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parabola Dati: the parable of the datum · BNCHMRK</title>
+<meta name="description" content="The parable of the datum: a traffic cone, a polar bear, and why one brass disk can have four correct heights.">
+<meta property="og:title" content="Parabola Dati">
+<meta property="og:description" content="The parable of the datum: a traffic cone, a polar bear, and why one brass disk can have four correct heights.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,500..900&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap">
+      <p class="eyebrow"><a href="/">← Brad's Projects</a> / <a href="/research/bnchmrk/">BNCHMRK</a></p>
+      <h1>Parabola Dati</h1>
+      <p style="margin:0 0 12px;font-size:22px;font-weight:600">The parable of the datum</p>
+      <p class="lede">A traffic cone, a polar bear, and why one brass disk can have four correct heights.</p>
+      <p class="status">January 2, 2027</p>
+    </div>
+  </header>
+
+  <main class="wrap detail">
+    <p>In college we had a question. If we all agree to call this traffic cone a polar bear, is it a polar bear, or is it still a traffic cone?</p>
+    <p>Surveyors answer that question for a living.</p>
+
+    <h2>The cone</h2>
+    <p>Somewhere near you, a small metal disk sits in the concrete. Somebody put it there so that everybody could measure from the same spot. It does not move, and it does not care what anyone calls it. The disk is the cone.</p>
+    <p>Its coordinates are the polar bear. A latitude, a longitude or a height is measured from someplace else, and people had to agree on the someplace else first. Surveyors call that agreement a <b>datum</b>.</p>
+
+    <h2>How high is it?</h2>
+    <p>I measure from a disk in Queens, New York. Ask how high a spot like that is, and the answer depends on who you ask.</p>
+    <figure style="margin:24px 0;background:var(--panel);border:1.5px solid var(--rule);border-radius:8px;padding:20px">
+      <figcaption style="font-weight:600;margin:0 0 12px">One disk in Queens, four correct heights</figcaption>
+      <table style="width:100%;border-collapse:collapse">
+        <thead><tr><th scope="col" style="text-align:left;padding:6px 8px 6px 0;color:var(--muted)">Who you ask</th><th scope="col" style="text-align:right;padding:6px 0;color:var(--muted)">What they say</th></tr></thead>
+        <tbody>
+          <tr><td style="padding:10px 8px 10px 0;border-top:1px solid var(--rule)">Queens borough datum</td><td style="padding:10px 0;border-top:1px solid var(--rule);text-align:right;font-weight:600">7.275 ft</td></tr>
+          <tr><td style="padding:10px 8px 10px 0;border-top:1px solid var(--rule)">Sea Level Datum of 1929</td><td style="padding:10px 0;border-top:1px solid var(--rule);text-align:right;font-weight:600">10.000 ft</td></tr>
+          <tr><td style="padding:10px 8px 10px 0;border-top:1px solid var(--rule)">North American Vertical Datum of 1988</td><td style="padding:10px 0;border-top:1px solid var(--rule);text-align:right;font-weight:600">about 8.9 ft</td></tr>
+          <tr><td style="padding:10px 8px 10px 0;border-top:1px solid var(--rule)">World Geodetic System of 1984 (GPS)</td><td style="padding:10px 0;border-top:1px solid var(--rule);text-align:right;font-weight:600">about 99 ft underground</td></tr>
+        </tbody>
+      </table>
+      <p style="margin:12px 0 0;color:var(--muted);font-size:15px">An example from the city's own conversion table. I added the GPS figure.</p>
+    </figure>
+
+    <p>Queens used to keep its own zero, and so did the other four boroughs. The Queens zero sits <a href="https://codelibrary.amlegal.com/codes/newyorkcity/latest/NYCadmin/0-0-0-156073">2.725 feet above</a> the one that the whole country adopted in 1929. The country picked a new one in 1988, about a foot higher than the old one here.</p>
+    <p>That one leans. It hangs from <a href="https://geodesy.noaa.gov/PUBS_LIB/NAVD88/navd88report.htm">a single point</a> in Quebec, at the mouth of the St. Lawrence River. Surveyors carried it from there across the continent, one short sight at a time, and the small errors added up. Next to the best satellite measurements, it reads about right in south Florida and <a href="https://nauticalcharts.noaa.gov/hsrp/recommendations/2022/HSRP-NSRS.pdf">about three feet too high</a> in the Pacific Northwest. It is still the official answer in both places.</p>
+    <p>GPS ignores the sea. It measures from a smooth mathematical egg that stands in for the Earth, and in New York the surface of that egg floats about 108 feet over the water. When GPS says that I am 99 feet underground, I am standing on the sidewalk, and GPS is right.</p>
+    <p>Nobody moved the disk, and nobody lied.</p>
+
+    <h2>Where is it?</h2>
+    <p>The same thing happens sideways. American surveyors use one system and GPS uses another, and they put my disk about four feet apart.</p>
+    <p>Tourists in London stand with one foot on each side of the famous line at Greenwich, zero degrees of longitude. Their phones disagree. The zero that GPS uses runs <a href="https://link.springer.com/article/10.1007/s00190-015-0844-y">about 334 feet east</a> of the line, out in the park.</p>
+
+    <h2>When is it?</h2>
+    <p>A calendar is a datum for time. On one of my tests, I pressed Start at 9:34 PM on January 1, 2027. In London it was already January 2. By the old Julian calendar it was December 19, 2026, and I still had shopping to do. GPS called it week 2,451 and ran 18 seconds ahead of the clock on my wall.</p>
+    <p>It was one moment with four names.</p>
+
+    <h2>The line in the wrong place</h2>
+    <p>McCaysville, Georgia, and Copperhill, Tennessee, are one town with two names. A <a href="https://www.blueridgemountains.com/blog/mccaysville-and-copperhill/">blue line</a> shows where one state stops and the other starts. I dare you to find the edge of town without it. It runs through the IGA parking lot. A river runs through the middle. I have guided rafts on it. In Georgia it is the Toccoa. At the state line it becomes the Ocoee, and the water never notices.</p>
+    <p>Congress had put that border on the 35th parallel. In 1818, a mathematics professor from the University of Georgia named James Camak went out to find it by the stars. He had <a href="https://www.atlasobscura.com/places/camak-stone">poor tables</a>, and he lacked the instrument that he had requested. He missed by about a mile.</p>
+    <p>(That is what you get for trusting the University of Georgia to do Georgia Tech's job. In fairness, Georgia Tech would not exist for another 67 years.)</p>
+    <p>Georgia has complained about it ever since. But the deeds, the taxes and the name of the river all follow Camak's line, not the parallel. The line is in the wrong place, and it is still the line.</p>
+    <p>That is how strong a polar bear can get. The cone was a mile up the road, and the bear won.</p>
+
+    <h2>Who gave it?</h2>
+    <p><i>Datum</i> is Latin. It means "a thing given." That is the whole lesson in one word. Nobody finds a coordinate in the ground. Somebody gives it, and somebody else can give another. The federal government is <a href="https://beta.ngs.noaa.gov/">testing new ones</a> now, in part to fix that lean.</p>
+    <p>The plural is <i>data</i>. New York City law still talks about the "borough data," and it means the five zeros. We use the word for every number we collect, and we have mostly forgotten what it says: each of those numbers was given, by someone, from somewhere.</p>
+
+    <h2>So, is it a polar bear?</h2>
+    <p>It is a traffic cone. It was a traffic cone before we got there, and it will be one after we leave. But if we have all agreed to call it a polar bear, you can still use the name to find it, build from it and meet a friend beside it. The name works as long as everyone remembers the agreement.</p>
+    <p>The trouble starts when two people agree on different bears.</p>
+    <p>So use the number. Trust it, even. But always write down who gave it.</p>
+
+    <p style="margin-top:32px">I am trying to find a brass disk with a stock phone. <a href="/research/bnchmrk/">Here is how that is going</a>.</p>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Made by Brad Ploeger. <a href="/">See all projects</a>. <a href="/privacy/">Privacy</a>. <a href="/terms/">Terms</a>.</p>
+  </footer>
+</body>
+</html>
